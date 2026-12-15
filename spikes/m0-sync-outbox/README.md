@@ -22,6 +22,12 @@ mock API lokal. **Bukan kode produksi** dan tidak mengubah POC Tauri/PR #2.
 - Idempotency key memakai pid/waktu/urutan lokal; produksi perlu device ID persisten.
 - API runtime production masih `PENDING_OWNER_DECISION` (lihat Architecture v0.2 §7).
 
+## Dependency
+
+- `rusqlite` (bundled): SQLite lokal tanpa server DB terpisah.
+- `serde` + `serde_json`: kontrak JSON dan payload yang dikirim apa adanya.
+- `sha2`: request hash SHA-256 untuk idempotency; hash non-kripto tidak cukup untuk mendeteksi payload berbeda.
+
 ## Kontrak mock API
 
 `POST /api/v2/transactions`
