@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nuvora POS — Outbox Offline POC</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Proof of concept M0 — Issue #5</p>
+          <h1>Nuvora POS — Outbox Offline</h1>
+          <p class="muted">
+            Data uji lokal. Mock API hanya localhost; tanpa login, cloud, atau pembayaran nyata.
+          </p>
+        </div>
+        <span class="badge" id="app-badge">Memuat…</span>
+      </header>
+
+      <section class="metrics" aria-label="Ringkasan status outbox" aria-live="polite">
+        <div class="metric metric-pending">
+          <span>Menunggu</span>
+          <strong id="count-pending">—</strong>
+        </div>
+        <div class="metric metric-failed">
+          <span>Gagal — coba lagi</span>
+          <strong id="count-failed">—</strong>
+        </div>
+        <div class="metric metric-review">
+          <span>Perlu diperiksa</span>
+          <strong id="count-review">—</strong>
+        </div>
+        <div class="metric metric-synced">
+          <span>Tersinkron</span>
+          <strong id="count-synced">—</strong>
+        </div>
+        <div class="metric metric-local">
+          <span>Transaksi lokal</span>
+          <strong id="count-local">—</strong>
+          <small id="local-amount">—</small>
+        </div>
+      </section>
+
+      <section class="card db-line">
+        <span>Database lokal: <code id="db-path">—</code></span>
+        <span class="muted" id="db-engine">—</span>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Catat transaksi</h2>
+          <span class="muted">Sales + outbox disimpan atomik di SQLite lokal</span>
+        </div>
+        <form id="sale-form" autocomplete="off">
+          <div class="form-grid">
+            <div class="field field-name">
+              <label for="name">Nama transaksi</label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                maxlength="120"
+                placeholder="Contoh: Kopi susu"
+                autofocus
+              />
+            </div>
+            <div class="field field-amount">
+              <label for="amount">Nominal (Rp)</label>
+              <input
+                id="amount"
+                name="amount"
+                type="text"
+                inputmode="numeric"
+                placeholder="Contoh: 15000"
+              />
+            </div>
+            <button id="save" type="submit">Simpan transaksi</button>
+          </div>
+        </form>
+        <div class="action-row">
+          <button id="bulk" type="button" class="secondary">Tambah 50 transaksi uji</button>
+          <span class="muted">Khusus POC untuk uji tutup/buka aplikasi dan sync.</span>
+        </div>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Sinkron manual ke mock API</h2>
+          <span class="muted">Hanya http://127.0.0.1 atau http://localhost</span>
+        </div>
+        <div class="sync-grid">
+          <div class="field field-url">
+            <label for="server-url">URL mock API</label>
+            <input id="server-url" type="text" value="http://127.0.0.1:7878" />
+          </div>
+          <div class="field field-timeout">
+            <label for="timeout">Timeout (ms)</label>
+            <input id="timeout" type="text" inputmode="numeric" value="1000" />
+          </div>
+          <button id="sync" type="button">Sync sekarang</button>
+        </div>
+        <p id="sync-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Transaksi tersimpan</h2>
+          <span class="muted" id="list-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nama</th>
+                <th class="right">Nominal</th>
+                <th>Status</th>
+                <th class="right">Coba</th>
+                <th>Server ID</th>
+                <th>Error terakhir</th>
+              </tr>
+            </thead>
+            <tbody id="sale-body">
+              <tr>
+                <td colspan="7" class="muted">Belum ada transaksi.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="muted">
+        Tutup lalu buka lagi aplikasi: transaksi dan status outbox harus tetap ada. POC buangan,
+        bukan POS final; tidak ada klaim TLS, auth, atau RLS.
+      </footer>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

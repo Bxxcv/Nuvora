@@ -1,0 +1,69 @@
+
+[19:23:37] SKENARIO: 50 transaksi UI, restart, sync
+SHOT screenshots/01-initial-empty.png
+SHOT screenshots/02-50-pending.png
+SHOT screenshots/03-restart-50-pending.png
+PASS mock.committed = 50
+PASS distinct_keys = 50
+PASS total_amount = 750000
+SHOT screenshots/04-50-synced.png
+PASS resync tidak menambah request = 50
+PASS resync committed tetap = 50
+PASS sales tetap = 50
+
+[19:23:45] SKENARIO: form manual + HTTP 500 + retry
+SHOT screenshots/05-form-single-pending.png
+PASS mock.committed = 0
+SHOT screenshots/06-http-500-failed.png
+PASS mock.committed = 1
+PASS total_amount = 15000
+
+[19:23:51] SKENARIO: ACK hilang setelah commit
+PASS mock.committed = 1
+SHOT screenshots/07-lost-ack-failed-server-committed.png
+PASS mock.committed = 1
+PASS distinct_keys = 1
+PASS duplicate_requests = 1
+
+[19:23:57] SKENARIO: timeout setelah server commit
+PASS mock.committed = 1
+SHOT screenshots/08-timeout-failed.png
+PASS mock.committed = 1
+PASS duplicate_requests = 1
+
+[19:24:03] SKENARIO: konflik menjadi needs_review
+PASS mock.committed = 0
+SHOT screenshots/09-needs-review.png
+PASS resync tidak mengirim needs_review = 1
+PASS data lokal tetap ada = 1
+PASS state tetap needs_review = 1
+PASS committed tetap = 0
+
+[19:24:09] SKENARIO: putus di tengah batch 50
+PASS mock.committed = 10
+SHOT screenshots/10-mid-batch-interrupted.png
+PASS mock.committed = 50
+PASS distinct_keys = 50
+PASS total_amount = 750000
+SHOT screenshots/11-mid-batch-resumed-50.png
+
+[19:24:14] SKENARIO: server mati (connection refused)
+SHOT screenshots/12-offline-refused-failed.png
+PASS error offline memuat SYNC-01
+PASS mock.committed = 1
+PASS total_amount = 5000
+
+[19:24:20] SEMUA SKENARIO UI E2E PASS
+Screenshot tersimpan di: /data/workspace/nuvora/spikes/m0-pos-offline/screenshots
+01-initial-empty.png
+02-50-pending.png
+03-restart-50-pending.png
+04-50-synced.png
+05-form-single-pending.png
+06-http-500-failed.png
+07-lost-ack-failed-server-committed.png
+08-timeout-failed.png
+09-needs-review.png
+10-mid-batch-interrupted.png
+11-mid-batch-resumed-50.png
+12-offline-refused-failed.png
