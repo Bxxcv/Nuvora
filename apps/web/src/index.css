@@ -1,0 +1,147 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+:root {
+  --accent: #2563EB;
+  --navy: #0C1B36;
+}
+
+html, body, #root { width: 100%; height: 100%; min-height: 100%; }
+html { overflow: hidden; }
+
+body {
+  margin: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #F4F6FA;
+  color: #101C34;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.card {
+  background: #fff;
+  border: 1px solid #E9EDF4;
+  border-radius: 18px;
+  box-shadow: 0 1px 3px rgba(16, 28, 52, 0.045);
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  border: 1px solid #E4E9F1;
+  border-radius: 10px;
+  background: #fff;
+  padding: 0 12px;
+  font-size: 12.5px;
+  color: #101C34;
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+}
+.input::placeholder { color: #A3AEC0; }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10); }
+textarea.input { height: auto; }
+
+.btn-primary {
+  border-radius: 10px;
+  background: var(--accent);
+  padding: 10px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  transition: filter .18s, transform .18s, box-shadow .18s;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+}
+.btn-primary:hover { filter: brightness(1.08); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.26); }
+.btn-primary:active { transform: translateY(1px); }
+
+.btn-ghost {
+  border-radius: 10px;
+  border: 1px solid #E4E9F1;
+  background: #fff;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  transition: background .18s, border-color .18s, color .18s;
+}
+.btn-ghost:hover { background: #F7F9FC; border-color: #CBD5E1; color: #101C34; }
+
+.form-label { display: block; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: #475569; }
+.form-error { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #EF4444; }
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #D5DDE9 transparent; }
+.scroll-thin::-webkit-scrollbar { width: 7px; height: 7px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #D9E0EA; border-radius: 99px; }
+.scroll-thin::-webkit-scrollbar-thumb:hover { background: #BCC7D6; }
+
+.no-spinner::-webkit-outer-spin-button, .no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.no-spinner { -moz-appearance: textfield; appearance: textfield; }
+
+.skeleton {
+  height: 12px;
+  width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
+  background-size: 200% 100%;
+  animation: nuvora-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes nuvora-shimmer {
+  0% { background-position: 200% 0; opacity: 0; }
+  15% { opacity: 1; }
+  100% { background-position: -200% 0; opacity: 1; }
+}
+
+@media print {
+  body * { visibility: hidden !important; }
+  #receipt-print, #receipt-print * { visibility: visible !important; }
+  #receipt-print {
+    position: absolute !important;
+    left: 0; top: 0;
+    width: 58mm !important;
+    max-width: 58mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 3mm !important;
+    font-size: 9px !important;
+  }
+  @page { size: 58mm auto; margin: 0; }
+}
+
+
+/* Responsive safeguards for the desktop-first POS layout. */
+*, *::before, *::after { box-sizing: border-box; }
+img, svg, canvas { max-width: 100%; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 639px) {
+  .card { border-radius: 15px; }
+  .btn-primary, .btn-ghost { min-height: 40px; }
+  .input { min-width: 0; }
+  .scroll-thin::-webkit-scrollbar { width: 4px; height: 4px; }
+}
+
+@media (max-width: 380px) {
+  .num { letter-spacing: -0.035em; }
+}
+
+@media (max-height: 520px) and (max-width: 1279px) {
+  .mobile-cart-panel { height: 94dvh; max-height: 94dvh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
