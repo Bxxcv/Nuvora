@@ -26,7 +26,7 @@ Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. A
 - Branch baru dari HEAD; jangan merge PR sendiri; jangan ubah PR #2 dan branch F2.
 
 ## Kode error dan bahasa
-Setiap error ke pengguna: apa yang gagal, penyebab sehari-hari, tombol langkah berikut, kode. Kode baku: LOGIN-01 salah PIN/password, LOGIN-02 terkunci sementara (5 salah, 5 menit), LOGIN-03 sesi ditutup karena login di perangkat lain, SYS-00 tak dikenal. Dilarang pesan "Terjadi kesalahan" tanpa penjelasan. Istilah UI: "uang di laci" (kas shift), "barang hampir habis" (stok minimum).
+Setiap error ke pengguna: apa yang gagal, penyebab sehari-hari, tombol langkah berikut, kode. Kode baku: LOGIN-01 salah PIN/password, LOGIN-02 terkunci sementara (5 salah, 5 menit), LOGIN-03 sesi ditutup karena login di perangkat lain, SYS-00 tak dikenal, SYNC-01 koneksi/timeout ke server gagal (antrean tetap lokal), SYNC-02 konflik server (data tetap lokal; perlu diperiksa pemilik), SYNC-03 respons server tidak valid/HTTP error (antrean tetap lokal), SYNC-04 alamat server ditolak. Dilarang pesan "Terjadi kesalahan" tanpa penjelasan. Istilah UI: "uang di laci" (kas shift), "barang hampir habis" (stok minimum).
 
 ## Struktur repo (target; jangan pindah file sebelum audit M0)
 apps/{pos,absensi,panel,admin,landing,toko}, packages/{shared,ui}, supabase/, docs/.
