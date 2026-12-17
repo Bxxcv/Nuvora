@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Store, ReceiptText, Palette, Wifi, WifiOff, Save, RefreshCw, HardDrive, CheckCircle2, Cloud, Info, RotateCcw } from 'lucide-react';
+import { Store, ReceiptText, Palette, Wifi, WifiOff, Save, RefreshCw, HardDrive, CheckCircle2, Cloud, Info } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import type { Settings } from '../lib/types';
 
@@ -40,12 +40,6 @@ export default function Pengaturan() {
     try { await saveSettings({ accent: color }); } catch { /* keep local */ }
   };
 
-  const reset = async () => {
-    try {
-      await saveSettings({ outlet_name: 'Nuvora Coffee & Mart', address: 'Jl. Melati Raya No. 24, Bandung', phone: '022-1234-5678', tax_rate: 11, receipt_footer: 'Terima kasih telah berbelanja di Nuvora 🙏', cashier_name: 'Ayu Rahmawati', accent: '#2563EB' });
-    } catch { /* noop */ }
-  };
-
   return (
     <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-7">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-end justify-between gap-3">
@@ -83,7 +77,6 @@ export default function Pengaturan() {
               </button>
             ))}
           </div>
-          <button onClick={reset} className="mt-5 flex items-center gap-1.5 rounded-[10px] border border-[#E9EDF4] px-3 py-2 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-50"><RotateCcw size={13} /> Kembalikan ke pengaturan awal</button>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32 }} className="card hidden p-5">

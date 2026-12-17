@@ -26,12 +26,12 @@ export type SalePayload = {
 
 const DEFAULT_SETTINGS: Settings = {
   id: 1,
-  outlet_name: 'Nuvora Coffee & Mart',
-  address: 'Jl. Melati Raya No. 24, Bandung',
-  phone: '022-1234-5678',
+  outlet_name: 'Nuvora POS',
+  address: '',
+  phone: '',
   tax_rate: 11,
-  receipt_footer: 'Terima kasih telah berbelanja di Nuvora 🙏',
-  cashier_name: 'Ayu Rahmawati',
+  receipt_footer: '',
+  cashier_name: 'Kasir',
   accent: '#2563EB',
 };
 
