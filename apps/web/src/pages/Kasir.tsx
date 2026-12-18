@@ -1,16 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, SlidersHorizontal, ShoppingCart, Trash2, Plus, Minus, Banknote, Save, Printer, X, CheckCircle2, Loader2, Percent, ChevronRight, PackageOpen } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Banknote,
+  CheckCircle2,
+  ChevronRight,
+  Loader2,
+  Minus,
+  PackageOpen,
+  Percent,
+  Plus,
+  Printer,
+  Save,
+  Search,
+  ShoppingBag,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { AppError } from '../lib/api';
 import { hitungTotal, rupiah } from '../lib/format';
-import type { PaymentMethod } from '../lib/types';
 import ProductCard from '../components/ProductCard';
 import ReceiptModal from '../components/ReceiptModal';
-
-const METHODS: { key: PaymentMethod; icon: typeof Banknote; desc: string }[] = [
-  { key: 'Tunai', icon: Banknote, desc: 'Uang tunai' },
-];
 
 export default function Kasir() {
   const {
@@ -24,20 +35,44 @@ export default function Kasir() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [customerName, setCustomerName] = useState('Pelanggan Umum');
   const [cartOpen, setCartOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const checkoutKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     checkoutKeyRef.current = null;
   }, [cart, discountPct, customerName]);
 
-  const filtered = useMemo(() => products.filter((p) =>
-    (category === 'Semua' || p.category === category) &&
-    p.name.toLowerCase().includes(search.toLowerCase())
-  ), [products, category, search]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) =>
+      (category === 'Semua' || p.category === category) &&
+      (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+    );
+  }, [products, category, search]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { Semua: products.length };
+    for (const p of products) counts[p.category] = (counts[p.category] || 0) + 1;
+    return counts;
+  }, [products]);
 
   const totals = hitungTotal(cart, discountPct, settings.tax_rate);
   const change = paymentMethod === 'Tunai' && cashReceived > 0 ? Math.max(0, cashReceived - totals.total) : 0;
   const cashShort = paymentMethod === 'Tunai' && cashReceived > 0 && cashReceived < totals.total;
+  const maxReached = (stock: number, qty: number) => qty >= stock;
 
   const handleSave = async () => {
     if (saving) return;
@@ -62,6 +97,7 @@ export default function Kasir() {
       checkoutKeyRef.current = null;
       setLastTransaction(created);
       clearCart();
+      setCartOpen(false);
       showToast({
         type: 'success',
         title: 'Transaksi berhasil disimpan',
@@ -75,184 +111,240 @@ export default function Kasir() {
   };
 
   return (
-    <div className="relative grid h-full min-h-0 grid-cols-1 overflow-hidden xl:grid-cols-[minmax(0,1fr)_356px]">
-      {/* Catalog */}
-      <div className="scroll-thin flex min-h-0 flex-col overflow-y-auto bg-[#F7F9FC] px-3 pb-[calc(88px+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-5 xl:px-5 xl:pb-5 2xl:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[#101C34]">Katalog Produk</h2>
-            <p className="mt-0.5 text-[11.5px] text-slate-400">{filtered.length} produk tersedia · klik produk untuk menambah ke keranjang</p>
+    <div className="relative grid h-full min-h-0 grid-cols-1 overflow-hidden xl:grid-cols-[minmax(0,1fr)_374px] 2xl:grid-cols-[minmax(0,1fr)_396px]">
+      <div className="scroll-thin flex min-h-0 min-w-0 flex-col overflow-y-auto bg-[#F4F6FA] px-3 pb-[calc(88px+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-5 xl:px-5 xl:pb-5 2xl:px-6">
+        <div className="animate-fade-up flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-1 sm:min-w-[240px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filtered.length === 1 && filtered[0].stock > 0) addToCart(filtered[0]);
+              }}
+              placeholder="Cari produk, kategori, atau SKU... (Tekan /)"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+            />
+            {search && (
+              <button type="button" aria-label="Hapus pencarian" onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-          <div className="relative w-full max-w-full sm:w-[260px]">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama produk…" className="input h-9 pl-9 pr-8 text-[12px]" />
-            {search && <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={13} /></button>}
+          <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-xs sm:flex">
+            <span className="h-2 w-2 rounded-full bg-blue-600" />
+            <span>{filtered.length} Produk Tersedia</span>
           </div>
         </div>
 
-        <div className="scroll-thin mt-4 flex shrink-0 items-center gap-2 overflow-x-auto pb-1">
-          <SlidersHorizontal size={14} className="shrink-0 text-slate-400" />
-          {['Semua', ...categories.map((c) => c.name)].map((c) => (
-            <button key={c} onClick={() => setCategory(c)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-all ${category === c ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[0_4px_12px_rgba(37,99,235,0.22)]' : 'border-[#E4E9F1] bg-white text-slate-500 hover:border-slate-300'}`}>
-              {c}
-            </button>
-          ))}
+        <div className="scroll-thin mt-3.5 flex shrink-0 items-center gap-2 overflow-x-auto pb-1">
+          {['Semua', ...categories.map((c) => c.name)].map((c) => {
+            const isSelected = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  isSelected
+                    ? 'border-[#0B132B] bg-[#0B132B] text-white shadow-sm'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700'
+                }`}
+              >
+                <span>{c}</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                  {categoryCounts[c] || 0}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 pb-4 sm:grid-cols-3 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-4">
-          {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} inCart={cart.find((c) => c.product.id === p.id)?.qty || 0} onAdd={addToCart} />)}
+        <div className="mt-3.5 flex-1 pb-4">
+          {filtered.length ? (
+            <div className="grid grid-cols-2 gap-2.5 min-[420px]:gap-3 md:grid-cols-3 2xl:grid-cols-4">
+              {filtered.map((p, i) => (
+                <ProductCard key={p.id} product={p} index={i} inCart={cart.find((c) => c.product.id === p.id)?.qty || 0} onAdd={addToCart} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <PackageOpen className="h-10 w-10 text-slate-300" />
+              <p className="mt-3 text-sm font-bold text-slate-800">Produk tidak ditemukan</p>
+              <p className="mt-1 text-xs text-slate-500">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+              <button type="button" onClick={() => { setSearch(''); setCategory('Semua'); }} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700">
+                Reset Filter
+              </button>
+            </div>
+          )}
         </div>
-        {!filtered.length && (
-          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-            <PackageOpen size={38} className="text-slate-300" />
-            <div className="mt-3 text-[13px] font-semibold text-slate-600">Produk tidak ditemukan</div>
-            <div className="mt-1 text-[11.5px] text-slate-400">Coba kata kunci atau kategori lain.</div>
-            <button onClick={() => { setSearch(''); setCategory('Semua'); }} className="mt-3 text-[11.5px] font-semibold text-[var(--accent)]">Reset filter</button>
-          </div>
-        )}
       </div>
 
-      {/* Cart */}
-      <div className={`fixed inset-x-0 bottom-0 z-40 flex h-[min(88dvh,760px)] max-h-[88dvh] min-h-0 flex-col overflow-hidden rounded-t-[22px] border-t border-[#E9EDF4] bg-white shadow-[0_-18px_55px_rgba(12,27,54,0.18)] transition-transform duration-300 ease-out xl:static xl:z-auto xl:h-full xl:max-h-none xl:rounded-none xl:border-l xl:border-t-0 xl:shadow-none xl:translate-y-0 mobile-cart-panel ${cartOpen ? 'visible translate-y-0' : 'invisible translate-y-full xl:visible'}` }>
-        <div className="flex shrink-0 items-center justify-between border-b border-[#EEF1F6] px-4 py-3.5 sm:px-5 sm:py-4">
+      <aside className={`mobile-cart-panel fixed inset-x-0 bottom-0 z-40 flex h-[min(90dvh,780px)] max-h-[90dvh] min-h-0 flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-[0_-18px_55px_rgba(11,19,43,0.22)] transition-transform duration-300 ease-out xl:static xl:z-auto xl:h-full xl:max-h-none xl:rounded-none xl:border-l xl:border-t-0 xl:shadow-none ${cartOpen ? 'visible translate-y-0' : 'invisible translate-y-full xl:visible xl:translate-y-0'}`}>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#EAF1FF] text-[var(--accent)]"><ShoppingCart size={17} /></span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0B132B] text-white"><ShoppingBag className="h-4 w-4" /></div>
             <div>
-              <h2 className="text-[14px] font-bold text-[#101C34]">Keranjang</h2>
-              <p className="text-[10.5px] text-slate-400">{totals.itemCount} item · {cart.length} produk</p>
+              <h2 className="text-sm font-extrabold text-slate-900">Keranjang Belanja</h2>
+              <p className="text-[11px] text-slate-500">{totals.itemCount} barang dipilih</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-          {cart.length > 0 && <button onClick={clearCart} className="flex min-h-9 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-400 transition hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /> Kosongkan</button>}
-          <button type="button" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-[10px] text-slate-400 hover:bg-slate-100 xl:hidden"><X size={18} /></button>
+            {cart.length > 0 && (
+              <button type="button" onClick={clearCart} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50">
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="hidden min-[390px]:inline">Kosongkan</span>
+              </button>
+            )}
+            <button type="button" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 xl:hidden">
+              <X className="h-4.5 w-4.5" />
+            </button>
           </div>
         </div>
 
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
+        <div className="border-b border-slate-100 px-4 py-3">
+          <div className="relative">
+            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Nama pelanggan (opsional)"
+              aria-label="Nama pelanggan"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-xs font-semibold text-slate-700 outline-none transition placeholder:font-normal focus:border-blue-500 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <AnimatePresence initial={false}>
             {cart.map((item) => (
-              <motion.div key={item.product.id} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24, height: 0 }} transition={{ duration: 0.22 }} className="mb-2.5 flex gap-2.5 rounded-[13px] border border-[#F0F3F8] p-2.5">
-                <img src={item.product.image} alt="" className="h-[52px] w-[52px] shrink-0 rounded-[10px] object-cover" />
+              <motion.div
+                key={item.product.id}
+                layout
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20, height: 0 }}
+                transition={{ duration: 0.2 }}
+                className="mb-2.5 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 transition hover:border-slate-200"
+              >
+                <img src={item.product.image} alt={item.product.name} className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-1">
-                    <div className="line-clamp-2 text-[11.5px] font-bold leading-tight text-[#101C34]">{item.product.name}</div>
-                    <button onClick={() => removeFromCart(item.product.id)} className="shrink-0 text-slate-300 transition hover:text-red-500"><X size={14} /></button>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between">
-                    <span className="num text-[11.5px] font-bold text-[var(--accent)]">{rupiah(item.product.price * item.qty)}</span>
-                    <div className="flex items-center gap-1 rounded-[8px] border border-[#E9EDF4] p-0.5">
-                      <button onClick={() => setQty(item.product.id, item.qty - 1)} className="flex h-5 w-5 items-center justify-center rounded-[6px] text-slate-500 transition hover:bg-slate-100"><Minus size={11} /></button>
-                      <span className="num w-5 text-center text-[11px] font-bold text-[#101C34]">{item.qty}</span>
-                      <button onClick={() => setQty(item.product.id, item.qty + 1)} className="flex h-5 w-5 items-center justify-center rounded-[6px] text-slate-500 transition hover:bg-slate-100"><Plus size={11} /></button>
+                  <p className="truncate text-xs font-bold text-slate-900">{item.product.name}</p>
+                  <p className="font-mono-num text-[11px] text-slate-500">{rupiah(item.product.price)} / {item.product.unit}</p>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
+                      <button type="button" aria-label="Kurangi jumlah" onClick={() => setQty(item.product.id, item.qty - 1)} className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100"><Minus className="h-3 w-3" /></button>
+                      <span className="font-mono-num min-w-[26px] text-center text-xs font-bold text-slate-900">{item.qty}</span>
+                      <button type="button" aria-label="Tambah jumlah" disabled={maxReached(item.product.stock, item.qty)} onClick={() => setQty(item.product.id, item.qty + 1)} className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"><Plus className="h-3 w-3" /></button>
                     </div>
+                    <span className="font-mono-num text-xs font-extrabold text-slate-900">{rupiah(item.product.price * item.qty)}</span>
                   </div>
                 </div>
+                <button type="button" onClick={() => removeFromCart(item.product.id)} className="self-start rounded-lg p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="Hapus item" aria-label={`Hapus ${item.product.name}`}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </motion.div>
             ))}
           </AnimatePresence>
 
           {lastTransaction && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-3 rounded-[13px] border border-emerald-100 bg-emerald-50/60 p-3.5">
-              <div className="flex items-center gap-2 text-[11.5px] font-bold text-emerald-700"><CheckCircle2 size={15} /> Transaksi terakhir berhasil</div>
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5">
+              <div className="flex items-center gap-2 text-[11.5px] font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Transaksi terakhir berhasil</div>
               <div className="mt-1 text-[10.5px] text-emerald-700/80">{lastTransaction.invoice} · {rupiah(lastTransaction.total)}</div>
-              <button onClick={() => setReceiptOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-[9px] bg-white py-2 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100">
-                <Printer size={13} /> Lihat & Cetak Struk <ChevronRight size={13} />
+              <button type="button" onClick={() => setReceiptOpen(true)} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100">
+                <Printer className="h-3.5 w-3.5" /> Lihat & Cetak Struk <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </motion.div>
           )}
 
           {!cart.length && (
-            <div className="flex min-h-[190px] flex-col items-center justify-center text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[#F3F6FB]"><ShoppingCart size={28} className="text-slate-300" /></div>
-              <div className="mt-3 text-[12.5px] font-bold text-slate-600">Keranjang masih kosong</div>
-              <p className="mt-1 max-w-[200px] text-[11px] leading-relaxed text-slate-400">Pilih produk dari katalog di sebelah kiri untuk memulai transaksi.</p>
+            <div className="flex h-full min-h-[170px] flex-col items-center justify-center text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><ShoppingBag className="h-7 w-7" /></div>
+              <p className="mt-3 text-xs font-bold text-slate-800">Keranjang masih kosong</p>
+              <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-slate-500">Klik kartu produk di sebelah kiri untuk menambahkan pesanan ke keranjang.</p>
             </div>
           )}
         </div>
 
-        <div className="scroll-thin max-h-[58dvh] shrink-0 overflow-y-auto border-t border-[#EEF1F6] bg-[#FBFCFE] px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3.5 sm:px-5 xl:max-h-none xl:overflow-visible xl:pb-4">
-          <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama pelanggan (opsional)" className="input mb-3 h-8 text-[11.5px]" />
-
+        <div className="scroll-thin max-h-[58dvh] shrink-0 overflow-y-auto border-t border-slate-200/80 bg-slate-50/70 px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3.5 xl:max-h-none xl:pb-4">
           <div className="space-y-1.5 text-[11.5px]">
-            <div className="flex justify-between text-slate-500"><span>Subtotal</span><span className="num font-semibold text-[#101C34]">{rupiah(totals.subtotal)}</span></div>
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="flex items-center gap-1"><Percent size={12} /> Diskon</span>
-              <div className="flex items-center gap-1.5">
+            <div className="flex justify-between text-slate-500"><span>Subtotal</span><span className="font-mono-num font-semibold text-slate-800">{rupiah(totals.subtotal)}</span></div>
+            <div className="flex items-center justify-between gap-2 text-slate-500">
+              <span className="flex shrink-0 items-center gap-1"><Percent className="h-3 w-3" /> Diskon</span>
+              <div className="flex min-w-0 items-center gap-1.5">
                 {[0, 5, 10].map((d) => (
-                  <button key={d} onClick={() => setDiscountPct(d)} className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${discountPct === d ? 'bg-[var(--accent)] text-white' : 'bg-white text-slate-400 ring-1 ring-[#E9EDF4] hover:text-slate-600'}`}>{d}%</button>
+                  <button key={d} type="button" onClick={() => setDiscountPct(d)} className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${discountPct === d ? 'bg-blue-600 text-white' : 'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-blue-700'}`}>{d}%</button>
                 ))}
-                <input type="number" min={0} max={100} value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className="no-spinner w-9 rounded-md border border-[#E9EDF4] bg-white px-1 py-0.5 text-center text-[10.5px] font-bold text-[#101C34] outline-none focus:border-[var(--accent)]" />
-                <span className="num w-[62px] text-right font-semibold text-red-500">-{rupiah(totals.discountAmount)}</span>
+                <input type="number" min={0} max={100} aria-label="Diskon persen" value={discountPct} onChange={(e) => setDiscountPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className="no-spinner w-9 rounded-md border border-slate-200 bg-white px-1 py-0.5 text-center text-[10.5px] font-bold text-slate-800 outline-none focus:border-blue-500" />
+                <span className="font-mono-num w-[62px] shrink-0 text-right font-semibold text-rose-500">-{rupiah(totals.discountAmount)}</span>
               </div>
             </div>
-            <div className="flex justify-between text-slate-500"><span>PPN {settings.tax_rate}%</span><span className="num font-semibold text-[#101C34]">{rupiah(totals.tax)}</span></div>
+            <div className="flex justify-between text-slate-500"><span>PPN {settings.tax_rate}%</span><span className="font-mono-num font-semibold text-slate-800">{rupiah(totals.tax)}</span></div>
           </div>
 
-          <div className="mt-3 flex items-end justify-between border-t border-dashed border-[#DDE4EF] pt-3">
-            <div><div className="text-[11px] font-semibold text-slate-500">Total Pembayaran</div><div className="text-[10px] text-slate-400">Termasuk pajak</div></div>
-            <div className="num text-[22px] font-extrabold tracking-[-0.04em] text-[#101C34]">{rupiah(totals.total)}</div>
+          <div className="mt-3 flex items-end justify-between gap-2 border-t border-dashed border-slate-300 pt-3">
+            <div>
+              <div className="text-[11px] font-semibold text-slate-500">Total Pembayaran</div>
+              <div className="text-[10px] text-slate-400">Termasuk pajak</div>
+            </div>
+            <div className="font-mono-num truncate text-[22px] font-extrabold tracking-tight text-slate-950">{rupiah(totals.total)}</div>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-1.5">
-            {METHODS.map((m) => {
-              const Icon = m.icon;
-              const active = paymentMethod === m.key;
-              return (
-                <button key={m.key} type="button" disabled className={`flex flex-col items-center gap-1 rounded-[11px] border py-2 transition ${active ? 'border-[var(--accent)] bg-[#EAF1FF] text-[var(--accent)]' : 'border-[#E9EDF4] bg-white text-slate-500 hover:border-slate-300'}`}>
-                  <Icon size={16} />
-                  <span className="text-[10.5px] font-bold">{m.key}</span>
-                </button>
-              );
-            })}
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-blue-800">
+            <Banknote className="h-4 w-4 shrink-0" />
+            <span>Tunai</span>
+            <span className="ml-auto text-[10px] font-medium text-blue-600">Pembayaran tersedia</span>
           </div>
 
-          <AnimatePresence>
-            {paymentMethod === 'Tunai' && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="text-[10.5px] font-semibold text-slate-500">Uang Diterima</span>
-                  <input type="number" min={0} value={cashReceived || ''} onChange={(e) => setCashReceived(Number(e.target.value) || 0)} placeholder="0" className="no-spinner input num ml-auto h-8 w-[130px] text-right text-[12px] font-bold" />
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button onClick={() => setCashReceived(totals.total)} className="rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-[#E9EDF4] hover:text-[var(--accent)]">Uang pas</button>
-                  {[20000, 50000, 100000].filter((v) => v >= totals.total || totals.total === 0).slice(0, 3).map((v) => (
-                    <button key={v} onClick={() => setCashReceived(v)} className="rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-[#E9EDF4] hover:text-[var(--accent)]">{rupiah(v)}</button>
-                  ))}
-                </div>
-                {cashReceived > 0 && (
-                  <div className={`mt-2 flex justify-between rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold ${cashShort ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
-                    <span>{cashShort ? 'Uang kurang' : 'Kembalian'}</span><span className="num">{rupiah(cashShort ? totals.total - cashReceived : change)}</span>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="shrink-0 text-[10.5px] font-semibold text-slate-500">Uang di laci / diterima</span>
+            <input type="number" min={0} inputMode="numeric" aria-label="Uang tunai diterima" value={cashReceived || ''} onChange={(e) => setCashReceived(Number(e.target.value) || 0)} placeholder="0" className="no-spinner input font-mono-num ml-auto h-9 w-[126px] text-right text-xs font-bold" />
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => setCashReceived(totals.total)} className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:text-blue-700">Uang pas</button>
+            {[20000, 50000, 100000].filter((v) => v >= totals.total || totals.total === 0).slice(0, 3).map((v) => (
+              <button key={v} type="button" onClick={() => setCashReceived(v)} className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:text-blue-700">{rupiah(v)}</button>
+            ))}
+          </div>
+          {cashReceived > 0 && (
+            <div className={`mt-2 flex justify-between rounded-xl px-3 py-1.5 text-[11px] font-bold ${cashShort ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'}`}>
+              <span>{cashShort ? 'Uang kurang' : 'Kembalian'}</span>
+              <span className="font-mono-num">{rupiah(cashShort ? totals.total - cashReceived : change)}</span>
+            </div>
+          )}
 
           <div className="mt-3.5 flex gap-2">
-            <button onClick={handleSave} disabled={saving} className="btn-primary flex flex-[1.6] items-center justify-center gap-2 py-2.5 text-[12px] disabled:opacity-60">
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} {saving ? 'Menyimpan…' : 'Simpan Transaksi'}
+            <button type="button" onClick={handleSave} disabled={saving} className="btn-primary flex flex-[1.6] items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-60">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? 'Menyimpan…' : 'Simpan Transaksi'}
             </button>
-            <button onClick={() => { if (lastTransaction) setReceiptOpen(true); else showToast({ type: 'info', title: 'Belum ada struk', message: 'Simpan transaksi terlebih dahulu untuk mencetak struk.' }); }} className="btn-ghost flex items-center justify-center gap-1.5 px-3 text-[11.5px]">
-              <Printer size={15} /> Cetak Struk
+            <button type="button" onClick={() => { if (lastTransaction) setReceiptOpen(true); else showToast({ type: 'info', title: 'Belum ada struk', message: 'Simpan transaksi terlebih dahulu untuk mencetak struk.' }); }} className="btn-ghost flex items-center justify-center gap-1.5 px-3 text-[11.5px]">
+              <Printer className="h-4 w-4" /> <span className="hidden min-[390px]:inline">Cetak Struk</span>
             </button>
           </div>
         </div>
-      </div>
+      </aside>
 
-      <>
-        {cartOpen && <button type="button" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-[#0C1B36]/35 backdrop-blur-[1px] xl:hidden" />}
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex min-h-[58px] items-center justify-between rounded-[16px] bg-[#0C1B36] px-4 text-white shadow-[0_12px_30px_rgba(12,27,54,0.25)] transition hover:bg-[#132A52] xl:hidden"
-        >
-          <span className="flex items-center gap-3 text-left">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-white/10"><ShoppingCart size={17} /></span>
-            <span><span className="block text-[12px] font-bold">Lihat Keranjang</span><span className="block text-[10px] text-white/60">{totals.itemCount} item · {cart.length} produk</span></span>
+      {cartOpen && (
+        <button type="button" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)} className="fixed inset-0 z-30 bg-[#0B132B]/40 backdrop-blur-[1px] xl:hidden" />
+      )}
+      <button
+        type="button"
+        onClick={() => setCartOpen(true)}
+        className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex min-h-[58px] items-center justify-between rounded-2xl bg-[#0B132B] px-4 text-white shadow-[0_12px_30px_rgba(11,19,43,0.28)] transition hover:bg-[#132248] xl:hidden"
+      >
+        <span className="flex min-w-0 items-center gap-3 text-left">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10"><ShoppingBag className="h-4 w-4" /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold">Lihat Keranjang</span>
+            <span className="block truncate text-[10px] text-white/60">{totals.itemCount} item · {cart.length} produk</span>
           </span>
-          <span className="flex items-center gap-2"><span className="num text-[13px] font-extrabold">{rupiah(totals.total)}</span><ChevronRight size={17} /></span>
-        </button>
-      </>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="font-mono-num text-[13px] font-extrabold">{rupiah(totals.total)}</span>
+          <ChevronRight className="h-4 w-4" />
+        </span>
+      </button>
       <ReceiptModal open={receiptOpen} onClose={() => setReceiptOpen(false)} transaction={lastTransaction} />
     </div>
   );

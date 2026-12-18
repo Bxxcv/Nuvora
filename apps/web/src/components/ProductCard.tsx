@@ -1,45 +1,76 @@
-import { motion } from 'framer-motion';
-import { Plus, PackageX } from 'lucide-react';
+import { useState } from 'react';
+import { Package, Plus } from 'lucide-react';
 import { rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 
+const LOW_STOCK = 10;
+
 export default function ProductCard({ product, index, inCart, onAdd }: { product: Product; index: number; inCart: number; onAdd: (p: Product) => void }) {
+  const [broken, setBroken] = useState(false);
   const soldOut = product.stock <= 0;
-  const low = product.stock > 0 && product.stock <= 10;
+  const low = product.stock > 0 && product.stock <= LOW_STOCK;
+  const remainingStock = Math.max(0, product.stock - inCart);
+
   return (
-    <motion.button
+    <button
       type="button"
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index * 0.035, 0.4), duration: 0.35, ease: 'easeOut' }}
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.985 }}
       onClick={() => onAdd(product)}
       disabled={soldOut}
-      className={`card group relative overflow-hidden p-2.5 text-left transition-shadow hover:shadow-[0_10px_28px_rgba(16,28,52,0.10)] ${soldOut ? 'cursor-not-allowed opacity-60' : ''}`}
+      style={{ animationDelay: `${Math.min(index * 30, 240)}ms` }}
+      className={`animate-fade-up group relative flex flex-col overflow-hidden rounded-2xl border bg-white p-2.5 text-left transition-all ${
+        soldOut
+          ? 'cursor-not-allowed border-slate-200/70 opacity-65'
+          : inCart > 0
+          ? 'border-blue-500 shadow-sm ring-2 ring-blue-500/15'
+          : 'border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md'
+      }`}
     >
-      <div className="relative h-[104px] w-full overflow-hidden rounded-[12px] bg-[#F2F5FA]">
-        <img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]" />
-        <span className="absolute left-2 top-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-600 backdrop-blur-sm">{product.category}</span>
-        {inCart > 0 && <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-[10px] font-bold text-white shadow-lg">{inCart}</span>}
-        {soldOut && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0C1B36]/55 text-white">
-            <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold backdrop-blur"><PackageX size={12} /> Stok habis</span>
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-slate-100">
+        {!broken ? (
+          <img
+            src={product.image}
+            alt={product.name}
+            loading="lazy"
+            onError={() => setBroken(true)}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-slate-400">
+            <Package className="h-8 w-8" />
           </div>
         )}
+
+        {inCart > 0 && (
+          <span className="absolute right-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-blue-600 px-2 text-xs font-extrabold text-white shadow-md">
+            {inCart}x
+          </span>
+        )}
+
+        <span className={`absolute bottom-2 left-2 rounded-lg px-2 py-0.5 text-[10px] font-bold backdrop-blur-xs ${
+          soldOut ? 'bg-rose-600/90 text-white' : low ? 'bg-amber-500/95 text-slate-950' : 'bg-slate-950/65 text-white'
+        }`}>
+          {soldOut ? 'Stok Habis' : `Stok: ${remainingStock} ${product.unit}`}
+        </span>
       </div>
-      <div className="px-1 pb-0.5 pt-2.5">
-        <div className="line-clamp-1 text-[12.5px] font-bold leading-tight text-[#101C34]">{product.name}</div>
-        <div className="mt-1 flex items-end justify-between gap-1">
-          <div>
-            <div className="text-[14px] font-extrabold tracking-[-0.02em] text-[var(--accent)]">{rupiah(product.price)}</div>
-            <div className={`mt-0.5 text-[10px] font-medium ${low ? 'text-amber-600' : 'text-slate-400'}`}>{soldOut ? 'Tidak tersedia' : `Stok ${product.stock} ${product.unit}`}</div>
+
+      <div className="mt-2.5 flex flex-1 flex-col justify-between px-0.5">
+        <div>
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{product.category}</span>
+            <span className="font-mono-num truncate text-[10px] text-slate-400">{product.sku}</span>
           </div>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-[#EAF1FF] text-[var(--accent)] transition group-hover:bg-[var(--accent)] group-hover:text-white">
-            <Plus size={15} strokeWidth={2.4} />
+          <h3 className="mt-1.5 line-clamp-2 min-h-[34px] text-[13px] font-bold leading-snug text-slate-900">{product.name}</h3>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-1 pt-1">
+          <span className="font-mono-num truncate text-sm font-extrabold text-blue-700">{rupiah(product.price)}</span>
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+            soldOut ? 'bg-slate-100 text-slate-300' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white'
+          }`}>
+            <Plus className="h-4 w-4" />
           </span>
         </div>
       </div>
-    </motion.button>
+    </button>
   );
 }

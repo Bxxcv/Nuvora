@@ -1,9 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
   --accent: #2563EB;
-  --navy: #0C1B36;
+  --navy: #0B132B;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html, body, #root { width: 100%; height: 100%; min-height: 100%; }
@@ -14,55 +16,56 @@ body {
   width: 100%;
   overflow: hidden;
   background: #F4F6FA;
-  color: #101C34;
-  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: #0F172A;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 button, input, select, textarea { font-family: inherit; }
 
-.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.num, .font-mono-num, .tabular-nums { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.font-mono-num { font-family: var(--font-mono); }
 
 .card {
   background: #fff;
-  border: 1px solid #E9EDF4;
+  border: 1px solid #E2E8F0;
   border-radius: 18px;
-  box-shadow: 0 1px 3px rgba(16, 28, 52, 0.045);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .input {
   width: 100%;
   height: 40px;
-  border: 1px solid #E4E9F1;
-  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
   background: #fff;
   padding: 0 12px;
   font-size: 12.5px;
-  color: #101C34;
+  color: #0F172A;
   outline: none;
   transition: border-color .18s, box-shadow .18s;
 }
-.input::placeholder { color: #A3AEC0; }
-.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10); }
+.input::placeholder { color: #94A3B8; }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10); }
 textarea.input { height: auto; }
 
 .btn-primary {
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--accent);
   padding: 10px 16px;
   font-size: 12.5px;
   font-weight: 700;
   color: #fff;
   transition: filter .18s, transform .18s, box-shadow .18s;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.20);
 }
-.btn-primary:hover { filter: brightness(1.08); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.26); }
+.btn-primary:hover { filter: brightness(1.08); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28); }
 .btn-primary:active { transform: translateY(1px); }
 
 .btn-ghost {
-  border-radius: 10px;
-  border: 1px solid #E4E9F1;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
   background: #fff;
   padding: 10px 14px;
   font-size: 12.5px;
@@ -70,32 +73,40 @@ textarea.input { height: auto; }
   color: #475569;
   transition: background .18s, border-color .18s, color .18s;
 }
-.btn-ghost:hover { background: #F7F9FC; border-color: #CBD5E1; color: #101C34; }
+.btn-ghost:hover { background: #F8FAFC; border-color: #CBD5E1; color: #0F172A; }
 
 .form-label { display: block; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: #475569; }
 .form-error { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #EF4444; }
 
-.scroll-thin { scrollbar-width: thin; scrollbar-color: #D5DDE9 transparent; }
-.scroll-thin::-webkit-scrollbar { width: 7px; height: 7px; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent; }
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
 .scroll-thin::-webkit-scrollbar-track { background: transparent; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #D9E0EA; border-radius: 99px; }
-.scroll-thin::-webkit-scrollbar-thumb:hover { background: #BCC7D6; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+.scroll-thin::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 
 .no-spinner::-webkit-outer-spin-button, .no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .no-spinner { -moz-appearance: textfield; appearance: textfield; }
 
-.skeleton {
-  height: 12px;
-  width: 100%;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
-  background-size: 200% 100%;
-  animation: nuvora-shimmer 1.4s ease-in-out infinite;
-}
-@keyframes nuvora-shimmer {
-  0% { background-position: 200% 0; opacity: 0; }
-  15% { opacity: 1; }
-  100% { background-position: -200% 0; opacity: 1; }
+@keyframes fadeUp { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes slideInRight { 0% { opacity: 0; transform: translateX(20px) scale(0.98); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+@keyframes shimmer { 0% { background-position: -600px 0; } 100% { background-position: 600px 0; } }
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.95) translateY(8px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+.animate-fade-up { opacity: 0; animation: fadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-fade-in { animation: fadeIn 0.28s ease-out forwards; }
+.animate-slide-in-right { animation: slideInRight 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-pop-in { animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+.skeleton-shimmer, .skeleton {
+  background: linear-gradient(90deg, #E9EEF5 25%, #F5F8FC 50%, #E9EEF5 75%);
+  background-size: 1200px 100%;
+  animation: shimmer 1.45s infinite linear;
 }
 
 @media print {
@@ -114,8 +125,6 @@ textarea.input { height: auto; }
   @page { size: 58mm auto; margin: 0; }
 }
 
-
-/* Responsive safeguards for the desktop-first POS layout. */
 *, *::before, *::after { box-sizing: border-box; }
 img, svg, canvas { max-width: 100%; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
@@ -123,14 +132,14 @@ button { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (max-width: 639px) {
-  .card { border-radius: 15px; }
+  .card { border-radius: 16px; }
   .btn-primary, .btn-ghost { min-height: 40px; }
   .input { min-width: 0; }
   .scroll-thin::-webkit-scrollbar { width: 4px; height: 4px; }
 }
 
 @media (max-width: 380px) {
-  .num { letter-spacing: -0.035em; }
+  .num, .font-mono-num { letter-spacing: -0.03em; }
 }
 
 @media (max-height: 520px) and (max-width: 1279px) {

@@ -24,7 +24,7 @@ function Shell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#F4F6FA]">
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#F4F6FA] text-slate-900">
       {mobileNavOpen && (
         <button
           type="button"
@@ -37,9 +37,9 @@ function Shell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Header onMenuClick={() => setMobileNavOpen(true)} />
         {connection === 'offline' && (
-          <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-800">
+          <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-900">
             <WifiOff size={14} className="shrink-0" />
-            Tidak ada koneksi internet. Data tidak dapat dimuat atau transaksi disimpan sampai koneksi pulih.
+            Mode Offline: tidak ada koneksi internet. Data tidak dapat dimuat atau transaksi disimpan sampai koneksi pulih.
           </div>
         )}
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">

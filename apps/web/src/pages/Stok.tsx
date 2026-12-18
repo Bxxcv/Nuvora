@@ -1,115 +1,215 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Boxes, AlertTriangle, PackageCheck, Wallet, Search, Plus, RotateCcw, Check } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, PackageCheck, Plus, Search, XCircle } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { AppError, supabase } from '../lib/api';
-import { angka, rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, angka, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
+import Modal from '../components/Modal';
 
 export default function Stok() {
   const { products, refresh, showToast, showError } = usePos();
   const [search, setSearch] = useState('');
-  const [onlyLow, setOnlyLow] = useState(false);
-  const [amounts, setAmounts] = useState<Record<number, string>>({});
-  const [busy, setBusy] = useState<number | null>(null);
+  const [filterMode, setFilterMode] = useState<'Semua' | 'Menipis' | 'Habis'>('Semua');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [adjustQty, setAdjustQty] = useState('10');
+  const [saving, setSaving] = useState(false);
 
-  const filtered = useMemo(() => products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()) && (!onlyLow || p.stock <= 10)
-  ).sort((a, b) => a.stock - b.stock), [products, search, onlyLow]);
+  const summary = useMemo(() => ({
+    totalSku: products.length,
+    safe: products.filter((p) => p.stock > LOW_STOCK_THRESHOLD).length,
+    low: products.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD).length,
+    out: products.filter((p) => p.stock <= 0).length,
+    totalUnit: products.reduce((s, p) => s + p.stock, 0),
+    totalValue: products.reduce((s, p) => s + p.stock * p.price, 0),
+  }), [products]);
 
-  const totalStok = products.reduce((s, p) => s + p.stock, 0);
-  const lowCount = products.filter((p) => p.stock <= 10).length;
-  const outCount = products.filter((p) => p.stock <= 0).length;
-  const nilai = products.reduce((s, p) => s + p.stock * p.price, 0);
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products
+      .filter((p) => {
+        const matchMode = filterMode === 'Semua' ? true : filterMode === 'Menipis' ? p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD : p.stock <= 0;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+        return matchMode && matchQ;
+      })
+      .sort((a, b) => a.stock - b.stock);
+  }, [products, filterMode, search]);
+
+  const openRestock = (product: Product) => {
+    setSelectedProduct(product);
+    setAdjustQty('10');
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedProduct || saving) return;
+    const qty = Number(adjustQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      showError('Jumlah stok tidak valid', new AppError({ code: 'SYS-00', what: 'Jumlah stok tidak valid', cause: 'Masukkan jumlah stok lebih dari 0.', nextLabel: 'Isi jumlah stok' }));
+      return;
+    }
+    setSaving(true);
+    try {
+      const nextStock = selectedProduct.stock + Math.round(qty);
+      const { error: updateError } = await supabase.from('products').update({ stock: nextStock }).eq('id', selectedProduct.id);
+      if (updateError) throw updateError;
+      await refresh();
+      showToast({ type: 'success', title: 'Stok berhasil ditambahkan', message: `${selectedProduct.name} +${Math.round(qty)} ${selectedProduct.unit} → ${nextStock} ${selectedProduct.unit}.` });
+      setSelectedProduct(null);
+    } catch (e) { showError('Gagal menambah stok', e); }
+    finally { setSaving(false); }
+  };
 
   const cards = [
-    { label: 'Total SKU', value: angka(products.length), icon: Boxes, tint: 'bg-blue-50 text-[var(--accent)]', sub: 'produk terdaftar' },
-    { label: 'Total Stok', value: `${angka(totalStok)} unit`, icon: PackageCheck, tint: 'bg-emerald-50 text-emerald-600', sub: 'seluruh gudang' },
-    { label: 'Stok Menipis', value: `${lowCount} produk`, icon: AlertTriangle, tint: 'bg-amber-50 text-amber-600', sub: `${outCount} produk habis` },
-    { label: 'Nilai Persediaan', value: rupiah(nilai), icon: Wallet, tint: 'bg-violet-50 text-violet-600', sub: 'estimasi modal' },
+    { label: 'Total SKU Aktif', value: summary.totalSku, suffix: ' Produk', icon: Boxes, tint: 'bg-blue-50 text-blue-600', valueClass: 'text-slate-900' },
+    { label: 'Stok Aman', value: summary.safe, suffix: ' Produk', icon: CheckCircle2, tint: 'bg-emerald-50 text-emerald-600', valueClass: 'text-emerald-700' },
+    { label: 'Stok Menipis', value: summary.low, suffix: ' Produk', icon: AlertTriangle, tint: 'bg-amber-50 text-amber-600', valueClass: 'text-amber-700' },
+    { label: 'Stok Habis', value: summary.out, suffix: ' Produk', icon: XCircle, tint: 'bg-rose-50 text-rose-600', valueClass: 'text-rose-600' },
   ];
 
-  const restock = async (p: Product) => {
-    const add = Number(amounts[p.id] || 0);
-    if (!add || add <= 0) { showError('Jumlah stok tidak valid', new AppError({ code: 'SYS-00', what: 'Jumlah stok tidak valid', cause: 'Masukkan jumlah stok lebih dari 0.', nextLabel: 'Isi jumlah stok' })); return; }
-    setBusy(p.id);
-    try {
-      const { error: updateError } = await supabase.from('products').update({ stock: p.stock + add }).eq('id', p.id);
-      if (updateError) throw updateError;
-      await refresh();
-      setAmounts((a) => ({ ...a, [p.id]: '' }));
-      showToast({ type: 'success', title: 'Stok diperbarui', message: `${p.name} +${add} ${p.unit} → ${p.stock + add} ${p.unit}.` });
-    } catch (e) { showError('Gagal memperbarui stok', e); }
-    finally { setBusy(null); }
-  };
-
-  const quickRestock = async (p: Product, add: number) => {
-    setBusy(p.id);
-    try {
-      const { error: updateError } = await supabase.from('products').update({ stock: p.stock + add }).eq('id', p.id);
-      if (updateError) throw updateError;
-      await refresh();
-      showToast({ type: 'success', title: 'Stok ditambahkan', message: `${p.name} +${add} ${p.unit}.` });
-    } catch (e) { showError('Gagal menambah stok', e); }
-    finally { setBusy(null); }
-  };
-
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-7">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#101C34]">Manajemen Stok</h2><p className="mt-0.5 text-[11.5px] text-slate-400">Pantau ketersediaan barang dan lakukan penambahan stok</p></div>
-        <button onClick={() => setOnlyLow((v) => !v)} className={`flex items-center gap-2 rounded-[11px] border px-3.5 py-2.5 text-[11.5px] font-semibold transition ${onlyLow ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-[#E9EDF4] bg-white text-slate-600 hover:bg-slate-50'}`}>
-          <AlertTriangle size={14} /> {onlyLow ? 'Menampilkan stok menipis' : 'Hanya stok menipis'}
-        </button>
-      </motion.div>
+    <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((c, i) => {
+            const Icon = c.icon;
+            return (
+              <div key={c.label} className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: `${i * 60}ms` }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-500">{c.label}</span>
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${c.tint}`}><Icon className="h-4 w-4" /></div>
+                </div>
+                <p className={`num mt-2 text-2xl font-extrabold ${c.valueClass}`}>{angka(c.value)}{c.suffix}</p>
+              </div>
+            );
+          })}
+        </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {cards.map((c, i) => { const Icon = c.icon; return (
-          <motion.div key={c.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }} className="card flex items-center gap-3.5 p-4">
-            <div className={`flex h-11 w-11 items-center justify-center rounded-[12px] ${c.tint}`}><Icon size={20} /></div>
-            <div><div className="text-[11px] font-medium text-slate-500">{c.label}</div><div className="num mt-0.5 text-[18px] font-extrabold tracking-[-0.03em] text-[#101C34]">{c.value}</div><div className="text-[10px] text-slate-400">{c.sub}</div></div>
-          </motion.div>
-        ); })}
-      </div>
+        <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '240ms' }}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Pemantauan Stok Produk</h3>
+              <p className="text-xs text-slate-500">{angka(summary.totalUnit)} unit persediaan · estimasi nilai {rupiah(summary.totalValue)}</p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['Semua', 'Menipis', 'Habis'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setFilterMode(mode)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    filterMode === mode ? 'border-[#0B132B] bg-[#0B132B] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="card mt-5 overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#EEF1F6] px-5 py-3.5">
-          <div><h3 className="text-[14px] font-bold text-[#101C34]">Daftar Stok Produk</h3><p className="mt-0.5 text-[11px] text-slate-400">Diurutkan dari stok paling sedikit</p></div>
-          <div className="relative ml-auto w-[240px] max-w-full">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk…" className="input h-9 pl-9 text-[12px]" />
+          <div className="relative mb-4">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama barang atau kode SKU..."
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs outline-none transition focus:border-blue-500 focus:bg-white"
+            />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th className="pb-3 pr-4">Produk</th>
+                  <th className="pb-3 pr-4">Kategori</th>
+                  <th className="pb-3 pr-4 text-center">Stok Saat Ini</th>
+                  <th className="pb-3 pr-4">Kondisi</th>
+                  <th className="pb-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredProducts.map((product) => {
+                  const status = product.stock <= 0 ? 'Habis' : product.stock <= LOW_STOCK_THRESHOLD ? 'Menipis' : 'Aman';
+                  return (
+                    <tr key={product.id} className="transition hover:bg-slate-50/80">
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-2.5">
+                          <img src={product.image} alt={product.name} className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900">{product.name}</p>
+                            <p className="font-mono-num text-[10px] text-slate-400">{product.sku || '-'}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4 text-slate-600">{product.category}</td>
+                      <td className="font-mono-num py-3 pr-4 text-center font-extrabold text-slate-900">{product.stock} {product.unit}</td>
+                      <td className="py-3 pr-4">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          status === 'Habis' ? 'bg-rose-100 text-rose-700' : status === 'Menipis' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+                        }`}>
+                          {status}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right">
+                        <button type="button" onClick={() => openRestock(product)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition hover:bg-blue-600 hover:text-white">
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Restok</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!filteredProducts.length && (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <PackageCheck className="h-8 w-8 text-slate-300" />
+                <div className="mt-2 text-xs font-semibold text-slate-600">Tidak ada produk yang cocok.</div>
+              </div>
+            )}
           </div>
         </div>
-        <div className="scroll-thin overflow-x-auto">
-          <table className="w-full min-w-[880px] text-left">
-            <thead className="bg-[#FBFCFE] text-[10px] font-bold uppercase tracking-wide text-slate-400">
-              <tr><th className="px-5 py-3">Produk</th><th className="px-3 py-3">Kategori</th><th className="px-3 py-3">Level Stok</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Nilai</th><th className="px-5 py-3 text-right">Tambah Stok</th></tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F4F8]">
-              {filtered.map((p, i) => {
-                const pct = Math.min(100, (p.stock / 60) * 100);
-                return (
-                  <motion.tr key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.025, 0.3) }} className="transition hover:bg-[#FBFCFE]">
-                    <td className="px-5 py-2.5"><div className="flex items-center gap-3"><img src={p.image} alt="" className="h-9 w-9 rounded-[9px] object-cover" /><div><div className="text-[11.5px] font-bold text-[#101C34]">{p.name}</div><div className="text-[10px] text-slate-400">{p.sku}</div></div></div></td>
-                    <td className="px-3 py-2.5 text-[11px] text-slate-500">{p.category}</td>
-                    <td className="px-3 py-2.5"><div className="h-1.5 w-[130px] overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${p.stock <= 0 ? 'bg-red-400' : p.stock <= 10 ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${pct}%` }} /></div><div className="mt-1 text-[9.5px] text-slate-400">{p.stock <= 0 ? 'Habis' : p.stock <= 10 ? 'Menipis' : 'Aman'}</div></td>
-                    <td className="px-3 py-2.5"><span className={`rounded-md px-2 py-1 text-[11px] font-bold ${p.stock <= 0 ? 'bg-red-50 text-red-600' : p.stock <= 10 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>{p.stock} {p.unit}</span></td>
-                    <td className="num px-3 py-2.5 text-[11.5px] font-semibold text-slate-600">{rupiah(p.stock * p.price)}</td>
-                    <td className="px-5 py-2.5">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button disabled={busy === p.id} onClick={() => quickRestock(p, 20)} title="+20 cepat" className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"><RotateCcw size={13} /></button>
-                        <input type="number" min={1} value={amounts[p.id] || ''} onChange={(e) => setAmounts((a) => ({ ...a, [p.id]: e.target.value }))} placeholder="+ jumlah" className="no-spinner input h-8 w-[82px] text-center text-[11px]" />
-                        <button disabled={busy === p.id} onClick={() => restock(p)} className="flex h-8 items-center gap-1 rounded-[8px] bg-[var(--accent)] px-2.5 text-[10.5px] font-bold text-white transition hover:brightness-110 disabled:opacity-50">{busy === p.id ? <Check size={12} /> : <Plus size={12} />} Tambah</button>
-                      </div>
-                    </td>
-                  </motion.tr>
-                );
-              })}
-              {!filtered.length && <tr><td colSpan={6} className="py-14 text-center text-[12px] text-slate-400">Tidak ada produk yang cocok.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
+      </div>
+
+      <Modal
+        open={!!selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        title="Tambah Stok Produk"
+        subtitle={selectedProduct ? `${selectedProduct.name} · stok saat ini ${selectedProduct.stock} ${selectedProduct.unit}` : undefined}
+        width={450}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setSelectedProduct(null)} className="btn-ghost px-4">Batal</button>
+            <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="btn-primary px-5 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          </div>
+        }
+      >
+        {selectedProduct && (
+          <div className="space-y-4">
+            <div>
+              <label className="form-label">Jumlah Penambahan ({selectedProduct.unit})</label>
+              <input
+                type="number"
+                min={1}
+                value={adjustQty}
+                onChange={(e) => setAdjustQty(e.target.value)}
+                className="input font-mono-num font-bold"
+                autoFocus
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[5, 10, 20, 50].map((qty) => (
+                <button key={qty} type="button" onClick={() => setAdjustQty(String(qty))} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${adjustQty === String(qty) ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600 hover:border-blue-300'}`}>
+                  +{qty}
+                </button>
+              ))}
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-600">
+              Stok setelah ditambahkan: <b className="font-mono-num text-slate-900">{selectedProduct.stock + (Number(adjustQty) || 0)} {selectedProduct.unit}</b>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

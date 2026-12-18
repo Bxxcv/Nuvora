@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Loader2, LogIn, Store, WifiOff } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { configurationError, isSupabaseConfigured } from '../lib/api';
-import Logo from '../components/Logo';
+import { NuvoraLogo } from '../components/NuvoraLogo';
 import ErrorNotice from '../components/ErrorNotice';
 
 type Mode = 'login' | 'register';
@@ -50,7 +50,7 @@ export default function AuthPage() {
       <div className="mx-auto grid min-h-full max-w-[1060px] items-center gap-6 px-4 py-6 lg:grid-cols-[1fr_420px] lg:gap-10 lg:px-8">
         <div className="relative hidden overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0C1B36] via-[#132A52] to-[#1B3C77] p-9 text-white lg:block">
           <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[var(--accent)] opacity-25 blur-3xl" />
-          <Logo size={56} className="relative" />
+          <NuvoraLogo size={56} className="relative" />
           <div className="relative mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8FB6FF]">Nuvora POS</div>
           <h1 className="relative mt-2 max-w-[360px] text-[30px] font-extrabold leading-tight tracking-[-0.04em]">
             Kasir modern untuk UMKM Indonesia.
@@ -73,7 +73,7 @@ export default function AuthPage() {
           )}
           <div className="card p-5 sm:p-7">
             <div className="flex items-center gap-3 lg:hidden">
-              <Logo size={38} />
+              <NuvoraLogo size={38} />
               <div>
                 <div className="text-[17px] font-extrabold tracking-[-0.03em] text-[#101C34]">Nuvora<span className="text-[var(--accent)]"> POS</span></div>
                 <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">Point of Sale</div>
@@ -154,7 +154,7 @@ export function TenantSetupPage() {
         )}
         <div className="card p-6">
           <div className="flex items-center gap-3">
-            <Logo size={40} />
+            <NuvoraLogo size={40} />
             <div>
               <div className="text-[17px] font-extrabold tracking-[-0.03em] text-[#101C34]">Nuvora<span className="text-[var(--accent)]"> POS</span></div>
               <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">Daftar Usaha</div>

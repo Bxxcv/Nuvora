@@ -1,122 +1,133 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, ChevronDown, Cloud, CloudOff, LogOut, UserRound, Menu, WifiOff } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Store, UserCheck, Wifi, WifiOff } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
-import { formatHariPanjang } from '../lib/format';
+import { NuvoraMascotAvatar } from './NuvoraLogo';
 
-const TITLES: Record<string, { title: string; sub: string }> = {
-  '/': { title: 'Ringkasan', sub: 'Pantau performa penjualan outlet hari ini' },
-  '/kasir': { title: 'Kasir', sub: 'Buat transaksi penjualan baru' },
-  '/transaksi': { title: 'Transaksi', sub: 'Riwayat transaksi penjualan' },
-  '/produk': { title: 'Produk', sub: 'Kelola katalog produk outlet' },
-  '/stok': { title: 'Stok', sub: 'Pantau ketersediaan dan lakukan restock' },
-  '/pelanggan': { title: 'Pelanggan', sub: 'Data pelanggan dan poin loyalitas' },
-  '/laporan': { title: 'Laporan', sub: 'Analisis penjualan dan metode pembayaran' },
-  '/pengaturan': { title: 'Pengaturan', sub: 'Preferensi outlet, pajak, dan koneksi' },
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'Ringkasan Bisnis',
+  '/kasir': 'Terminal Kasir',
+  '/transaksi': 'Riwayat Transaksi',
+  '/produk': 'Katalog Produk',
+  '/stok': 'Manajemen Stok',
+  '/pelanggan': 'Daftar Pelanggan UMKM',
+  '/laporan': 'Laporan Penjualan',
+  '/pengaturan': 'Pengaturan Outlet',
 };
 
 export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const location = useLocation();
-  const { settings, connection, profile, session, signOut, showToast } = usePos();
-  const [menu, setMenu] = useState(false);
-  const [notif, setNotif] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
-  const info = TITLES[location.pathname] || TITLES['/'];
-  const displayName = settings.cashier_name || session?.user.email?.split('@')[0] || 'Pengguna';
-  const roleLabel = profile?.role === 'owner' ? 'Pemilik' : 'Karyawan';
-  const initials = displayName.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'NV';
+  const { settings, connection, profile, session, signOut } = usePos();
+  const [now, setNow] = useState(() => new Date());
+  const [profileOpen, setProfileOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const close = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (notifRef.current && !notifRef.current.contains(target)) setNotif(false);
-      if (menuRef.current && !menuRef.current.contains(target)) setMenu(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    const timer = window.setInterval(() => setNow(new Date()), 20000);
+    return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const formattedDate = now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const formattedTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const displayName = settings.cashier_name || session?.user.email?.split('@')[0] || 'Pengguna';
+  const roleLabel = profile?.role === 'owner' ? 'Pemilik' : 'Karyawan';
+  const title = PAGE_TITLES[location.pathname] || PAGE_TITLES['/'];
+
   return (
-    <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-[#E9EDF4] bg-white px-3 sm:h-[72px] sm:px-4 xl:px-7">
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <button type="button" aria-label="Buka navigasi" onClick={onMenuClick} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] border border-[#E9EDF4] text-slate-600 transition hover:bg-slate-50 xl:hidden"><Menu size={18} /></button>
-        <div className="min-w-0">
-        <div className="flex items-center gap-2 text-[11px] font-medium text-slate-400">
-          <span className="max-w-[92px] truncate sm:max-w-[180px]">{settings.outlet_name}</span>
-          <span className="text-slate-300">/</span>
-          <span className="text-slate-500">{info.title}</span>
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-white px-3 sm:px-4 xl:px-6">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+        <button
+          type="button"
+          aria-label="Buka navigasi"
+          onClick={onMenuClick}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50 xl:hidden"
+        >
+          <Menu className="h-[18px] w-[18px]" />
+        </button>
+
+        <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 sm:px-3">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B132B] text-white">
+            <Store className="h-3.5 w-3.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="max-w-[120px] truncate text-xs font-bold text-slate-900 sm:max-w-[190px]">{settings.outlet_name}</p>
+            <p className="hidden truncate text-[11px] font-medium text-slate-500 sm:block">Outlet Nuvora</p>
+          </div>
         </div>
-        <h1 className="mt-0.5 truncate text-[19px] font-bold tracking-[-0.02em] text-[#101C34]">{info.title}</h1>
+
+        <div className="hidden h-6 w-px bg-slate-200 lg:block" />
+
+        <div className="hidden min-w-0 lg:block">
+          <h1 className="truncate text-sm font-bold text-slate-900">{title}</h1>
+          <p className="text-[11px] tabular-nums text-slate-500">{formattedDate} • {formattedTime} WIB</p>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 xl:gap-3">
-        <div className="mr-1 hidden text-right xl:block">
-          <div className="text-[11px] font-semibold capitalize text-slate-600">{formatHariPanjang()}</div>
-          <div className="text-[10px] text-slate-400">{info.sub}</div>
-        </div>
-
-        {connection === 'offline' && (
-          <span className="flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700">
-            <WifiOff size={13} /> <span className="hidden sm:inline">Offline</span>
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <span
+          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
+            connection === 'online'
+              ? 'border-emerald-200 bg-emerald-50/90 text-emerald-800'
+              : 'border-amber-300 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <span className="relative flex h-2.5 w-2.5">
+            {connection === 'online' && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />}
+            <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${connection === 'online' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
           </span>
-        )}
+          {connection === 'online' ? <Wifi className="hidden h-3.5 w-3.5 text-emerald-600 sm:block" /> : <WifiOff className="hidden h-3.5 w-3.5 text-amber-600 sm:block" />}
+          <span className="hidden sm:inline">{connection === 'online' ? 'Online' : 'Offline'}</span>
+        </span>
 
-        <div className="relative" ref={notifRef}>
+        <div className="relative" ref={dropdownRef}>
           <button
-            onClick={() => { setNotif((v) => !v); setMenu(false); }}
-            aria-label="Notifikasi" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] border border-[#E9EDF4] text-slate-500 transition hover:bg-slate-50"
+            type="button"
+            onClick={() => setProfileOpen((p) => !p)}
+            aria-label="Menu profil"
+            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white pl-1.5 pr-2 transition hover:border-slate-300 hover:bg-slate-50 sm:gap-2.5 sm:pr-3"
           >
-            <Bell size={16} />
-          </button>
-          <AnimatePresence>
-            {notif && (
-              <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} className="absolute right-0 top-12 w-[min(290px,calc(100vw-24px))] rounded-[16px] border border-[#E9EDF4] bg-white p-4 shadow-[0_18px_50px_rgba(16,28,52,0.14)]">
-                <div className="text-[13px] font-bold text-[#101C34]">Notifikasi</div>
-                <div className="mt-3 space-y-2">
-                  <div className="flex gap-2.5 rounded-xl bg-slate-50 p-3">
-                    {connection === 'online' ? <Cloud size={16} className="mt-0.5 shrink-0 text-emerald-500" /> : <CloudOff size={16} className="mt-0.5 shrink-0 text-amber-500" />}
-                    <div className="text-[11.5px] leading-relaxed text-slate-600">
-                      <b className="text-slate-800">{connection === 'online' ? 'Koneksi aktif' : 'Tidak ada koneksi internet'}</b><br />
-                      {connection === 'online' ? 'Transaksi tersimpan langsung di server usaha Anda.' : 'Muat ulang halaman setelah koneksi pulih untuk melanjutkan.'}
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div className="hidden h-7 w-px bg-[#E9EDF4] sm:block" />
-
-        <div className="relative" ref={menuRef}>
-          <button onClick={() => { setMenu((v) => !v); setNotif(false); }} aria-label="Menu profil" className="flex min-h-10 items-center gap-1.5 rounded-xl py-1 pl-1 pr-0.5 transition hover:bg-slate-50 sm:gap-2.5 sm:pr-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br sm:h-9 sm:w-9 sm:rounded-[11px] from-[#2563EB] to-[#0C1B36] text-[12px] font-bold text-white">{initials}</div>
-            <div className="hidden text-left lg:block">
-              <div className="text-[12px] font-bold leading-tight text-[#101C34]">{displayName}</div>
-              <div className="text-[10.5px] text-slate-400">{roleLabel}</div>
+            <NuvoraMascotAvatar size={28} className="rounded-lg" />
+            <div className="hidden text-left sm:block">
+              <p className="max-w-[120px] truncate text-xs font-bold leading-tight text-slate-900">{displayName}</p>
+              <p className="text-[10px] font-medium text-slate-500">{roleLabel}</p>
             </div>
-            <ChevronDown size={14} className="hidden text-slate-400 sm:block" />
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
           </button>
-          <AnimatePresence>
-            {menu && (
-              <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} className="absolute right-0 top-12 w-[min(230px,calc(100vw-24px))] rounded-[16px] border border-[#E9EDF4] bg-white p-2 shadow-[0_18px_50px_rgba(16,28,52,0.14)]">
-                <div className="border-b border-slate-100 px-3 py-2.5">
-                  <div className="text-[12.5px] font-bold text-[#101C34]">{displayName}</div>
-                  <div className="truncate text-[11px] text-slate-400">{session?.user.email}</div>
-                  <div className="mt-1 text-[10px] font-semibold text-[var(--accent)]">{roleLabel} · {settings.outlet_name}</div>
+
+          {profileOpen && (
+            <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10 animate-pop-in">
+              <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                <NuvoraMascotAvatar size={40} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">{displayName}</p>
+                  <p className="truncate text-xs font-medium text-blue-600">{roleLabel}</p>
                 </div>
-                <button onClick={() => { setMenu(false); showToast({ type: 'info', title: 'Akun aktif', message: `${session?.user.email || ''} · ${roleLabel}` }); }} className="mt-1 flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
-                  <UserRound size={15} /> Profil Akun
-                </button>
-                <button onClick={() => { setMenu(false); void signOut(); }} className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-medium text-red-600 hover:bg-red-50">
-                  <LogOut size={15} /> Keluar
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+              <div className="mt-2 space-y-1 px-2 py-1.5 text-xs text-slate-600">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  <span className="truncate">{session?.user.email}</span>
+                </div>
+              </div>
+              <div className="my-1.5 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => { setProfileOpen(false); void signOut(); }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

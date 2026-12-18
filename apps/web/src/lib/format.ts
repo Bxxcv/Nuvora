@@ -51,3 +51,5 @@ export function ucapanWaktu() {
   if (h < 18) return 'Selamat sore';
   return 'Selamat malam';
 }
+
+export const LOW_STOCK_THRESHOLD = 10;

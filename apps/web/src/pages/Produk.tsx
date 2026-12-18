@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Search, Plus, Pencil, Trash2, Package, ChevronDown, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Edit3, PackagePlus, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { supabase } from '../lib/api';
-import { rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 
@@ -18,7 +17,7 @@ const IMAGES = [
 ];
 
 type Form = { name: string; sku: string; category: string; price: string; stock: string; image: string; unit: string };
-const emptyForm: Form = { name: '', sku: '', category: 'Kopi', price: '', stock: '', image: '/images/kopi-susu.png', unit: 'pcs' };
+const emptyForm: Form = { name: '', sku: '', category: '', price: '', stock: '', image: '/images/kopi-susu.png', unit: 'pcs' };
 
 export default function Produk() {
   const { products, categories, profile, refresh, showToast, showError } = usePos();
@@ -30,16 +29,32 @@ export default function Produk() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+  const [priceDraft, setPriceDraft] = useState('');
+  const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
 
-  const filtered = useMemo(() => products.filter((p) =>
-    (category === 'Semua' || p.category === category) && p.name.toLowerCase().includes(search.toLowerCase())
-  ), [products, category, search]);
+  const isOwner = profile?.role === 'owner';
 
-  const openAdd = () => { setEditing(null); setForm({ ...emptyForm, category: categories[0]?.name || 'Kopi' }); setErrors({}); setOpen(true); };
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) =>
+      (category === 'Semua' || p.category === category) &&
+      (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+    );
+  }, [products, category, search]);
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm({ ...emptyForm, category: categories[0]?.name || 'Lainnya' });
+    setErrors({});
+    setOpen(true);
+  };
+
   const openEdit = (p: Product) => {
     setEditing(p);
     setForm({ name: p.name, sku: p.sku, category: p.category, price: String(p.price), stock: String(p.stock), image: p.image, unit: p.unit });
-    setErrors({}); setOpen(true);
+    setErrors({});
+    setOpen(true);
   };
 
   const validate = () => {
@@ -91,87 +106,232 @@ export default function Produk() {
     } catch (e) { showError('Gagal menghapus produk', e); }
   };
 
+  const handleSavePrice = async (product: Product) => {
+    const parsed = Number(priceDraft);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      showToast({ type: 'warning', title: 'Harga tidak valid', message: 'Harga jual harus lebih dari 0.' });
+      return;
+    }
+    if (parsed === product.price) { setEditingPriceId(null); return; }
+    setSavingPriceId(product.id);
+    try {
+      const { error: updateError } = await supabase.from('products').update({ price: parsed }).eq('id', product.id);
+      if (updateError) throw updateError;
+      await refresh();
+      setEditingPriceId(null);
+      showToast({ type: 'success', title: 'Harga produk diperbarui', message: `${product.name} · ${rupiah(parsed)}` });
+    } catch (e) { showError('Gagal mengubah harga produk', e); }
+    finally { setSavingPriceId(null); }
+  };
+
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const categoryOptions = [...categories.map((c) => c.name), 'Lainnya'].filter((v, i, a) => a.indexOf(v) === i);
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-7">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#101C34]">Katalog Produk</h2>
-          <p className="mt-0.5 text-[11.5px] text-slate-400">{products.length} produk terdaftar · {categories.length} kategori aktif</p>
-        </div>
-        <button onClick={openAdd} className="btn-primary flex items-center gap-2 px-4 py-2.5 text-[12px]"><Plus size={15} /> Tambah Produk</button>
-      </motion.div>
-
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="card mt-5 overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#EEF1F6] px-5 py-3.5">
-          <div className="relative w-[260px] max-w-full">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk…" className="input h-9 pl-9 text-[12px]" />
+    <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
+      <div className="space-y-5">
+        <div className="animate-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Katalog Produk UMKM</h2>
+            <p className="mt-0.5 text-xs text-slate-500">{products.length} produk terdaftar · {categories.length} kategori aktif · kelola produk yang tampil di layar Kasir.</p>
           </div>
-          <div className="relative">
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="input h-9 appearance-none pr-8 text-[12px]">
-              <option>Semua</option>{categories.map((c) => <option key={c.id}>{c.name}</option>)}
-            </select>
-            <ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          </div>
-          <span className="ml-auto flex items-center gap-1.5 text-[11px] text-slate-400"><Package size={13} /> {filtered.length} produk ditampilkan</span>
+          <button type="button" onClick={openAdd} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700">
+            <PackagePlus className="h-4 w-4" />
+            <span>Tambah Produk Baru</span>
+          </button>
         </div>
 
-        <div className="scroll-thin overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
-            <thead className="bg-[#FBFCFE] text-[10px] font-bold uppercase tracking-wide text-slate-400">
-              <tr><th className="px-5 py-3">Produk</th><th className="px-3 py-3">SKU</th><th className="px-3 py-3">Kategori</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-5 py-3 text-right">Aksi</th></tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F4F8]">
-              {filtered.map((p, i) => (
-                <motion.tr key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.025, 0.3) }} className="transition hover:bg-[#FBFCFE]">
-                  <td className="px-5 py-2.5">
-                    <div className="flex items-center gap-3"><img src={p.image} alt="" className="h-10 w-10 rounded-[10px] object-cover" /><div><div className="text-[12px] font-bold text-[#101C34]">{p.name}</div><div className="text-[10px] text-slate-400">per {p.unit}</div></div></div>
-                  </td>
-                  <td className="px-3 py-2.5 text-[11px] font-medium text-slate-500">{p.sku}</td>
-                  <td className="px-3 py-2.5"><span className="rounded-md bg-[#EAF1FF] px-2 py-1 text-[10.5px] font-semibold text-[var(--accent)]">{p.category}</span></td>
-                  <td className="num px-3 py-2.5 text-[12px] font-bold text-[#101C34]">{rupiah(p.price)}</td>
-                  <td className="px-3 py-2.5"><span className={`rounded-md px-2 py-1 text-[10.5px] font-bold ${p.stock <= 0 ? 'bg-red-50 text-red-600' : p.stock <= 10 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>{p.stock} {p.unit}</span></td>
-                  <td className="px-5 py-2.5 text-right">
-                    <div className="inline-flex gap-1.5">
-                      <button onClick={() => openEdit(p)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Pencil size={12.5} /></button>
-                      <button onClick={() => setDeleteTarget(p)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"><Trash2 size={12.5} /></button>
-                    </div>
-                  </td>
-                </motion.tr>
+        <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '80ms' }}>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-0 flex-1 basis-full sm:basis-[240px]">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama produk atau SKU..."
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs outline-none transition focus:border-blue-500 focus:bg-white"
+              />
+            </div>
+            <div className="scroll-thin flex max-w-full flex-wrap gap-1.5">
+              {['Semua', ...categories.map((c) => c.name)].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    category === cat ? 'border-[#0B132B] bg-[#0B132B] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300'
+                  }`}
+                >
+                  {cat}
+                </button>
               ))}
-              {!filtered.length && <tr><td colSpan={6} className="py-14 text-center text-[12px] text-slate-400">Tidak ada produk yang cocok.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
+            </div>
+          </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit Produk' : 'Tambah Produk Baru'} subtitle="Lengkapi informasi produk dengan benar" footer={
-        <div className="flex justify-end gap-2"><button onClick={() => setOpen(false)} className="btn-ghost px-4">Batal</button><button onClick={handleSubmit} disabled={saving} className="btn-primary px-4 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan Produk'}</button></div>
-      }>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th className="pb-3 pr-4">Produk</th>
+                  <th className="pb-3 pr-4">SKU</th>
+                  <th className="pb-3 pr-4">Kategori</th>
+                  <th className="pb-3 pr-4 text-right">Harga Jual</th>
+                  <th className="pb-3 pr-4 text-center">Stok</th>
+                  <th className="pb-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((product) => {
+                  const isEditing = editingPriceId === product.id;
+                  return (
+                    <tr key={product.id} className="transition hover:bg-slate-50/80">
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-3">
+                          <img src={product.image} alt={product.name} className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-slate-200" />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900">{product.name}</p>
+                            <p className="text-[11px] text-slate-400">Satuan: {product.unit}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="font-mono-num py-3 pr-4 font-semibold text-slate-500">{product.sku || '-'}</td>
+                      <td className="py-3 pr-4">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                          <Tag className="h-3 w-3 text-slate-400" />
+                          {product.category}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-right">
+                        {isEditing ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={1}
+                              value={priceDraft}
+                              onChange={(e) => setPriceDraft(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') void handleSavePrice(product); if (e.key === 'Escape') setEditingPriceId(null); }}
+                              aria-label={`Harga jual ${product.name}`}
+                              className="font-mono-num h-8 w-24 rounded-lg border border-blue-400 px-2 text-right text-xs font-bold outline-none"
+                              autoFocus
+                            />
+                            <button type="button" disabled={savingPriceId === product.id} onClick={() => void handleSavePrice(product)} className="rounded-lg bg-emerald-600 p-1.5 text-white transition hover:bg-emerald-700 disabled:opacity-50" aria-label="Simpan harga">
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => setEditingPriceId(null)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition hover:bg-slate-200" aria-label="Batal ubah harga">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : isOwner ? (
+                          <button
+                            type="button"
+                            onClick={() => { setEditingPriceId(product.id); setPriceDraft(String(product.price)); }}
+                            title="Klik untuk ubah harga jual"
+                            className="font-mono-num group inline-flex items-center gap-1.5 font-extrabold text-blue-700 hover:text-blue-900"
+                          >
+                            <span>{rupiah(product.price)}</span>
+                            <Edit3 className="h-3 w-3 text-slate-300 transition group-hover:text-blue-600" />
+                          </button>
+                        ) : (
+                          <span className="font-mono-num font-extrabold text-blue-700">{rupiah(product.price)}</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-center">
+                        <span className={`font-mono-num inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          product.stock <= 0 ? 'bg-rose-100 text-rose-700' : product.stock <= LOW_STOCK_THRESHOLD ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+                        }`}>
+                          {product.stock} {product.unit}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button type="button" onClick={() => openEdit(product)} title="Edit produk" aria-label={`Edit ${product.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-300 hover:text-blue-700">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => setDeleteTarget(product)} title="Hapus produk" aria-label={`Hapus ${product.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!filtered.length && (
+              <div className="py-12 text-center text-xs text-slate-400">Tidak ada produk yang cocok dengan filter.</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={editing ? 'Edit Produk' : 'Tambah Produk UMKM Baru'}
+        subtitle="Produk akan langsung muncul di terminal Kasir."
+        width={600}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost px-4">Batal</button>
+            <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="btn-primary px-4 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan Produk'}</button>
+          </div>
+        }
+      >
         <div className="space-y-4">
           <div>
-            <label className="form-label">Nama Produk <span className="text-red-500">*</span></label>
-            <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Contoh: Kopi Susu Gula Aren" className={`input ${errors.name ? 'border-red-300' : ''}`} />
+            <label className="form-label">Nama Produk <span className="text-rose-500">*</span></label>
+            <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Contoh: Kopi Susu Gula Aren" className={`input ${errors.name ? 'border-rose-300' : ''}`} />
             {errors.name && <p className="form-error">{errors.name}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="form-label">SKU / Kode</label><input value={form.sku} onChange={(e) => set('sku', e.target.value)} placeholder="Otomatis jika kosong" className="input" /></div>
-            <div><label className="form-label">Kategori</label><div className="relative"><select value={form.category} onChange={(e) => set('category', e.target.value)} className="input appearance-none pr-8">{[...categories.map((c) => c.name), 'Lainnya'].filter((v, i, a) => a.indexOf(v) === i).map((c) => <option key={c}>{c}</option>)}</select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" /></div></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="form-label">Kategori</label>
+              <div className="relative">
+                <select value={form.category} onChange={(e) => set('category', e.target.value)} className="input appearance-none pr-8">
+                  {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+            <div>
+              <label className="form-label">SKU / Kode</label>
+              <input value={form.sku} onChange={(e) => set('sku', e.target.value)} placeholder="Otomatis jika kosong" className="input" />
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div><label className="form-label">Harga (Rp) <span className="text-red-500">*</span></label><input type="number" min={0} value={form.price} onChange={(e) => set('price', e.target.value)} disabled={profile?.role === 'employee' && !!editing} title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined} placeholder="18000" className={`input ${errors.price ? 'border-red-300' : ''} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500`} />{errors.price && <p className="form-error">{errors.price}</p>}{profile?.role === 'employee' && editing && <p className="mt-1 text-[10.5px] text-slate-400">Harga hanya dapat diubah oleh pemilik.</p>}</div>
-            <div><label className="form-label">Stok <span className="text-red-500">*</span></label><input type="number" min={0} value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" className={`input ${errors.stock ? 'border-red-300' : ''}`} />{errors.stock && <p className="form-error">{errors.stock}</p>}</div>
-            <div><label className="form-label">Satuan</label><input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="pcs" className="input" /></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="form-label">Harga Jual (Rp) <span className="text-rose-500">*</span></label>
+              <input
+                type="number"
+                min={0}
+                value={form.price}
+                onChange={(e) => set('price', e.target.value)}
+                disabled={profile?.role === 'employee' && !!editing}
+                title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
+                placeholder="18000"
+                className={`input font-mono-num disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.price ? 'border-rose-300' : ''}`}
+              />
+              {errors.price && <p className="form-error">{errors.price}</p>}
+              {profile?.role === 'employee' && editing && <p className="mt-1 text-[10.5px] text-slate-400">Harga hanya dapat diubah oleh pemilik.</p>}
+            </div>
+            <div>
+              <label className="form-label">Stok <span className="text-rose-500">*</span></label>
+              <input type="number" min={0} value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" className={`input font-mono-num ${errors.stock ? 'border-rose-300' : ''}`} />
+              {errors.stock && <p className="form-error">{errors.stock}</p>}
+            </div>
+            <div>
+              <label className="form-label">Satuan</label>
+              <input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="pcs" className="input" />
+            </div>
           </div>
           <div>
             <label className="form-label">Gambar Produk</label>
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
               {IMAGES.map((im) => (
-                <button key={im.url} type="button" onClick={() => set('image', im.url)} title={im.label} className={`relative overflow-hidden rounded-[9px] ring-2 transition ${form.image === im.url ? 'ring-[var(--accent)]' : 'ring-transparent hover:ring-slate-200'}`}>
-                  <img src={im.url} alt={im.label} className="h-11 w-full object-cover" />
-                  {form.image === im.url && <span className="absolute inset-0 flex items-center justify-center bg-[var(--accent)]/25 text-white">✓</span>}
+                <button key={im.url} type="button" onClick={() => set('image', im.url)} title={im.label} className={`relative overflow-hidden rounded-xl ring-2 transition ${form.image === im.url ? 'ring-blue-600' : 'ring-transparent hover:ring-slate-200'}`}>
+                  <img src={im.url} alt={im.label} className="h-12 w-full object-cover" />
+                  {form.image === im.url && <span className="absolute inset-0 flex items-center justify-center bg-blue-600/30 text-white"><Check className="h-4 w-4" /></span>}
                 </button>
               ))}
             </div>
@@ -179,10 +339,22 @@ export default function Produk() {
         </div>
       </Modal>
 
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Hapus Produk?" width={400} footer={
-        <div className="flex justify-end gap-2"><button onClick={() => setDeleteTarget(null)} className="btn-ghost px-4">Batal</button><button onClick={handleDelete} className="rounded-[10px] bg-red-600 px-4 py-2.5 text-[12px] font-bold text-white hover:bg-red-700">Ya, Hapus</button></div>
-      }>
-        <div className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-red-50 text-red-600"><AlertTriangle size={19} /></span><p className="text-[12.5px] leading-relaxed text-slate-600">Produk <b className="text-[#101C34]">{deleteTarget?.name}</b> akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan.</p></div>
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="Hapus Produk?"
+        width={400}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setDeleteTarget(null)} className="btn-ghost px-4">Batal</button>
+            <button type="button" onClick={() => void handleDelete()} className="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700">Ya, Hapus</button>
+          </div>
+        }
+      >
+        <div className="flex gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><AlertTriangle className="h-5 w-5" /></span>
+          <p className="text-xs leading-relaxed text-slate-600">Produk <b className="text-slate-900">{deleteTarget?.name}</b> akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan.</p>
+        </div>
       </Modal>
     </div>
   );
