@@ -1,27 +1,21 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, Edit3, PackagePlus, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { supabase } from '../lib/api';
 import { LOW_STOCK_THRESHOLD, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
-
-const IMAGES = [
-  { label: 'Kopi Susu', url: '/images/kopi-susu.png' },
-  { label: 'Kopi Hitam', url: '/images/kopi-hitam.png' },
-  { label: 'Minuman', url: '/images/minuman.png' },
-  { label: 'Snack', url: '/images/snack.png' },
-  { label: 'Mie / Makanan', url: '/images/mie.png' },
-  { label: 'Sembako', url: '/images/sembako.png' },
-  { label: 'Rumah Tangga', url: '/images/rumah-tangga.png' },
-];
+import ProductImage from '../components/ProductImage';
 
 type Form = { name: string; sku: string; category: string; price: string; stock: string; image: string; unit: string };
-const emptyForm: Form = { name: '', sku: '', category: '', price: '', stock: '', image: '/images/kopi-susu.png', unit: 'pcs' };
+const emptyForm: Form = { name: '', sku: '', category: '', price: '', stock: '', image: '', unit: 'pcs' };
 
 export default function Produk() {
   const { products, categories, profile, refresh, showToast, showError } = usePos();
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [category, setCategory] = useState('Semua');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -32,6 +26,8 @@ export default function Produk() {
   const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
   const [priceDraft, setPriceDraft] = useState('');
   const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = profile?.role === 'owner';
 
@@ -93,6 +89,35 @@ export default function Produk() {
       showToast({ type: 'success', title: editing ? 'Produk diperbarui' : 'Produk ditambahkan', message: `${payload.name} berhasil disimpan ke katalog.` });
     } catch (e) { showError('Gagal menyimpan produk', e); }
     finally { setSaving(false); }
+  };
+
+
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !profile) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      showToast({ type: 'warning', title: 'Format foto tidak didukung', message: 'Pilih file JPG, PNG, atau WebP.' });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast({ type: 'warning', title: 'Foto terlalu besar', message: 'Ukuran foto maksimal 2 MB.' });
+      return;
+    }
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = `${profile.tenant_id}/${crypto.randomUUID()}.${ext}`;
+    setUploading(true);
+    try {
+      const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from('product-images').getPublicUrl(path);
+      set('image', data.publicUrl);
+      showToast({ type: 'success', title: 'Foto produk siap disimpan', message: 'Tekan Simpan Produk untuk menerapkan foto.' });
+    } catch (err) {
+      showError('Gagal mengunggah foto produk', err);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -188,7 +213,7 @@ export default function Produk() {
                     <tr key={product.id} className="transition hover:bg-slate-50/80">
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-3">
-                          <img src={product.image} alt={product.name} className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-slate-200" />
+                          <ProductImage src={product.image} alt={product.name} category={product.category} className="h-11 w-11 rounded-xl" iconClassName="text-[18px]" />
                           <div className="min-w-0">
                             <p className="truncate font-bold text-slate-900">{product.name}</p>
                             <p className="text-[11px] text-slate-400">Satuan: {product.unit}</p>
@@ -326,14 +351,24 @@ export default function Produk() {
             </div>
           </div>
           <div>
-            <label className="form-label">Gambar Produk</label>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-              {IMAGES.map((im) => (
-                <button key={im.url} type="button" onClick={() => set('image', im.url)} title={im.label} className={`relative overflow-hidden rounded-xl ring-2 transition ${form.image === im.url ? 'ring-blue-600' : 'ring-transparent hover:ring-slate-200'}`}>
-                  <img src={im.url} alt={im.label} className="h-12 w-full object-cover" />
-                  {form.image === im.url && <span className="absolute inset-0 flex items-center justify-center bg-blue-600/30 text-white"><Check className="h-4 w-4" /></span>}
-                </button>
-              ))}
+            <label className="form-label">Foto Produk</label>
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3">
+              <ProductImage src={form.image} alt="Pratinjau foto produk" category={form.category} className="h-24 w-24 rounded-xl" iconClassName="text-4xl" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-700">Unggah foto produk dari perangkat</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">JPG, PNG, atau WebP maksimal 2 MB. Jika belum ada foto, kartu produk memakai icon kategori.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handlePhotoChange(e)} />
+                  <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-2 text-[11.5px] disabled:opacity-60">
+                    <ImagePlus className="h-3.5 w-3.5" /> {uploading ? 'Mengunggah…' : form.image ? 'Ganti Foto' : 'Pilih Foto'}
+                  </button>
+                  {form.image && (
+                    <button type="button" disabled={uploading} onClick={() => set('image', '')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
+                      <Trash2 className="h-3.5 w-3.5" /> Hapus Foto
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

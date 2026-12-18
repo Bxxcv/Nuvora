@@ -85,7 +85,7 @@ function mapTransaction(row: DbTransactionRow): Transaction {
       name: String(it.name ?? ''),
       price: Number(it.price ?? 0),
       qty: Number(it.qty ?? 0),
-      image: String(it.image ?? '/images/kopi-susu.png'),
+      image: String(it.image ?? ''),
       category: String(it.category ?? 'Lainnya'),
     };
   });
@@ -441,7 +441,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
           category_id: categoryId,
           price: Number(p.price ?? 0),
           stock: Number(p.stock ?? 0),
-          image: String(p.image ?? '/images/kopi-susu.png'),
+          image: String(p.image ?? ''),
           unit: String(p.unit ?? 'pcs'),
           created_at: p.created_at ?? undefined,
         };

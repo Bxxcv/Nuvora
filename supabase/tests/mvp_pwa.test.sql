@@ -182,4 +182,47 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 select 1 / (case when (select count(*) from public.transactions) = 2 then 1 else 0 end) as assert_a_transactions_intact;
 reset role;
 
+
+-- Chat layanan: tenant hanya melihat pesannya sendiri; anon tidak dapat insert.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.support_messages (tenant_id, user_id, body)
+values (:'tenant_a', '11111111-1111-1111-1111-111111111111', 'Halo support, ini dari tenant A');
+select 1 / (case when (select count(*) from public.support_messages) = 1 then 1 else 0 end) as assert_a_support_message_insert;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select 1 / (case when (select count(*) from public.support_messages) = 0 then 1 else 0 end) as assert_b_cannot_read_a_support_message;
+insert into public.support_messages (tenant_id, user_id, body)
+values (:'tenant_b', '22222222-2222-2222-2222-222222222222', 'Halo dari tenant B');
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select 1 / (case when (select count(*) from public.support_messages) = 1 then 1 else 0 end) as assert_a_only_reads_own_support_message;
+reset role;
+
+-- Bucket foto produk + policy folder tenant.
+select 1 / (case when (select count(*) from storage.buckets where id = 'product-images' and public is true) = 1 then 1 else 0 end) as assert_product_images_bucket;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into storage.objects (bucket_id, name) values ('product-images', :'tenant_a' || '/foto-a.jpg');
+select 1 / (case when (select count(*) from storage.objects where name = :'tenant_a' || '/foto-a.jpg') = 1 then 1 else 0 end) as assert_a_can_upload_product_photo;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$
+begin
+  begin
+    insert into storage.objects (bucket_id, name) values ('product-images', 'tenant-a-palsu/foto.jpg');
+    raise exception 'Tenant B berhasil upload folder tenant lain';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+reset role;
+
 select 'ALL_MVP_RLS_TESTS_PASSED' as result;

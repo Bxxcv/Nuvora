@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, Download, Landmark, Percent, QrCode, TrendingUp, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
+import ProductImage from '../components/ProductImage';
 import { downloadCSV } from '../lib/api';
 import { angka, rupiah, todayISO } from '../lib/format';
 import AnimatedCounter from '../components/AnimatedCounter';
@@ -226,7 +227,7 @@ export default function Laporan() {
                       <td className="py-2.5 pr-4 font-mono-num text-[11px] font-bold text-slate-300">{String(i + 1).padStart(2, '0')}</td>
                       <td className="py-2.5 pr-4">
                         <div className="flex items-center gap-3">
-                          <img src={it.image} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                          <ProductImage src={it.image} alt={it.name} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
                           <span className="truncate font-bold text-slate-900">{it.name}</span>
                         </div>
                       </td>

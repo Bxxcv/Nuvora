@@ -17,6 +17,7 @@ import Stok from './pages/Stok';
 import Pelanggan from './pages/Pelanggan';
 import Laporan from './pages/Laporan';
 import Pengaturan from './pages/Pengaturan';
+import ChatLayanan from './pages/ChatLayanan';
 
 function Shell() {
   const { loading, error, refresh, connection } = usePos();
@@ -24,7 +25,7 @@ function Shell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#F4F6FA] text-slate-900">
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#F7F8FC] text-slate-900">
       {mobileNavOpen && (
         <button
           type="button"
@@ -54,7 +55,7 @@ function Shell() {
           ) : (
             <AnimatePresence mode="wait">
               <motion.div
-                key={location.pathname}
+                key={location.pathname + location.search}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
@@ -70,6 +71,7 @@ function Shell() {
                   <Route path="/pelanggan" element={<Pelanggan />} />
                   <Route path="/laporan" element={<Laporan />} />
                   <Route path="/pengaturan" element={<Pengaturan />} />
+                  <Route path="/chat-layanan" element={<ChatLayanan />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </motion.div>
@@ -87,7 +89,7 @@ function AppGate() {
 
   if (authLoading || (session && !profile && profileLoading)) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#F4F6FA] text-slate-500">
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#F7F8FC] text-slate-500">
         <Loader2 size={22} className="animate-spin text-[var(--accent)]" />
         <div className="text-[12px] font-semibold">Memeriksa sesi…</div>
       </div>

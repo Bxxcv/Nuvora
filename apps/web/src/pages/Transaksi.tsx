@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Download, Eye, Printer, ReceiptText, Search, ShoppingBag, Trash2, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
+import ProductImage from '../components/ProductImage';
 import { downloadCSV, supabase } from '../lib/api';
 import { angka, formatTanggal, rupiah, todayISO } from '../lib/format';
 import type { Transaction } from '../lib/types';
@@ -205,7 +206,7 @@ export default function Transaksi() {
             <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               {detail.items.map((it, i) => (
                 <div key={i} className="flex items-center gap-3 p-2.5">
-                  <img src={it.image} alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-slate-200" />
+                  <ProductImage src={it.image} alt={it.name} category={it.category} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[11.5px] font-semibold text-slate-900">{it.name}</div>
                     <div className="text-[10px] text-slate-400">{it.qty} x {rupiah(it.price)}</div>

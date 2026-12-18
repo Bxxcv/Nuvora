@@ -21,6 +21,7 @@ import { usePos } from '../contexts/PosContext';
 import { AppError } from '../lib/api';
 import { hitungTotal, rupiah } from '../lib/format';
 import ProductCard from '../components/ProductCard';
+import ProductImage from '../components/ProductImage';
 import ReceiptModal from '../components/ReceiptModal';
 
 export default function Kasir() {
@@ -228,7 +229,7 @@ export default function Kasir() {
                 transition={{ duration: 0.2 }}
                 className="mb-2.5 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 transition hover:border-slate-200"
               >
-                <img src={item.product.image} alt={item.product.name} className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                <ProductImage src={item.product.image} alt={item.product.name} category={item.product.category} className="h-11 w-11 rounded-lg" iconClassName="text-[18px]" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-slate-900">{item.product.name}</p>
                   <p className="font-mono-num text-[11px] text-slate-500">{rupiah(item.product.price)} / {item.product.unit}</p>

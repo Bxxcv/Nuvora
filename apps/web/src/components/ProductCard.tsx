@@ -1,12 +1,11 @@
-import { useState } from 'react';
-import { Package, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import ProductImage from './ProductImage';
 import { rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 
 const LOW_STOCK = 10;
 
 export default function ProductCard({ product, index, inCart, onAdd }: { product: Product; index: number; inCart: number; onAdd: (p: Product) => void }) {
-  const [broken, setBroken] = useState(false);
   const soldOut = product.stock <= 0;
   const low = product.stock > 0 && product.stock <= LOW_STOCK;
   const remainingStock = Math.max(0, product.stock - inCart);
@@ -17,28 +16,22 @@ export default function ProductCard({ product, index, inCart, onAdd }: { product
       onClick={() => onAdd(product)}
       disabled={soldOut}
       style={{ animationDelay: `${Math.min(index * 30, 240)}ms` }}
-      className={`animate-fade-up group relative flex flex-col overflow-hidden rounded-2xl border bg-white p-2.5 text-left transition-all ${
+      className={`animate-fade-up group relative flex flex-col overflow-hidden rounded-xl border bg-white p-2.5 text-left transition-all ${
         soldOut
           ? 'cursor-not-allowed border-slate-200/70 opacity-65'
           : inCart > 0
           ? 'border-blue-500 shadow-sm ring-2 ring-blue-500/15'
-          : 'border-slate-200/90 shadow-xs hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md'
+          : 'border-slate-200/90 hover:-translate-y-0.5 hover:border-blue-300'
       }`}
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-slate-100">
-        {!broken ? (
-          <img
-            src={product.image}
-            alt={product.name}
-            loading="lazy"
-            onError={() => setBroken(true)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-slate-400">
-            <Package className="h-8 w-8" />
-          </div>
-        )}
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100">
+        <ProductImage
+          src={product.image}
+          alt={product.name}
+          category={product.category}
+          className="aspect-[4/3] h-full w-full rounded-lg ring-0 transition-transform duration-300 group-hover:scale-105"
+          iconClassName="text-3xl"
+        />
 
         {inCart > 0 && (
           <span className="absolute right-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-blue-600 px-2 text-xs font-extrabold text-white shadow-md">

@@ -30,10 +30,17 @@ create table auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid
 language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, created_at timestamptz default now());
+grant usage on schema storage to authenticated;
+grant select on storage.buckets to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
 SQL
 
-docker exec -i "$CID" psql -U postgres -d nuvora_test -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/migrations/20261217000001_mvp_pwa.sql"
+for migration in "$ROOT"/supabase/migrations/*.sql; do
+  docker exec -i "$CID" psql -U postgres -d nuvora_test -v ON_ERROR_STOP=1 < "$migration"
+done
 
 docker exec -i "$CID" psql -U postgres -d nuvora_test -v ON_ERROR_STOP=1 \
   < "$ROOT/supabase/tests/mvp_pwa.test.sql"

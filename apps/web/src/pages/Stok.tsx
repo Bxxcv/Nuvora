@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Boxes, CheckCircle2, PackageCheck, Plus, Search, XCircle } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
+import ProductImage from '../components/ProductImage';
 import { AppError, supabase } from '../lib/api';
 import { LOW_STOCK_THRESHOLD, angka, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
@@ -134,7 +135,7 @@ export default function Stok() {
                     <tr key={product.id} className="transition hover:bg-slate-50/80">
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-2.5">
-                          <img src={product.image} alt={product.name} className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                          <ProductImage src={product.image} alt={product.name} category={product.category} className="h-10 w-10 rounded-lg" iconClassName="text-[16px]" />
                           <div className="min-w-0">
                             <p className="truncate font-bold text-slate-900">{product.name}</p>
                             <p className="font-mono-num text-[10px] text-slate-400">{product.sku || '-'}</p>
