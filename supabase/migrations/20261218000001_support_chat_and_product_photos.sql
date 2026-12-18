@@ -37,7 +37,6 @@ begin
   end if;
 
   if to_regclass('storage.objects') is not null then
-    execute 'alter table storage.objects enable row level security';
     execute 'drop policy if exists product_images_select on storage.objects';
     execute 'drop policy if exists product_images_insert on storage.objects';
     execute 'drop policy if exists product_images_update on storage.objects';
