@@ -40,7 +40,7 @@ Status lengkap per ID: `docs/FITUR.md`. Ringkasnya:
 
 ## Lingkungan, git, dan blocker
 - Workspace `/public/nuvora-kit` adalah repository git; remote `origin` = `https://github.com/Bxxcv/Nuvora.git`; `main` sudah di-push ke `aa9537f` dan lokal sinkron. Sandbox tidak punya `gh`, SSH key, atau kredensial push non-interaktif; push berikutnya perlu user atau kredensial writable. Jangan force push; jangan ubah PR #2/branch F2.
-- Branch kerja landing: `feat/landing`; `main` tidak diubah. Sandbox tidak punya kredensial push non-interaktif.
+- Branch kerja landing: `feat/landing`; sandbox tidak punya kredensial push non-interaktif selain token GitHub di `.env.local`.
 - Env landing yang perlu diisi di hosting: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server; tanpa service-role). Env admin yang belum terverifikasi: `SUPABASE_SERVICE_ROLE_KEY`, `WEB_APP_URL`, Redirect URL Supabase, rewrite SPA `/reset-password`, pengiriman email nyata.
 - Alur pengiriman email admin (undangan operator/reset akses) membutuhkan `SUPABASE_SERVICE_ROLE_KEY` dan SMTP Supabase aktif.
 
