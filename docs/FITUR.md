@@ -1,6 +1,6 @@
 # Daftar fitur Nuvora (status 20 Des 2026)
 
-Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status implementasi per 20 Des 2026, bukan klaim lolos kriteria sampai ada bukti E2E/CI. Artefak: **ADA** = tersedia di kode dan build lulus; **SEBAGIAN** = sebagian jalur sudah ada; **BELUM** = belum ada. Bukti build: `npm --prefix apps/web run build` dan `npm --prefix apps/admin run build` exit 0 (20 Des 2026).
+Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status implementasi per 20 Des 2026, bukan klaim lolos kriteria sampai ada bukti E2E/CI. Artefak: **ADA** = tersedia di kode dan build lulus; **SEBAGIAN** = sebagian jalur sudah ada; **BELUM** = belum ada. Bukti build: `npm --prefix apps/web run build`, `npm --prefix apps/admin run build`, dan `npm --prefix apps/landing run build` exit 0 (20 Des 2026).
 
 ## Akun, login, role
 | ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |
@@ -47,7 +47,7 @@ Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status impl
 ## Landing
 | ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |
 |---|---|---|---|---|
-| W1 | Landing Nuvora: fitur, harga, unduhan, kontak | M3 | Statis, memuat di bawah 3 detik di 4G | **BELUM** — tidak ada `apps/landing` |
+| W1 | Landing Nuvora: fitur, harga, unduhan, kontak | M3 | Statis, memuat di bawah 3 detik di 4G | **ADA (SEBAGIAN)** — `apps/landing` berisi fitur, harga PRD (Gratis + Pro Rp399.000/tahun), info unduh PWA, kontak/form minat; demo lokal + API `/api/v2/landing/leads` (RPC `landing_lead_*`); build/lint lulus dan API diuji via Node; belum E2E browser, ukur <3 detik 4G, atau aplikasi desktop/toko aplikasi |
 | T1 | Landing toko per merchant (katalog publik) | Fase 2 | Hanya produk yang diizinkan pemilik terbuka ke publik | **BELUM** |
 
 ## Super Admin (D, M4)
