@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Award, CloudCheck, Receipt, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Award, CalendarDays, Receipt, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import StatusBadge from '../components/StatusBadge';
 import ReceiptModal from '../components/ReceiptModal';
 import ProductImage from '../components/ProductImage';
-import { angka, rupiah, todayISO, ucapanWaktu } from '../lib/format';
+import SalesBarChart from '../components/SalesBarChart';
+import { LOW_STOCK_THRESHOLD, angka, itemNetTotal, rupiah, todayISO, ucapanWaktu } from '../lib/format';
 import type { Transaction } from '../lib/types';
 
 export default function Dashboard() {
-  const { products, transactions, settings, connection, addToCart, showToast } = usePos();
+  const { products, transactions, dailySales, settings, connection, addToCart, showToast } = usePos();
   const navigate = useNavigate();
-  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<Transaction | null>(null);
 
   const today = todayISO();
-  const todayTrx = useMemo(() => transactions.filter((t) => t.trx_date === today), [transactions, today]);
+  const todayTrx = useMemo(() => transactions.filter((t) => t.trx_date === today && t.payment_status !== 'menunggu'), [transactions, today]);
+  const pendingTodayCount = useMemo(() => transactions.filter((t) => t.trx_date === today && t.payment_status === 'menunggu').length, [transactions, today]);
 
   const metrics = useMemo(() => {
     const totalSales = todayTrx.reduce((sum, t) => sum + t.total, 0);
@@ -31,7 +32,7 @@ export default function Dashboard() {
     for (const trx of todayTrx) {
       for (const item of trx.items) {
         const prev = map.get(item.product_id) || { qty: 0, revenue: 0 };
-        map.set(item.product_id, { qty: prev.qty + item.qty, revenue: prev.revenue + item.qty * item.price });
+        map.set(item.product_id, { qty: prev.qty + item.qty, revenue: prev.revenue + itemNetTotal(item) });
       }
     }
     return [...map.entries()]
@@ -46,18 +47,16 @@ export default function Dashboard() {
 
   const maxSold = Math.max(1, ...topProducts.map((p) => p.qty));
 
-  const hourlyData = useMemo(() => {
-    const hours = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
-    const byHour = new Map<number, number>();
-    for (const trx of todayTrx) {
-      const hour = Number(trx.trx_time.slice(0, 2));
-      if (!Number.isFinite(hour)) continue;
-      const clamped = Math.min(Math.max(hour, hours[0]), hours[hours.length - 1]);
-      byHour.set(clamped, (byHour.get(clamped) || 0) + trx.total);
-    }
-    const data = hours.map((hour) => ({ hour, label: `${String(hour).padStart(2, '0')}:00`, amount: byHour.get(hour) || 0 }));
-    return { data, maxAmount: Math.max(1, ...data.map((d) => d.amount)) };
-  }, [todayTrx]);
+  const period14 = useMemo(() => {
+    const revenue = dailySales.reduce((sum, d) => sum + d.revenue, 0);
+    const count = dailySales.reduce((sum, d) => sum + d.trx_count, 0);
+    return { revenue, count };
+  }, [dailySales]);
+
+  const lowStockProducts = useMemo(
+    () => products.filter((p) => p.stock <= LOW_STOCK_THRESHOLD).sort((a, b) => a.stock - b.stock),
+    [products],
+  );
 
   const recent = transactions.slice(0, 5);
 
@@ -65,7 +64,7 @@ export default function Dashboard() {
     {
       label: 'Penjualan Hari Ini',
       value: <AnimatedCounter value={metrics.totalSales} format={rupiah} />,
-      note: metrics.totalCount > 0 ? `${angka(metrics.totalCount)} transaksi hari ini` : 'Belum ada transaksi hari ini',
+      note: metrics.totalCount > 0 ? `${angka(metrics.totalCount)} transaksi lunas hari ini${pendingTodayCount > 0 ? ` · ${angka(pendingTodayCount)} QRIS menunggu` : ''}` : pendingTodayCount > 0 ? `${angka(pendingTodayCount)} QRIS menunggu verifikasi` : 'Belum ada transaksi lunas hari ini',
       tone: 'text-emerald-600',
       icon: <Receipt className="h-3.5 w-3.5" />,
       delay: '60ms',
@@ -87,11 +86,11 @@ export default function Dashboard() {
       delay: '180ms',
     },
     {
-      label: 'Transaksi Tersimpan',
-      value: <AnimatedCounter value={transactions.length} format={(n) => `${angka(n)} Data`} />,
-      note: 'riwayat tersimpan di server',
+      label: 'Omzet 14 Hari',
+      value: <AnimatedCounter value={period14.revenue} format={rupiah} />,
+      note: period14.count > 0 ? `${angka(period14.count)} transaksi dalam 14 hari terakhir` : 'Belum ada transaksi dalam 14 hari terakhir',
       tone: 'text-emerald-600',
-      icon: <CloudCheck className="h-3.5 w-3.5" />,
+      icon: <CalendarDays className="h-3.5 w-3.5" />,
       delay: '240ms',
     },
   ];
@@ -138,58 +137,15 @@ export default function Dashboard() {
           <div className="animate-fade-up rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-7" style={{ animationDelay: '300ms' }}>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 className="text-[15px] font-bold text-slate-900">Tren Penjualan Per Jam</h3>
-                <p className="mt-0.5 text-xs text-slate-500">Distribusi omzet outlet hari ini (07:00 – 21:00 WIB)</p>
+                <h3 className="text-[15px] font-bold text-slate-900">Tren Penjualan 14 Hari</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Omzet harian, 14 hari terakhir (WIB)</p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">
-                {hoveredHour !== null ? (
-                  <span>Pukul {String(hoveredHour).padStart(2, '0')}:00 — <strong className="text-blue-700">{rupiah(hourlyData.data.find((d) => d.hour === hoveredHour)?.amount || 0)}</strong></span>
-                ) : (
-                  <>
-                    <span className="hidden sm:inline">Hari Ini</span>
-                    <span className="sm:hidden">Omzet / jam</span>
-                  </>
-                )}
+                Total <strong className="text-blue-700">{rupiah(period14.revenue)}</strong>
               </div>
             </div>
-
-            <div className="relative mt-2 flex h-56 items-end gap-1 pt-8 sm:h-60 sm:gap-2">
-              <div className="pointer-events-none absolute inset-x-0 bottom-7 top-8 flex flex-col justify-between">
-                {[0, 1, 2, 3].map((line) => <div key={line} className="w-full border-b border-dashed border-slate-100" />)}
-              </div>
-              {hourlyData.data.map((d) => {
-                const heightPct = Math.max((d.amount / hourlyData.maxAmount) * 100, d.amount > 0 ? 8 : 3);
-                const isHovered = hoveredHour === d.hour;
-                return (
-                  <button
-                    type="button"
-                    key={d.hour}
-                    onMouseEnter={() => setHoveredHour(d.hour)}
-                    onMouseLeave={() => setHoveredHour(null)}
-                    onFocus={() => setHoveredHour(d.hour)}
-                    onBlur={() => setHoveredHour(null)}
-                    aria-label={`Omzet pukul ${d.label}: ${rupiah(d.amount)}`}
-                    className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                  >
-                    {isHovered && (
-                      <div className="absolute -top-1 z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-bold text-white shadow-md sm:px-2.5 sm:text-[11px]">
-                        {rupiah(d.amount)}
-                      </div>
-                    )}
-                    <div className="flex h-[calc(100%-26px)] w-full items-end justify-center px-0.5 sm:px-1">
-                      <div
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full max-w-[34px] rounded-t-md transition-all duration-300 ${
-                          d.amount === 0 ? 'bg-slate-100' : isHovered ? 'bg-blue-600' : 'bg-blue-200 group-hover:bg-blue-400'
-                        }`}
-                      />
-                    </div>
-                    <span className={`mt-2 font-mono-num text-[9px] font-semibold sm:text-[11px] ${isHovered ? 'text-blue-700' : 'text-slate-400'}`}>
-                      {d.label.slice(0, 2)}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="pt-3">
+              <SalesBarChart data={dailySales} height={190} />
             </div>
           </div>
 
@@ -231,7 +187,7 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => {
-                      addToCart(product);
+                      if (!addToCart(product)) return;
                       navigate('/kasir');
                       showToast({ type: 'success', title: 'Ditambahkan ke keranjang', message: `${product.name} masuk ke keranjang Kasir.` });
                     }}
@@ -249,6 +205,43 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+
+        <div className="animate-fade-up rounded-xl border border-slate-200 bg-white p-4 sm:p-5" style={{ animationDelay: '390ms' }}>
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-[15px] font-bold text-slate-900">Barang Hampir Habis</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Stok {LOW_STOCK_THRESHOLD} atau kurang</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => navigate('/stok')} className="shrink-0 text-[11px] font-semibold text-blue-600 transition hover:text-blue-800">
+              Kelola Stok
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {lowStockProducts.slice(0, 6).map((product) => (
+              <div key={product.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <ProductImage src={product.image} alt={product.name} category={product.category} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-slate-900">{product.name}</p>
+                  <p className="truncate text-[10.5px] text-slate-400">{product.sku || product.category}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${product.stock <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>
+                  {product.stock <= 0 ? 'Habis' : `${product.stock} ${product.unit}`}
+                </span>
+              </div>
+            ))}
+            {!lowStockProducts.length && (
+              <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">Semua stok dalam kondisi aman.</div>
+            )}
+            {lowStockProducts.length > 6 && (
+              <p className="pt-2.5 text-[10.5px] text-slate-400">+{lowStockProducts.length - 6} produk lain perlu restok.</p>
+            )}
           </div>
         </div>
 

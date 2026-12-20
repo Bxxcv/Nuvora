@@ -1,5 +1,7 @@
 # Login, Error, dan Alur Lanjutan Implementation Plan
 
+> **Status 20 Des 2026:** rencana historis; implementasi aktual tidak memakai lapisan `/api/v2/*` (web memakai Supabase JS + RPC ber-RLS, admin memakai `/api/admin`). Yang sudah ada: error tiga bagian + kode, guard akses/suspend/maintenance, menu per role, permission admin, reset password. Belum ada: sesi tunggal untuk login baru pengguna tenant, kunci 5 menit untuk pengguna tenant, verifikasi E2E semua alur. Status terkini: `STATUS.md` dan `docs/FITUR.md`.
+
 > **Untuk agent:** kerjakan task berurutan, satu task satu commit. Centang `- [ ]` saat selesai. Klaim PASS hanya dengan output perintah atau link run CI; tanpa bukti tulis "belum diverifikasi".
 
 **Goal:** Pemilik dan karyawan awam bisa login tanpa terkunci, selalu tahu apa yang gagal dan langkah berikutnya, dan hanya melihat menu yang diizinkan.

@@ -4,7 +4,8 @@ import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AppError, configurationError, isSupabaseConfigured, supabase, toUserError } from '../lib/api';
 import type { UserError } from '../lib/api';
-import type { CartItem, Category, Connection, Customer, DailySale, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
+import { isoDateOffset } from '../lib/format';
+import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
 
 export type ToastItem = {
   id: number;
@@ -20,7 +21,7 @@ export type ToastItem = {
 export type SalePayload = {
   customer_name: string;
   items: { product_id: number; qty: number }[];
-  discount_pct: number;
+  payment_method: PaymentMethod;
   cash_received: number;
 };
 
@@ -29,11 +30,46 @@ const DEFAULT_SETTINGS: Settings = {
   outlet_name: 'Nuvora POS',
   address: '',
   phone: '',
-  tax_rate: 11,
+  tax_rate: 0,
   receipt_footer: '',
+  receipt_header: '',
+  receipt_show_logo: true,
+  receipt_show_address: true,
+  receipt_show_phone: true,
+  receipt_show_cashier: true,
+  receipt_show_customer: true,
+  receipt_show_footer: true,
+  receipt_show_powered_by: true,
   cashier_name: 'Kasir',
   accent: '#2563EB',
 };
+
+const LOGIN_ATTEMPTS_STORAGE_KEY = 'nuvora.login_attempts.v1';
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 5 * 60 * 1000;
+
+type LoginAttempt = { count: number; lockedUntil: number };
+
+function readLoginAttempts(): Record<string, LoginAttempt> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOGIN_ATTEMPTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, LoginAttempt> : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLoginAttempts(value: Record<string, LoginAttempt>) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOGIN_ATTEMPTS_STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Penyimpanan lokal tidak tersedia; login tetap berjalan tanpa kunci percobaan.
+  }
+}
 
 type DbCategoryRow = { id: number | string; name?: string | null; color?: string | null; icon?: string | null };
 type DbProductRow = {
@@ -41,6 +77,7 @@ type DbProductRow = {
   name?: string | null;
   sku?: string | null;
   price?: number | string | null;
+  discount_percent?: number | string | null;
   stock?: number | string | null;
   image?: string | null;
   unit?: string | null;
@@ -53,8 +90,26 @@ type DbSettingsRow = {
   phone?: string | null;
   tax_rate?: number | string | null;
   receipt_footer?: string | null;
+  receipt_header?: string | null;
+  receipt_show_logo?: boolean | null;
+  receipt_show_address?: boolean | null;
+  receipt_show_phone?: boolean | null;
+  receipt_show_cashier?: boolean | null;
+  receipt_show_customer?: boolean | null;
+  receipt_show_footer?: boolean | null;
+  receipt_show_powered_by?: boolean | null;
   cashier_name?: string | null;
   accent?: string | null;
+};
+type DbCustomerRow = {
+  id: number | string;
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  points?: number | string | null;
+  total_spent?: number | string | null;
+  tier?: string | null;
+  joined_at?: string | null;
 };
 type DbTransactionRow = {
   id: number | string;
@@ -66,6 +121,7 @@ type DbTransactionRow = {
   tax?: number | string | null;
   total?: number | string | null;
   payment_method?: string | null;
+  payment_status?: string | null;
   status?: string | null;
   cash_received?: number | string | null;
   change_amount?: number | string | null;
@@ -73,6 +129,8 @@ type DbTransactionRow = {
   trx_time?: string | null;
   stock_flag?: boolean | null;
   idempotency_key?: string | null;
+  verified_at?: string | null;
+  verified_by?: string | null;
   created_at?: string | null;
 };
 
@@ -87,6 +145,9 @@ function mapTransaction(row: DbTransactionRow): Transaction {
       qty: Number(it.qty ?? 0),
       image: String(it.image ?? ''),
       category: String(it.category ?? 'Lainnya'),
+      discount_percent: Number(it.discount_percent ?? 0),
+      discount: Number(it.discount ?? 0),
+      total: Number(it.total ?? Number(it.price ?? 0) * Number(it.qty ?? 0) - Number(it.discount ?? 0)),
     };
   });
   return {
@@ -99,6 +160,7 @@ function mapTransaction(row: DbTransactionRow): Transaction {
     tax: Number(row.tax ?? 0),
     total: Number(row.total ?? 0),
     payment_method: String(row.payment_method ?? 'Tunai'),
+    payment_status: row.payment_status === 'menunggu' ? 'menunggu' : 'lunas',
     status: String(row.status ?? 'Tersinkronisasi'),
     cash_received: Number(row.cash_received ?? 0),
     change_amount: Number(row.change_amount ?? 0),
@@ -106,6 +168,8 @@ function mapTransaction(row: DbTransactionRow): Transaction {
     trx_time: String(row.trx_time ?? ''),
     stock_flag: Boolean(row.stock_flag),
     idempotency_key: row.idempotency_key ?? undefined,
+    verified_at: row.verified_at ?? null,
+    verified_by: row.verified_by ?? null,
     created_at: row.created_at ?? undefined,
   };
 }
@@ -119,6 +183,14 @@ function mapSettings(row: DbSettingsRow | null): Settings {
     phone: row.phone || '',
     tax_rate: Number(row.tax_rate ?? 0),
     receipt_footer: row.receipt_footer || '',
+    receipt_header: row.receipt_header || '',
+    receipt_show_logo: row.receipt_show_logo !== false,
+    receipt_show_address: row.receipt_show_address !== false,
+    receipt_show_phone: row.receipt_show_phone !== false,
+    receipt_show_cashier: row.receipt_show_cashier !== false,
+    receipt_show_customer: row.receipt_show_customer !== false,
+    receipt_show_footer: row.receipt_show_footer !== false,
+    receipt_show_powered_by: row.receipt_show_powered_by !== false,
     cashier_name: row.cashier_name || 'Kasir',
     accent: row.accent || '#2563EB',
   };
@@ -127,20 +199,19 @@ function mapSettings(row: DbSettingsRow | null): Settings {
 function buildDailySales(transactions: Transaction[]): DailySale[] {
   const byDate = new Map<string, { revenue: number; count: number }>();
   for (const t of transactions) {
+    if (t.payment_status === 'menunggu') continue;
     const prev = byDate.get(t.trx_date) || { revenue: 0, count: 0 };
     byDate.set(t.trx_date, { revenue: prev.revenue + t.total, count: prev.count + 1 });
   }
   const out: DailySale[] = [];
+  const weekdayFmt = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short' });
   for (let i = 13; i >= 0; i--) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const iso = isoDateOffset(i);
     const stat = byDate.get(iso) || { revenue: 0, count: 0 };
     out.push({
       id: 13 - i,
       date: iso,
-      day_label: new Intl.DateTimeFormat('id-ID', { weekday: 'short' }).format(d),
+      day_label: weekdayFmt.format(new Date(`${iso}T12:00:00+07:00`)),
       revenue: stat.revenue,
       trx_count: stat.count,
     });
@@ -151,6 +222,9 @@ function buildDailySales(transactions: Transaction[]): DailySale[] {
 type PosValue = {
   session: Session | null;
   profile: Profile | null;
+  access: AccessContext | null;
+  flags: Record<string, boolean>;
+  announcements: AppAnnouncement[];
   authLoading: boolean;
   profileLoading: boolean;
   authError: UserError | null;
@@ -168,19 +242,14 @@ type PosValue = {
   dailySales: DailySale[];
   loading: boolean;
   error: UserError | null;
-  refresh: () => Promise<void>;
+  refresh: (silent?: boolean) => Promise<void>;
+  createCategory: (name: string) => Promise<Category>;
   connection: Connection;
-  toggleConnection: () => void;
-  syncPending: () => Promise<void>;
   cart: CartItem[];
-  addToCart: (p: Product) => void;
+  addToCart: (p: Product) => boolean;
   setQty: (id: number, qty: number) => void;
   removeFromCart: (id: number) => void;
   clearCart: () => void;
-  discountPct: number;
-  setDiscountPct: (n: number) => void;
-  paymentMethod: PaymentMethod;
-  setPaymentMethod: (m: PaymentMethod) => void;
   cashReceived: number;
   setCashReceived: (n: number) => void;
   toasts: ToastItem[];
@@ -189,6 +258,7 @@ type PosValue = {
   dismissToast: (id: number) => void;
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
   createSale: (idempotencyKey: string, payload: SalePayload) => Promise<Transaction>;
+  verifyQrisPayment: (transactionId: number, idempotencyKey: string) => Promise<Transaction>;
   lastTransaction: Transaction | null;
   setLastTransaction: Dispatch<SetStateAction<Transaction | null>>;
 };
@@ -198,6 +268,7 @@ const PosContext = createContext<PosValue | null>(null);
 export function PosProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [access, setAccess] = useState<AccessContext | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<UserError | null>(null);
@@ -207,6 +278,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UserError | null>(null);
@@ -214,14 +286,12 @@ export function PosProvider({ children }: { children: ReactNode }) {
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'online',
   );
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [discountPct, setDiscountPct] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [cashReceived, setCashReceived] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lastTransaction, setLastTransaction] = useState<Transaction | null>(null);
   const toastId = useRef(0);
 
-  const loadProfile = useCallback(async (userId: string) => {
+  const loadProfile = useCallback(async () => {
     const req = ++profileReq.current;
     setProfileLoading(true);
     if (!isSupabaseConfigured) {
@@ -231,24 +301,28 @@ export function PosProvider({ children }: { children: ReactNode }) {
       }
       return;
     }
-    const { data, error: profileError } = await supabase
-      .from('profiles')
-      .select('user_id, tenant_id, role')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const { data, error: accessError } = await supabase.rpc('app_access_context');
     if (req !== profileReq.current) return;
     setProfileLoading(false);
-    if (profileError) {
-      setAuthError(toUserError(profileError, 'Gagal memuat profil'));
+    if (accessError) {
+      setAuthError(toUserError(accessError, 'Gagal memuat profil'));
       setProfile(null);
+      setAccess(null);
       return;
     }
-    if (!data) {
+    const ctx = (data || null) as AccessContext | null;
+    setAccess(ctx);
+    if (!ctx?.authenticated || !ctx.allowed || !ctx.profile) {
       setProfile(null);
+      setAuthError(null);
       return;
     }
-    const row = data as Profile;
-    setProfile({ user_id: String(row.user_id), tenant_id: String(row.tenant_id), role: row.role === 'owner' ? 'owner' : 'employee' });
+    const row = ctx.profile;
+    setProfile({
+      user_id: String(row.user_id),
+      tenant_id: String(row.tenant_id),
+      role: row.role === 'owner' ? 'owner' : 'employee',
+    });
     setAuthError(null);
   }, []);
 
@@ -257,7 +331,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
       if (!active) return;
       if (sessionError) setAuthError(toUserError(sessionError, 'Gagal memeriksa sesi'));
-      if (data.session) await loadProfile(data.session.user.id);
+      if (data.session) await loadProfile();
       if (!active) return;
       setSession(data.session ?? null);
       setAuthLoading(false);
@@ -268,6 +342,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       if (!nextSession) {
         profileReq.current += 1;
         setProfile(null);
+        setAccess(null);
         setProfileLoading(false);
       }
     });
@@ -281,8 +356,33 @@ export function PosProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadProfile(session.user.id);
+    void loadProfile();
   }, [session, loadProfile]);
+
+  useEffect(() => {
+    if (!session) return;
+    const checkAccess = async () => {
+      const { data, error } = await supabase.rpc('app_access_context');
+      if (error || !data) return;
+      const ctx = data as AccessContext;
+      setAccess(ctx);
+      if (!ctx.authenticated || !ctx.allowed) {
+        profileReq.current += 1;
+        setProfile(null);
+      } else if (!profile) {
+        void loadProfile();
+      }
+    };
+    const interval = window.setInterval(() => void checkAccess(), 60000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkAccess();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [session, profile, loadProfile]);
 
   useEffect(() => {
     const onOnline = () => setConnection('online');
@@ -326,16 +426,60 @@ export function PosProvider({ children }: { children: ReactNode }) {
       setAuthError(configurationError('Login gagal'));
       return;
     }
+    const normalizedEmail = email.trim().toLowerCase();
+    const attempts = readLoginAttempts();
+    const savedAttempt = attempts[normalizedEmail];
+    const now = Date.now();
+    if (savedAttempt?.lockedUntil && savedAttempt.lockedUntil > now) {
+      const minutes = Math.max(1, Math.ceil((savedAttempt.lockedUntil - now) / 60000));
+      setAuthError({
+        code: 'LOGIN-02',
+        what: 'Login terkunci sementara',
+        cause: `Terlalu banyak percobaan password salah. Coba lagi dalam ${minutes} menit.`,
+        nextLabel: 'Tunggu lalu coba lagi',
+      });
+      return;
+    }
     try {
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: normalizedEmail,
         password,
       });
       if (signInError) throw signInError;
+      if (attempts[normalizedEmail]) {
+        delete attempts[normalizedEmail];
+        writeLoginAttempts(attempts);
+      }
       setProfileLoading(true);
       setSession(data.session);
     } catch (err) {
-      setAuthError(toUserError(err, 'Login gagal'));
+      const info = toUserError(err, 'Login gagal');
+      if (info.code === 'LOGIN-01') {
+        const base = savedAttempt && savedAttempt.lockedUntil > 0 && savedAttempt.lockedUntil <= now
+          ? { count: 0, lockedUntil: 0 }
+          : (savedAttempt || { count: 0, lockedUntil: 0 });
+        const count = base.count + 1;
+        if (count >= MAX_LOGIN_ATTEMPTS) {
+          const lockedUntil = now + LOGIN_LOCK_MS;
+          attempts[normalizedEmail] = { count, lockedUntil };
+          writeLoginAttempts(attempts);
+          setAuthError({
+            code: 'LOGIN-02',
+            what: 'Login terkunci sementara',
+            cause: 'Terlalu banyak percobaan password salah. Coba lagi dalam 5 menit.',
+            nextLabel: 'Tunggu 5 menit lalu coba lagi',
+          });
+          return;
+        }
+        attempts[normalizedEmail] = { count, lockedUntil: 0 };
+        writeLoginAttempts(attempts);
+        setAuthError({
+          ...info,
+          cause: `Email atau password salah. Sisa percobaan sebelum terkunci: ${MAX_LOGIN_ATTEMPTS - count}.`,
+        });
+        return;
+      }
+      setAuthError(info);
     }
   }, []);
 
@@ -364,7 +508,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       const { error: rpcError } = await supabase.rpc('create_tenant', { name: businessName.trim() });
       if (rpcError) throw rpcError;
-      await loadProfile(data.session.user.id);
+      await loadProfile();
     } catch (err) {
       setAuthError(toUserError(err, 'Pendaftaran gagal'));
     }
@@ -384,7 +528,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     try {
       const { error: rpcError } = await supabase.rpc('create_tenant', { name: name.trim() });
       if (rpcError) throw rpcError;
-      if (session) await loadProfile(session.user.id);
+      if (session) await loadProfile();
     } catch (err) {
       setAuthError(toUserError(err, 'Gagal mendaftarkan usaha'));
     }
@@ -395,31 +539,32 @@ export function PosProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
+    setAccess(null);
     setProfileLoading(false);
     setProducts([]);
     setCategories([]);
     setTransactions([]);
+    setCustomers([]);
     setSettings(DEFAULT_SETTINGS);
     setLastTransaction(null);
     setCart([]);
-    setDiscountPct(0);
-    setPaymentMethod('Tunai');
     setCashReceived(0);
     setAuthError(null);
     setAuthNotice(null);
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
     if (!profile) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
-      const [catRes, prodRes, txRes, setRes] = await Promise.all([
+      const [catRes, prodRes, txRes, custRes, setRes] = await Promise.all([
         supabase.from('categories').select('id,name,color,icon').order('name'),
-        supabase.from('products').select('id,name,sku,price,stock,image,unit,category_id').order('name'),
+        supabase.from('products').select('id,name,sku,price,discount_percent,stock,image,unit,category_id').order('name'),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }),
+        supabase.from('customers').select('id,name,phone,email,points,total_spent,tier,joined_at').order('name'),
         supabase.from('settings').select('*').limit(1).maybeSingle(),
       ]);
-      const firstError = catRes.error || prodRes.error || txRes.error || setRes.error;
+      const firstError = catRes.error || prodRes.error || txRes.error || custRes.error || setRes.error;
       if (firstError) throw firstError;
 
       const categories = ((catRes.data ?? []) as DbCategoryRow[]).map((c) => ({
@@ -440,6 +585,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
           category: (categoryId == null ? undefined : categoryNames.get(categoryId)) ?? 'Lainnya',
           category_id: categoryId,
           price: Number(p.price ?? 0),
+          discount_percent: Number(p.discount_percent ?? 0),
           stock: Number(p.stock ?? 0),
           image: String(p.image ?? ''),
           unit: String(p.unit ?? 'pcs'),
@@ -448,12 +594,22 @@ export function PosProvider({ children }: { children: ReactNode }) {
       }));
 
       setTransactions(((txRes.data ?? []) as DbTransactionRow[]).map(mapTransaction));
+      setCustomers(((custRes.data ?? []) as DbCustomerRow[]).map((c) => ({
+        id: Number(c.id),
+        name: String(c.name ?? ''),
+        phone: String(c.phone ?? ''),
+        email: String(c.email ?? ''),
+        points: Number(c.points ?? 0),
+        total_spent: Number(c.total_spent ?? 0),
+        tier: String(c.tier ?? 'Reguler'),
+        joined_at: c.joined_at ?? undefined,
+      })));
       setSettings(mapSettings(setRes.data as DbSettingsRow | null));
       setError(null);
     } catch (err) {
       setError(toUserError(err, 'Gagal memuat data'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [profile]);
 
@@ -463,14 +619,31 @@ export function PosProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [profile, refresh]);
 
+  const createCategory = useCallback(async (name: string) => {
+    if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
+    const trimmed = name.trim();
+    const { data, error: insertError } = await supabase
+      .from('categories')
+      .insert({ tenant_id: profile.tenant_id, name: trimmed })
+      .select('id,name,color,icon')
+      .single();
+    if (insertError) throw insertError;
+    const row = data as DbCategoryRow;
+    const created: Category = {
+      id: Number(row.id),
+      name: String(row.name ?? trimmed),
+      color: String(row.color ?? '#2563EB'),
+      icon: String(row.icon ?? 'package'),
+    };
+    setCategories((prev) => [...prev.filter((c) => c.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)));
+    return created;
+  }, [profile]);
+
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', settings.accent || '#2563EB');
   }, [settings.accent]);
 
-  const toggleConnection = useCallback(() => {}, []);
-  const syncPending = useCallback(async () => {}, []);
-
-  const addToCart = useCallback((p: Product) => {
+  const addToCart = useCallback((p: Product): boolean => {
     if (p.stock <= 0) {
       showError('Stok habis', new AppError({
         code: 'SYS-00',
@@ -478,18 +651,19 @@ export function PosProvider({ children }: { children: ReactNode }) {
         cause: `${p.name} sedang tidak tersedia.`,
         nextLabel: 'Pilih produk lain',
       }));
-      return;
+      return false;
     }
     const existing = cart.find((i) => i.product.id === p.id);
     if (existing && existing.qty >= p.stock) {
       showToast({ type: 'warning', title: 'Batas stok tercapai', message: `Stok ${p.name} hanya ${p.stock} ${p.unit}.` });
-      return;
+      return false;
     }
     setCart((prev) => {
       const found = prev.find((i) => i.product.id === p.id);
       if (found) return prev.map((i) => (i.product.id === p.id ? { ...i, qty: i.qty + 1 } : i));
       return [...prev, { product: p, qty: 1 }];
     });
+    return true;
   }, [cart, showToast, showError]);
 
   const setQty = useCallback((id: number, qty: number) => {
@@ -511,8 +685,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => {
     setCart([]);
-    setDiscountPct(0);
-    setPaymentMethod('Tunai');
     setCashReceived(0);
   }, []);
 
@@ -520,9 +692,11 @@ export function PosProvider({ children }: { children: ReactNode }) {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
     const rest: Partial<Settings> = { ...patch };
     delete rest.id;
+    delete rest.tax_rate;
     const { data, error: updateError } = await supabase
       .from('settings')
-      .upsert({ tenant_id: profile.tenant_id, ...rest, updated_at: new Date().toISOString() })
+      .update({ ...rest, updated_at: new Date().toISOString() })
+      .eq('tenant_id', profile.tenant_id)
       .select('*')
       .single();
     if (updateError) throw updateError;
@@ -535,18 +709,32 @@ export function PosProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       throw new AppError(configurationError('Transaksi gagal disimpan'));
     }
-    const { data, error: rpcError } = await supabase.rpc('create_sale', {
+    const { data, error: rpcError } = await supabase.rpc('create_sale_v2', {
       idempotency_key: idempotencyKey,
-      payload: { ...payload, payment_method: 'Tunai' },
+      payload,
     });
     if (rpcError) throw new AppError(toUserError(rpcError, 'Transaksi gagal disimpan'));
     const created = mapTransaction(data as DbTransactionRow);
-    await refresh();
+    await refresh(true);
     return created;
   }, [profile, refresh]);
 
+  const verifyQrisPayment = useCallback(async (transactionId: number, idempotencyKey: string) => {
+    if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
+    if (!isSupabaseConfigured) {
+      throw new AppError(configurationError('Verifikasi QRIS gagal'));
+    }
+    const { data, error: rpcError } = await supabase.rpc('verify_qris_payment', {
+      idempotency_key: idempotencyKey,
+      transaction_id: transactionId,
+    });
+    if (rpcError) throw new AppError(toUserError(rpcError, 'Verifikasi QRIS gagal'));
+    const verified = mapTransaction(data as DbTransactionRow);
+    await refresh(true);
+    return verified;
+  }, [profile, refresh]);
+
   const dailySales = useMemo(() => buildDailySales(transactions), [transactions]);
-  const customers: Customer[] = [];
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
@@ -554,14 +742,15 @@ export function PosProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: PosValue = {
-    session, profile, authLoading, profileLoading, authError, authNotice, clearAuthError, signIn, signUp, createTenant, signOut,
+    session, profile, access, flags: access?.flags || {}, announcements: access?.announcements || [],
+    authLoading, profileLoading, authError, authNotice, clearAuthError, signIn, signUp, createTenant, signOut,
     products, categories, transactions, customers, settings, dailySales,
-    loading, error, refresh,
-    connection, toggleConnection, syncPending,
+    loading, error, refresh, createCategory,
+    connection,
     cart, addToCart, setQty, removeFromCart, clearCart,
-    discountPct, setDiscountPct, paymentMethod, setPaymentMethod, cashReceived, setCashReceived,
+    cashReceived, setCashReceived,
     toasts, showToast, showError, dismissToast, saveSettings,
-    createSale,
+    createSale, verifyQrisPayment,
     lastTransaction, setLastTransaction,
   };
 

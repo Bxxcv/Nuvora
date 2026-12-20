@@ -1,5 +1,7 @@
 # Prompt 02: Spike POS (cetak struk + offline)
 
+> **Status 20 Des 2026:** arsip prompt; aplikasi web saat ini belum memiliki antrean offline atau cetak printer thermal nyata. Lihat `STATUS.md`.
+
 Spike = percobaan buangan. Hasilnya tidak dipakai langsung; keputusan lanjut kembali ke pemilik. Tempel blok utuh; lampirkan `AGENTS.md` dan `docs/PRD.md` (bagian 3, 7, 8).
 
 ```

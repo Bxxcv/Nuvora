@@ -1,19 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { supabase } from '../lib/api';
-import { LOW_STOCK_THRESHOLD, rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, digitsOnly, formatRibuan, parseRibuan, persen, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 import ProductImage from '../components/ProductImage';
 
-type Form = { name: string; sku: string; category: string; price: string; stock: string; image: string; unit: string };
-const emptyForm: Form = { name: '', sku: '', category: '', price: '', stock: '', image: '', unit: 'pcs' };
+type Form = { name: string; sku: string; category: string; price: string; discount: string; stock: string; image: string; unit: string };
+const emptyForm: Form = { name: '', sku: '', category: '', price: '', discount: '0', stock: '', image: '', unit: 'pcs' };
+const MAX_PRICE = 999_999_999_999;
+const MAX_STOCK = 1_000_000_000;
 
 export default function Produk() {
-  const { products, categories, profile, refresh, showToast, showError } = usePos();
+  const { products, categories, profile, refresh, createCategory, showToast, showError } = usePos();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [category, setCategory] = useState('Semua');
@@ -27,6 +29,11 @@ export default function Produk() {
   const [priceDraft, setPriceDraft] = useState('');
   const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadedPath, setUploadedPath] = useState<string | null>(null);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+  const [categoryError, setCategoryError] = useState('');
+  const [savingCategory, setSavingCategory] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = profile?.role === 'owner';
@@ -41,50 +48,82 @@ export default function Produk() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ ...emptyForm, category: categories[0]?.name || 'Lainnya' });
+    setUploadedPath(null);
+    setForm({ ...emptyForm, category: categories[0]?.name || '' });
     setErrors({});
+    setAddingCategory(false);
+    setNewCategory('');
+    setCategoryError('');
     setOpen(true);
   };
 
   const openEdit = (p: Product) => {
     setEditing(p);
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: String(p.price), stock: String(p.stock), image: p.image, unit: p.unit });
+    setUploadedPath(null);
+    setForm({ name: p.name, sku: p.sku, category: p.category, price: String(p.price), discount: String(p.discount_percent || 0), stock: String(p.stock), image: p.image, unit: p.unit });
     setErrors({});
+    setAddingCategory(false);
+    setNewCategory('');
+    setCategoryError('');
     setOpen(true);
+  };
+
+  const closeModal = () => {
+    if (saving || uploading) return;
+    if (uploadedPath) void supabase.storage.from('product-images').remove([uploadedPath]);
+    setUploadedPath(null);
+    setOpen(false);
   };
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!form.name.trim()) e.name = 'Nama produk wajib diisi';
-    if (Number(form.price) <= 0 || !form.price) e.price = 'Harga harus lebih dari 0';
-    if (Number(form.stock) < 0 || form.stock === '') e.stock = 'Stok tidak boleh negatif';
+    const name = form.name.trim();
+    const price = Number(form.price);
+    const discount = form.discount.trim() === '' ? 0 : Number(form.discount.replace(',', '.'));
+    const stock = Number(form.stock);
+    if (!name) e.name = 'Nama produk wajib diisi';
+    else if (name.length > 80) e.name = 'Nama produk maksimal 80 karakter';
+    if (form.sku.trim().length > 40) e.sku = 'SKU maksimal 40 karakter';
+    if (!form.category || !categories.some((c) => c.name === form.category)) e.category = 'Pilih kategori yang tersedia';
+    if (!form.price || !Number.isFinite(price) || price <= 0) e.price = 'Harga harus lebih dari 0';
+    else if (price > MAX_PRICE) e.price = 'Harga terlalu besar';
+    if (!Number.isFinite(discount) || discount < 0 || discount > 100) e.discount = 'Diskon harus antara 0 sampai 100%';
+    if (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) e.stock = 'Stok harus bilangan bulat 0 atau lebih';
+    else if (stock > MAX_STOCK) e.stock = 'Stok terlalu besar';
+    if (form.unit.trim().length > 20) e.unit = 'Satuan maksimal 20 karakter';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
   const handleSubmit = async () => {
-    if (!validate() || saving) return;
+    if (!validate() || saving || uploading) return;
     if (!profile) {
       showError('Gagal menyimpan produk', new Error('TENANT_TIDAK_DITEMUKAN'));
       return;
     }
     setSaving(true);
     try {
-      const categoryId = categories.find((c) => c.name === form.category)?.id ?? categories[0]?.id ?? null;
-      const payload = {
+      const category = categories.find((c) => c.name === form.category);
+      if (!category) throw new Error('KATEGORI_TIDAK_DITEMUKAN');
+      const basePayload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
-        category_id: categoryId,
+        category_id: category.id,
         price: Number(form.price),
+        discount_percent: form.discount.trim() === '' ? 0 : Math.round(Number(form.discount.replace(',', '.')) * 100) / 100,
         stock: Number(form.stock),
         image: form.image,
-        unit: form.unit,
+        unit: form.unit.trim() || 'pcs',
       };
+      const payload = editing && !isOwner
+        ? { name: basePayload.name, sku: basePayload.sku, category_id: basePayload.category_id, stock: basePayload.stock, image: basePayload.image, unit: basePayload.unit, discount_percent: editing.discount_percent }
+        : basePayload;
       const { error: saveError } = editing
         ? await supabase.from('products').update(payload).eq('id', editing.id)
         : await supabase.from('products').insert({ ...payload, tenant_id: profile.tenant_id });
       if (saveError) throw saveError;
-      await refresh();
+      setUploadedPath(null);
+      await refresh(true);
       setOpen(false);
       showToast({ type: 'success', title: editing ? 'Produk diperbarui' : 'Produk ditambahkan', message: `${payload.name} berhasil disimpan ke katalog.` });
     } catch (e) { showError('Gagal menyimpan produk', e); }
@@ -111,6 +150,8 @@ export default function Produk() {
       const { error: uploadError } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
       const { data } = supabase.storage.from('product-images').getPublicUrl(path);
+      if (uploadedPath) void supabase.storage.from('product-images').remove([uploadedPath]);
+      setUploadedPath(path);
       set('image', data.publicUrl);
       showToast({ type: 'success', title: 'Foto produk siap disimpan', message: 'Tekan Simpan Produk untuk menerapkan foto.' });
     } catch (err) {
@@ -125,16 +166,20 @@ export default function Produk() {
     try {
       const { error: deleteError } = await supabase.from('products').delete().eq('id', deleteTarget.id);
       if (deleteError) throw deleteError;
-      await refresh();
+      await refresh(true);
       showToast({ type: 'success', title: 'Produk dihapus', message: `${deleteTarget.name} dihapus dari katalog.` });
       setDeleteTarget(null);
     } catch (e) { showError('Gagal menghapus produk', e); }
   };
 
   const handleSavePrice = async (product: Product) => {
-    const parsed = Number(priceDraft);
+    const parsed = parseRibuan(priceDraft);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       showToast({ type: 'warning', title: 'Harga tidak valid', message: 'Harga jual harus lebih dari 0.' });
+      return;
+    }
+    if (parsed > MAX_PRICE) {
+      showToast({ type: 'warning', title: 'Harga terlalu besar', message: `Harga jual maksimal ${rupiah(MAX_PRICE)}.` });
       return;
     }
     if (parsed === product.price) { setEditingPriceId(null); return; }
@@ -142,15 +187,33 @@ export default function Produk() {
     try {
       const { error: updateError } = await supabase.from('products').update({ price: parsed }).eq('id', product.id);
       if (updateError) throw updateError;
-      await refresh();
+      await refresh(true);
       setEditingPriceId(null);
       showToast({ type: 'success', title: 'Harga produk diperbarui', message: `${product.name} · ${rupiah(parsed)}` });
     } catch (e) { showError('Gagal mengubah harga produk', e); }
     finally { setSavingPriceId(null); }
   };
 
+  const handleAddCategory = async () => {
+    const name = newCategory.trim().replace(/\s+/g, ' ');
+    if (!name) { setCategoryError('Nama kategori wajib diisi'); return; }
+    if (name.length > 40) { setCategoryError('Nama kategori maksimal 40 karakter'); return; }
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) { setCategoryError('Kategori sudah ada'); return; }
+    if (savingCategory) return;
+    setSavingCategory(true);
+    setCategoryError('');
+    try {
+      const created = await createCategory(name);
+      setForm((f) => ({ ...f, category: created.name }));
+      setNewCategory('');
+      setAddingCategory(false);
+      showToast({ type: 'success', title: 'Kategori ditambahkan', message: `Kategori ${created.name} siap dipakai.` });
+    } catch (e) { showError('Gagal menambah kategori', e); }
+    finally { setSavingCategory(false); }
+  };
+
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  const categoryOptions = [...categories.map((c) => c.name), 'Lainnya'].filter((v, i, a) => a.indexOf(v) === i);
+  const categoryOptions = categories.map((c) => c.name);
 
   return (
     <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
@@ -171,7 +234,10 @@ export default function Produk() {
             <div className="relative min-w-0 flex-1 basis-full sm:basis-[240px]">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama produk atau SKU..."
@@ -195,13 +261,14 @@ export default function Produk() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
+            <table className="w-full min-w-[840px] text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   <th className="pb-3 pr-4">Produk</th>
                   <th className="pb-3 pr-4">SKU</th>
                   <th className="pb-3 pr-4">Kategori</th>
                   <th className="pb-3 pr-4 text-right">Harga Jual</th>
+                  <th className="pb-3 pr-4 text-center">Diskon</th>
                   <th className="pb-3 pr-4 text-center">Stok</th>
                   <th className="pb-3 text-right">Aksi</th>
                 </tr>
@@ -231,13 +298,15 @@ export default function Produk() {
                         {isEditing ? (
                           <div className="inline-flex items-center gap-1">
                             <input
-                              type="number"
-                              min={1}
-                              value={priceDraft}
-                              onChange={(e) => setPriceDraft(e.target.value)}
+                              type="text"
+                              inputMode="numeric"
+                              enterKeyHint="done"
+                              autoComplete="off"
+                              value={formatRibuan(priceDraft)}
+                              onChange={(e) => setPriceDraft(digitsOnly(e.target.value).replace(/^0+(?=\d)/, ''))}
                               onKeyDown={(e) => { if (e.key === 'Enter') void handleSavePrice(product); if (e.key === 'Escape') setEditingPriceId(null); }}
                               aria-label={`Harga jual ${product.name}`}
-                              className="font-mono-num h-8 w-24 rounded-lg border border-blue-400 px-2 text-right text-xs font-bold outline-none"
+                              className="font-mono-num h-8 w-28 rounded-lg border border-blue-400 px-2 text-right text-xs font-bold outline-none"
                               autoFocus
                             />
                             <button type="button" disabled={savingPriceId === product.id} onClick={() => void handleSavePrice(product)} className="rounded-lg bg-emerald-600 p-1.5 text-white transition hover:bg-emerald-700 disabled:opacity-50" aria-label="Simpan harga">
@@ -259,6 +328,13 @@ export default function Produk() {
                           </button>
                         ) : (
                           <span className="font-mono-num font-extrabold text-blue-700">{rupiah(product.price)}</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-center">
+                        {product.discount_percent > 0 ? (
+                          <span className="font-mono-num inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">{persen(product.discount_percent)}</span>
+                        ) : (
+                          <span className="text-slate-300">-</span>
                         )}
                       </td>
                       <td className="py-3 pr-4 text-center">
@@ -292,62 +368,132 @@ export default function Produk() {
 
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeModal}
         title={editing ? 'Edit Produk' : 'Tambah Produk UMKM Baru'}
         subtitle="Produk akan langsung muncul di terminal Kasir."
         width={600}
         footer={
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost px-4">Batal</button>
-            <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="btn-primary px-4 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan Produk'}</button>
+            <button type="button" onClick={closeModal} disabled={saving || uploading} className="btn-ghost px-4 disabled:opacity-60">Batal</button>
+            <button type="button" onClick={() => void handleSubmit()} disabled={saving || uploading} className="btn-primary px-4 disabled:opacity-60">{uploading ? 'Mengunggah foto…' : saving ? 'Menyimpan…' : 'Simpan Produk'}</button>
           </div>
         }
       >
         <div className="space-y-4">
           <div>
-            <label className="form-label">Nama Produk <span className="text-rose-500">*</span></label>
-            <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Contoh: Kopi Susu Gula Aren" className={`input ${errors.name ? 'border-rose-300' : ''}`} />
+            <label className="form-label" htmlFor="product-name">Nama Produk <span className="text-rose-500">*</span></label>
+            <input id="product-name" type="text" autoComplete="off" autoCapitalize="words" enterKeyHint="next" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="Contoh: Kopi Susu Gula Aren" className={`input ${errors.name ? 'border-rose-300' : ''}`} />
             {errors.name && <p className="form-error">{errors.name}</p>}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="form-label">Kategori</label>
-              <div className="relative">
-                <select value={form.category} onChange={(e) => set('category', e.target.value)} className="input appearance-none pr-8">
-                  {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <div className="flex items-center justify-between gap-2">
+                <label className="form-label" htmlFor="product-category">Kategori</label>
+                <button
+                  type="button"
+                  onClick={() => { setAddingCategory((v) => !v); setCategoryError(''); }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 transition hover:text-blue-800"
+                >
+                  <Plus className="h-3 w-3" /> Tambah Kategori
+                </button>
               </div>
+              {addingCategory ? (
+                <div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={newCategory}
+                      onChange={(e) => { setNewCategory(e.target.value); setCategoryError(''); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleAddCategory(); } if (e.key === 'Escape') setAddingCategory(false); }}
+                      type="text"
+                      autoComplete="off"
+                      autoCapitalize="words"
+                      enterKeyHint="done"
+                      placeholder="Nama kategori baru"
+                      maxLength={40}
+                      aria-label="Nama kategori baru"
+                      className={`input h-9 min-w-0 flex-1 text-xs ${categoryError ? 'border-rose-300' : ''}`}
+                      autoFocus
+                    />
+                    <button type="button" disabled={savingCategory} onClick={() => void handleAddCategory()} className="btn-primary shrink-0 px-3 text-[11px] disabled:opacity-60">
+                      {savingCategory ? 'Menyimpan…' : 'Simpan'}
+                    </button>
+                    <button type="button" onClick={() => setAddingCategory(false)} className="btn-ghost shrink-0 px-2 text-[11px]">Batal</button>
+                  </div>
+                  {categoryError && <p className="form-error">{categoryError}</p>}
+                </div>
+              ) : (
+                <div className="relative">
+                  <select id="product-category" value={form.category} onChange={(e) => set('category', e.target.value)} className={`input appearance-none pr-8 ${errors.category ? 'border-rose-300' : ''}`}>
+                    {!categoryOptions.length && <option value="">Belum ada kategori</option>}
+                    {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                </div>
+              )}
+              {errors.category && <p className="form-error">{errors.category}</p>}
             </div>
             <div>
-              <label className="form-label">SKU / Kode</label>
-              <input value={form.sku} onChange={(e) => set('sku', e.target.value)} placeholder="Otomatis jika kosong" className="input" />
+              <label className="form-label" htmlFor="product-sku">SKU / Kode</label>
+              <input id="product-sku" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next" value={form.sku} onChange={(e) => set('sku', e.target.value)} maxLength={40} placeholder="Otomatis jika kosong" className={`input ${errors.sku ? 'border-rose-300' : ''}`} />
+              {errors.sku && <p className="form-error">{errors.sku}</p>}
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="form-label">Harga Jual (Rp) <span className="text-rose-500">*</span></label>
-              <input
-                type="number"
-                min={0}
-                value={form.price}
-                onChange={(e) => set('price', e.target.value)}
-                disabled={profile?.role === 'employee' && !!editing}
-                title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
-                placeholder="18000"
-                className={`input font-mono-num disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.price ? 'border-rose-300' : ''}`}
-              />
+              <label className="form-label" htmlFor="product-price">Harga Jual (Rupiah) <span className="text-rose-500">*</span></label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                <input
+                  id="product-price"
+                  type="text"
+                  inputMode="numeric"
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  value={formatRibuan(form.price)}
+                  onChange={(e) => set('price', digitsOnly(e.target.value).replace(/^0+(?=\d)/, ''))}
+                  disabled={profile?.role === 'employee' && !!editing}
+                  title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
+                  placeholder="18.000"
+                  aria-label="Harga jual rupiah"
+                  className={`input input-prefix font-mono-num disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.price ? 'border-rose-300' : ''}`}
+                />
+              </div>
               {errors.price && <p className="form-error">{errors.price}</p>}
               {profile?.role === 'employee' && editing && <p className="mt-1 text-[10.5px] text-slate-400">Harga hanya dapat diubah oleh pemilik.</p>}
             </div>
             <div>
-              <label className="form-label">Stok <span className="text-rose-500">*</span></label>
-              <input type="number" min={0} value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" className={`input font-mono-num ${errors.stock ? 'border-rose-300' : ''}`} />
+              <label className="form-label" htmlFor="product-discount">Diskon Produk (%)</label>
+              <div className="relative">
+                <input
+                  id="product-discount"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  value={form.discount}
+                  onChange={(e) => set('discount', e.target.value)}
+                  disabled={profile?.role === 'employee' && !!editing}
+                  title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah diskon produk' : undefined}
+                  placeholder="0"
+                  aria-label="Diskon produk dalam persen"
+                  className={`input font-mono-num pr-8 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.discount ? 'border-rose-300' : ''}`}
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              </div>
+              {errors.discount ? <p className="form-error">{errors.discount}</p> : <p className="mt-1 text-[10.5px] text-slate-400">0 = tanpa diskon. Diskon otomatis diterapkan saat produk dipilih di Kasir.</p>}
+            </div>
+            <div>
+              <label className="form-label" htmlFor="product-stock">Stok <span className="text-rose-500">*</span></label>
+              <input id="product-stock" type="number" inputMode="numeric" min={0} step={1} enterKeyHint="next" autoComplete="off" value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" className={`input font-mono-num ${errors.stock ? 'border-rose-300' : ''}`} />
               {errors.stock && <p className="form-error">{errors.stock}</p>}
             </div>
             <div>
-              <label className="form-label">Satuan</label>
-              <input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="pcs" className="input" />
+              <label className="form-label" htmlFor="product-unit">Satuan</label>
+              <input id="product-unit" type="text" autoComplete="off" autoCapitalize="none" enterKeyHint="done" value={form.unit} onChange={(e) => set('unit', e.target.value)} maxLength={20} placeholder="pcs" className={`input ${errors.unit ? 'border-rose-300' : ''}`} />
+              {errors.unit && <p className="form-error">{errors.unit}</p>}
             </div>
           </div>
           <div>
@@ -363,7 +509,7 @@ export default function Produk() {
                     <ImagePlus className="h-3.5 w-3.5" /> {uploading ? 'Mengunggah…' : form.image ? 'Ganti Foto' : 'Pilih Foto'}
                   </button>
                   {form.image && (
-                    <button type="button" disabled={uploading} onClick={() => set('image', '')} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
+                    <button type="button" disabled={uploading} onClick={() => { if (uploadedPath) void supabase.storage.from('product-images').remove([uploadedPath]); setUploadedPath(null); set('image', ''); }} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
                       <Trash2 className="h-3.5 w-3.5" /> Hapus Foto
                     </button>
                   )}

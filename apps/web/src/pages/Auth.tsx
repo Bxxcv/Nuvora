@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Loader2, LogIn, Store, WifiOff } from 'lucide-react';
+import { Eye, EyeOff, Loader2, LogIn, Store, WifiOff } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { configurationError, isSupabaseConfigured } from '../lib/api';
 import { NuvoraLogo } from '../components/NuvoraLogo';
@@ -14,11 +14,13 @@ export default function AuthPage() {
   const [businessName, setBusinessName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const switchMode = (next: Mode) => {
     setMode(next);
+    setShowPassword(false);
     clearAuthError();
   };
 
@@ -101,20 +103,32 @@ export default function AuthPage() {
               {mode === 'register' && (
                 <div>
                   <label className="form-label" htmlFor="business-name">Nama Usaha</label>
-                  <input id="business-name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" required />
+                  <input id="business-name" type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={120} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" required />
                 </div>
               )}
               <div>
                 <label className="form-label" htmlFor="email">Email</label>
-                <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@usaha.com" className="input" autoComplete="email" required />
+                <input id="email" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="nama@usaha.com" className="input" autoComplete="email" autoCapitalize="none" spellCheck={false} enterKeyHint="next" required />
               </div>
               <div>
                 <label className="form-label" htmlFor="password">Password</label>
-                <input id="password" ref={passwordRef} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimal 6 karakter" className="input" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required />
+                <div className="relative">
+                  <input id="password" ref={passwordRef} type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} placeholder="Minimal 6 karakter" className="input pr-11" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" minLength={6} required />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                    aria-pressed={showPassword}
+                    title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
-              <button type="submit" disabled={submitting} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={submitting || connection === 'offline'} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
                 {submitting ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
-                {submitting ? 'Memproses…' : mode === 'login' ? 'Masuk' : 'Daftar Usaha'}
+                {submitting ? 'Memproses…' : connection === 'offline' ? 'Menunggu koneksi…' : mode === 'login' ? 'Masuk' : 'Daftar Usaha'}
               </button>
             </form>
             <p className="mt-4 text-center text-[10.5px] leading-relaxed text-slate-400">
@@ -167,11 +181,11 @@ export function TenantSetupPage() {
           <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
             <div>
               <label className="form-label" htmlFor="tenant-name">Nama Usaha</label>
-              <input id="tenant-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" required />
+              <input id="tenant-name" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" autoCapitalize="words" enterKeyHint="done" required />
             </div>
-            <button type="submit" disabled={submitting} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={submitting || connection === 'offline'} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
               {submitting ? <Loader2 size={15} className="animate-spin" /> : <Store size={15} />}
-              {submitting ? 'Mendaftarkan…' : 'Daftarkan Usaha'}
+              {submitting ? 'Mendaftarkan…' : connection === 'offline' ? 'Menunggu koneksi…' : 'Daftarkan Usaha'}
             </button>
           </form>
           <button type="button" onClick={() => void signOut()} className="mt-4 w-full text-center text-[11px] font-semibold text-slate-500 hover:text-slate-700">Keluar dari akun</button>

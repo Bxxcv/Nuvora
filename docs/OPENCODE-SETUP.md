@@ -1,6 +1,8 @@
 # OpenCode Setup — Nuvora
 
-Status: sebagian terpasang dan terverifikasi. Tanggal audit: 15 Des 2026.
+> **Status dokumen (20 Des 2026):** arsip audit 15 Des 2026; konfigurasi OpenCode tidak diubah dalam sesi implementasi. Status proyek terkini ada di `STATUS.md`.
+
+Status arsip: sebagian terpasang dan terverifikasi. Tanggal audit: 15 Des 2026.
 
 ## Versi dan lokasi
 - OpenCode: 1.19.6 (`opencode --version`), binary `/usr/local/bin/opencode`.

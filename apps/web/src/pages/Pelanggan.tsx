@@ -29,19 +29,24 @@ export default function Pelanggan() {
 
   const submit = async () => {
     const e: Record<string, string> = {};
-    if (!form.name.trim()) e.name = 'Nama pelanggan wajib diisi';
-    if (form.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) e.email = 'Format email tidak valid';
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim();
+    if (!name) e.name = 'Nama pelanggan wajib diisi';
+    else if (name.length > 80) e.name = 'Nama pelanggan maksimal 80 karakter';
+    if (phone.length > 30) e.phone = 'Nomor telepon maksimal 30 karakter';
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) e.email = 'Format email tidak valid';
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || saving) return;
     setSaving(true);
     try {
       if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
-      const payload = { name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim(), tier: form.tier };
+      const payload = { name, phone, email, tier: form.tier };
       const { error: saveError } = editing
         ? await supabase.from('customers').update(payload).eq('id', editing.id)
         : await supabase.from('customers').insert({ ...payload, tenant_id: profile.tenant_id });
       if (saveError) throw saveError;
-      await refresh(); setOpen(false);
+      await refresh(true); setOpen(false);
       showToast({ type: 'success', title: editing ? 'Pelanggan diperbarui' : 'Pelanggan ditambahkan', message: `${payload.name} berhasil disimpan.` });
     } catch (err) { showError('Gagal menyimpan pelanggan', err); }
     finally { setSaving(false); }
@@ -52,7 +57,7 @@ export default function Pelanggan() {
     try {
       const { error: deleteError } = await supabase.from('customers').delete().eq('id', deleteTarget.id);
       if (deleteError) throw deleteError;
-      await refresh(); showToast({ type: 'success', title: 'Pelanggan dihapus', message: `${deleteTarget.name} dihapus dari daftar.` }); setDeleteTarget(null);
+      await refresh(true); showToast({ type: 'success', title: 'Pelanggan dihapus', message: `${deleteTarget.name} dihapus dari daftar.` }); setDeleteTarget(null);
     }
     catch (err) { showError('Gagal menghapus pelanggan', err); }
   };
@@ -84,7 +89,7 @@ export default function Pelanggan() {
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="card mt-5 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-[#EEF1F6] px-5 py-3.5">
           <div><h3 className="text-[14px] font-bold text-[#101C34]">Daftar Pelanggan</h3><p className="mt-0.5 text-[11px] text-slate-400">{filtered.length} pelanggan ditampilkan</p></div>
-          <div className="relative ml-auto w-[250px] max-w-full"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama / telepon…" className="input h-9 pl-9 text-[12px]" /></div>
+          <div className="relative ml-auto w-[250px] max-w-full"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama / telepon…" className="input input-prefix h-9 text-[12px]" /></div>
         </div>
         <div className="scroll-thin overflow-x-auto">
           <table className="w-full min-w-[800px] text-left">
@@ -97,25 +102,25 @@ export default function Pelanggan() {
                   <td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold ${c.tier === 'Gold' ? 'bg-amber-50 text-amber-700' : c.tier === 'Silver' ? 'bg-slate-100 text-slate-600' : 'bg-[#EAF1FF] text-[var(--accent)]'}`}>{c.tier}</span></td>
                   <td className="num px-3 py-3 text-[11.5px] font-bold text-[#101C34]">{angka(c.points || 0)}</td>
                   <td className="num px-3 py-3 text-[11.5px] font-semibold text-slate-600">{rupiah(c.total_spent || 0)}</td>
-                  <td className="px-5 py-3 text-right"><div className="inline-flex gap-1.5"><button onClick={() => openEdit(c)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Pencil size={12.5} /></button><button onClick={() => setDeleteTarget(c)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"><Trash2 size={12.5} /></button></div></td>
+                  <td className="px-5 py-3 text-right"><div className="inline-flex gap-1.5"><button type="button" aria-label={`Edit ${c.name}`} title="Edit pelanggan" onClick={() => openEdit(c)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"><Pencil size={12.5} /></button><button type="button" aria-label={`Hapus ${c.name}`} title="Hapus pelanggan" onClick={() => setDeleteTarget(c)} className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#E9EDF4] text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"><Trash2 size={12.5} /></button></div></td>
                 </motion.tr>
               ))}
-              {!filtered.length && <tr><td colSpan={6} className="py-14 text-center text-[12px] text-slate-400">Tidak ada pelanggan yang cocok.</td></tr>}
+              {!filtered.length && <tr><td colSpan={6} className="py-14 text-center text-[12px] text-slate-400">{customers.length ? 'Tidak ada pelanggan yang cocok.' : 'Belum ada pelanggan. Tekan Tambah Pelanggan untuk mulai.'}</td></tr>}
             </tbody>
           </table>
         </div>
       </motion.div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit Pelanggan' : 'Tambah Pelanggan'} subtitle="Data pelanggan untuk keperluan struk & loyalitas" width={460} footer={<div className="flex justify-end gap-2"><button onClick={() => setOpen(false)} className="btn-ghost px-4">Batal</button><button onClick={submit} disabled={saving} className="btn-primary px-4 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan'}</button></div>}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit Pelanggan' : 'Tambah Pelanggan'} subtitle="Data pelanggan untuk keperluan struk & loyalitas" width={460} footer={<div className="flex justify-end gap-2"><button type="button" onClick={() => setOpen(false)} className="btn-ghost px-4">Batal</button><button type="button" onClick={() => void submit()} disabled={saving} className="btn-primary px-4 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan'}</button></div>}>
         <div className="space-y-4">
-          <div><label className="form-label">Nama Lengkap <span className="text-red-500">*</span></label><input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Contoh: Budi Santoso" className={`input ${errors.name ? 'border-red-300' : ''}`} />{errors.name && <p className="form-error">{errors.name}</p>}</div>
-          <div className="grid grid-cols-2 gap-3"><div><label className="form-label">No. Telepon</label><input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="0812-xxxx-xxxx" className="input" /></div><div><label className="form-label">Email</label><input value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="nama@email.com" className={`input ${errors.email ? 'border-red-300' : ''}`} />{errors.email && <p className="form-error">{errors.email}</p>}</div></div>
-          <div><label className="form-label">Tier Keanggotaan</label><div className="relative"><select value={form.tier} onChange={(e) => set('tier', e.target.value)} className="input appearance-none pr-8"><option>Reguler</option><option>Silver</option><option>Gold</option></select></div></div>
+          <div><label className="form-label" htmlFor="customer-name">Nama Lengkap <span className="text-red-500">*</span></label><input id="customer-name" type="text" autoComplete="name" autoCapitalize="words" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="Contoh: Budi Santoso" className={`input ${errors.name ? 'border-red-300' : ''}`} />{errors.name && <p className="form-error">{errors.name}</p>}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label className="form-label" htmlFor="customer-phone">No. Telepon</label><input id="customer-phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} maxLength={30} placeholder="0812-xxxx-xxxx" className={`input ${errors.phone ? 'border-red-300' : ''}`} />{errors.phone && <p className="form-error">{errors.phone}</p>}</div><div><label className="form-label" htmlFor="customer-email">Email</label><input id="customer-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={(e) => set('email', e.target.value)} maxLength={254} placeholder="nama@email.com" className={`input ${errors.email ? 'border-red-300' : ''}`} />{errors.email && <p className="form-error">{errors.email}</p>}</div></div>
+          <div><label className="form-label" htmlFor="customer-tier">Tier Keanggotaan</label><div className="relative"><select id="customer-tier" value={form.tier} onChange={(e) => set('tier', e.target.value)} className="input appearance-none pr-8"><option>Reguler</option><option>Silver</option><option>Gold</option></select></div></div>
         </div>
       </Modal>
 
       <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Hapus Pelanggan?" width={400} footer={<div className="flex justify-end gap-2"><button onClick={() => setDeleteTarget(null)} className="btn-ghost px-4">Batal</button><button onClick={remove} className="rounded-[10px] bg-red-600 px-4 py-2.5 text-[12px] font-bold text-white hover:bg-red-700">Ya, Hapus</button></div>}>
-        <div className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-red-50 text-red-600"><AlertTriangle size={19} /></span><p className="text-[12.5px] leading-relaxed text-slate-600">Data <b className="text-[#101C34]">{deleteTarget?.name}</b> akan dihapus dari daftar pelanggan.</p></div>
+        <div className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-red-50 text-red-600"><AlertTriangle size={19} /></span><p className="text-[12.5px] leading-relaxed text-slate-600">Data <b className="text-[#101C34]">{deleteTarget?.name}</b> akan dihapus permanen dari daftar pelanggan. Riwayat transaksi lama tidak berubah.</p></div>
       </Modal>
     </div>
   );

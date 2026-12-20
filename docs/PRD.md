@@ -2,6 +2,8 @@
 
 Pemilik: Muhammad Farid (Farid). Dokumen ini kanonis untuk agent. Daftar fitur rinci: `docs/FITUR.md`.
 
+> **Status implementasi (20 Des 2026):** dokumen ini adalah spesifikasi produk dan tidak diubah oleh status. Kondisi kode, bukti, blocker, dan keputusan tertunda ada di `STATUS.md`; status per ID fitur ada di `docs/FITUR.md`.
+
 ## 1. Produk
 POS + absensi karyawan untuk pedagang UMKM Indonesia. Janji: yang di pesaing jadi tambahan berbayar (absensi, bahan baku/HPP, kasir desktop) sudah termasuk, dengan harga lebih murah, dan mudah dipahami orang awam.
 Segmen awal: warung makan dan kedai minuman. Hipotesis belum terbukti: pedagang 2-10 karyawan mau membayar untuk kontrol kas, stok, dan kehadiran dalam satu sistem. Masukan dari sekitar 5 pedagang: harga mahal, sistem ribet, fitur kurang lengkap, terutama sulit dipahami orang awam. Konsekuensi: kesederhanaan lebih penting daripada jumlah fitur; fitur lanjutan disembunyikan sampai dinyalakan.

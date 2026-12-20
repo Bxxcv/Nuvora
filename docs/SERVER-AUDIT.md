@@ -1,6 +1,8 @@
 # Server Audit — InstaBox
 
-Status: mesin aktif, teraudit, dan siap kerja. Diperbarui 15 Des 2026.
+> **Status dokumen (20 Des 2026):** arsip audit VPS 15 Des 2026; tidak diaudit ulang dalam sesi implementasi 20 Des 2026. Status proyek dan blocker terkini ada di `STATUS.md`.
+
+Status arsip: mesin aktif, teraudit, dan siap kerja. Diperbarui 15 Des 2026.
 
 ## Mesin
 | Item | Nilai |

@@ -19,26 +19,30 @@ import {
 } from 'lucide-react';
 import { NuvoraLogo } from './NuvoraLogo';
 import { usePos } from '../contexts/PosContext';
+import { isProPlan, LOW_STOCK_THRESHOLD } from '../lib/format';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Ringkasan', icon: LayoutDashboard, hidden: false },
-  { to: '/kasir', label: 'Kasir', icon: ShoppingCart, hidden: false },
-  { to: '/transaksi', label: 'Transaksi', icon: Receipt, hidden: false },
-  { to: '/produk', label: 'Produk', icon: Package, hidden: false },
-  { to: '/stok', label: 'Stok', icon: Boxes, hidden: false },
-  { to: '/pelanggan', label: 'Pelanggan', icon: Users, hidden: true },
-  { to: '/laporan', label: 'Laporan', icon: BarChart3, hidden: false },
-  { to: '/chat-layanan', label: 'Chat Layanan', icon: MessageCircle, hidden: false },
-  { to: '/pengaturan', label: 'Pengaturan', icon: Settings, hidden: true },
+  { to: '/', label: 'Ringkasan', icon: LayoutDashboard },
+  { to: '/kasir', label: 'Kasir', icon: ShoppingCart },
+  { to: '/transaksi', label: 'Transaksi', icon: Receipt },
+  { to: '/produk', label: 'Produk', icon: Package },
+  { to: '/stok', label: 'Stok', icon: Boxes },
+  { to: '/pelanggan', label: 'Pelanggan', icon: Users },
+  { to: '/laporan', label: 'Laporan', icon: BarChart3 },
+  { to: '/chat-layanan', label: 'Chat Layanan', icon: MessageCircle },
+  { to: '/pengaturan', label: 'Pengaturan', icon: Settings },
 ];
 
 type SidebarProps = { mobileOpen: boolean; onClose: () => void };
 
 export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
-  const { connection, cart, products } = usePos();
+  const { connection, cart, products, flags, access } = usePos();
+  const isPro = isProPlan(access?.tenant?.plan);
   const [collapsed, setCollapsed] = useState(false);
   const cartItemCount = cart.reduce((sum, item) => sum + item.qty, 0);
-  const lowStockCount = products.filter((p) => p.stock <= 10).length;
+  const lowStockCount = products.filter((p) => p.stock <= LOW_STOCK_THRESHOLD).length;
+  const ownerPanelEnabled = flags.panel_pemilik !== false;
+  const visibleNavItems = NAV_ITEMS.filter((item) => ownerPanelEnabled || (item.to !== '/laporan' && item.to !== '/pengaturan'));
   const isCollapsedDesktop = collapsed && !mobileOpen;
 
   return (
@@ -103,13 +107,15 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         {!isCollapsedDesktop && (
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Menu</p>
         )}
-        {NAV_ITEMS.filter((item) => !item.hidden).map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           let badge: ReactNode = null;
           if (item.to === '/kasir' && cartItemCount > 0) {
             badge = <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white">{cartItemCount}</span>;
           } else if (item.to === '/stok' && lowStockCount > 0) {
             badge = <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-100 px-1.5 text-[10px] font-bold text-rose-700" title={`${lowStockCount} produk perlu restok`}>{lowStockCount}</span>;
+          } else if (item.to === '/laporan' && !isPro) {
+            badge = <span className="ml-auto rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-amber-700 ring-1 ring-amber-200">PRO</span>;
           }
           return (
             <NavLink
@@ -117,7 +123,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
               to={item.to}
               end={item.to === '/'}
               onClick={onClose}
-              title={isCollapsedDesktop ? item.label : undefined}
+              title={isCollapsedDesktop ? item.label : item.to === '/laporan' && !isPro ? 'Laporan lengkap tersedia di Paket Pro' : undefined}
               className={({ isActive }) =>
                 `group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition-colors ${
                   isActive ? 'bg-blue-50 font-bold text-blue-700' : 'font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900'
@@ -144,6 +150,10 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           </div>
         ) : (
           <>
+            <div className="flex items-center justify-between gap-2 px-2 text-[10.5px]">
+              <span className="font-medium text-slate-400">Paket</span>
+              <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${isPro ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-500'}`}>{isPro ? 'Pro' : 'Gratis'}</span>
+            </div>
             <div className="flex items-center justify-between gap-2 px-2 text-[10.5px]">
               <span className="font-medium text-slate-400">Koneksi Server</span>
               <span className={`inline-flex items-center gap-1 font-bold ${connection === 'online' ? 'text-emerald-600' : 'text-amber-600'}`}>

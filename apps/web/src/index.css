@@ -47,6 +47,8 @@ button, input, select, textarea { font-family: inherit; }
   transition: border-color .18s, box-shadow .18s;
 }
 .input::placeholder { color: #94A3B8; }
+.input-prefix { padding-left: 36px; }
+.input-prefix-sm { padding-left: 32px; }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10); }
 textarea.input { height: auto; }
 

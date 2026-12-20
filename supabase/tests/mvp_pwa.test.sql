@@ -225,4 +225,123 @@ begin
 end $$;
 reset role;
 
+-- Ledger stok v2: item duplikat digabung, ledger tercatat, idempotency dan konflik hash bekerja.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select
+  (sale->>'id')::bigint as v2_sale_id,
+  (sale->>'total')::numeric as v2_sale_total
+from (
+  select public.create_sale_v2('test-v2-1', jsonb_build_object(
+    'customer_name', 'Sari',
+    'items', jsonb_build_array(
+      jsonb_build_object('product_id', :'product_a'::bigint, 'qty', 1),
+      jsonb_build_object('product_id', :'product_a'::bigint, 'qty', 1)
+    ),
+    'discount_pct', 0,
+    'cash_received', 50000,
+    'payment_method', 'Tunai'
+  )) as sale
+) s \gset
+select 1 / (case when :'v2_sale_total'::numeric = 22200 then 1 else 0 end) as assert_v2_duplicate_items_total;
+select 1 / (case when (select stock from public.products where id = :'product_a') = -3 then 1 else 0 end) as assert_v2_duplicate_stock;
+select 1 / (case when (select count(*) from public.transactions) = 3 then 1 else 0 end) as assert_v2_transaction_created;
+
+select 1 / (case when (
+  select count(*) = 1 and min(delta) = -2 and min(reason) = 'sale'
+  from public.stock_movements
+  where operation = 'sale' and idempotency_key = 'test-v2-1'
+) then 1 else 0 end) as assert_v2_ledger_written;
+
+select public.create_sale_v2('test-v2-1', jsonb_build_object(
+  'customer_name', 'Sari',
+  'items', jsonb_build_array(
+    jsonb_build_object('product_id', :'product_a'::bigint, 'qty', 1),
+    jsonb_build_object('product_id', :'product_a'::bigint, 'qty', 1)
+  ),
+  'discount_pct', 0,
+  'cash_received', 50000,
+  'payment_method', 'Tunai'
+))->>'id' as v2_duplicate_id \gset
+select 1 / (case when :'v2_duplicate_id'::bigint = :'v2_sale_id'::bigint then 1 else 0 end) as assert_v2_idempotent_same_sale;
+select 1 / (case when (select stock from public.products where id = :'product_a') = -3 then 1 else 0 end) as assert_v2_idempotent_stock_unchanged;
+select 1 / (case when (
+  select count(*) = 1 from public.stock_movements where idempotency_key = 'test-v2-1'
+) then 1 else 0 end) as assert_v2_idempotent_single_ledger;
+
+do $$
+begin
+  begin
+    perform public.create_sale_v2('test-v2-1', jsonb_build_object(
+      'customer_name', 'Sari',
+      'items', jsonb_build_array(jsonb_build_object('product_id', current_setting('test.product_a')::bigint, 'qty', 1)),
+      'discount_pct', 0,
+      'cash_received', 50000,
+      'payment_method', 'Tunai'
+    ));
+    raise exception 'Konflik hash idempotency penjualan tidak ditolak';
+  exception when others then
+    if sqlerrm <> 'IDEMPOTENCY_CONFLICT' then raise; end if;
+  end;
+end $$;
+
+-- Restok idempotent.
+select (public.restock_product('restock-1', :'product_a'::bigint, 5)->>'stock')::integer as restocked_stock \gset
+select 1 / (case when :'restocked_stock'::integer = 2 then 1 else 0 end) as assert_restock_stock;
+select 1 / (case when (select stock from public.products where id = :'product_a') = 2 then 1 else 0 end) as assert_restock_persisted;
+select 1 / (case when (
+  select count(*) = 1 and min(delta) = 5 and min(reason) = 'restock' and min(operation) = 'stock.restock'
+  from public.stock_movements
+  where idempotency_key = 'restock-1'
+) then 1 else 0 end) as assert_restock_ledger;
+
+select (public.restock_product('restock-1', :'product_a'::bigint, 5)->>'stock')::integer as restocked_again_stock \gset
+select 1 / (case when :'restocked_again_stock'::integer = 2 then 1 else 0 end) as assert_restock_idempotent_stock;
+select 1 / (case when (
+  select count(*) = 1 from public.stock_movements where idempotency_key = 'restock-1'
+) then 1 else 0 end) as assert_restock_idempotent_ledger;
+
+do $$
+begin
+  begin
+    perform public.restock_product('restock-1', current_setting('test.product_a')::bigint, 7);
+    raise exception 'Konflik hash idempotency restok tidak ditolak';
+  exception when others then
+    if sqlerrm <> 'IDEMPOTENCY_CONFLICT' then raise; end if;
+  end;
+end $$;
+reset role;
+
+-- Tenant B tidak bisa restok produk tenant A.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$
+begin
+  begin
+    perform public.restock_product('restock-b-1', current_setting('test.product_a')::bigint, 5);
+    raise exception 'Tenant B berhasil restok produk tenant A';
+  exception when others then
+    if sqlerrm <> 'PRODUK_TIDAK_DITEMUKAN' then raise; end if;
+  end;
+end $$;
+select 1 / (case when (select count(*) from public.stock_movements where idempotency_key = 'restock-b-1') = 0 then 1 else 0 end) as assert_cross_tenant_restock_no_ledger;
+reset role;
+
+-- Ledger append-only: UPDATE/DELETE ditolak.
+do $$
+begin
+  begin
+    update public.stock_movements set reference = 'ubah' where idempotency_key = 'restock-1';
+    raise exception 'Ledger stok bisa diubah';
+  exception when others then
+    if sqlerrm <> 'STOCK_LEDGER_APPEND_ONLY' then raise; end if;
+  end;
+  begin
+    delete from public.stock_movements where idempotency_key = 'restock-1';
+    raise exception 'Ledger stok bisa dihapus';
+  exception when others then
+    if sqlerrm <> 'STOCK_LEDGER_APPEND_ONLY' then raise; end if;
+  end;
+end $$;
+
 select 'ALL_MVP_RLS_TESTS_PASSED' as result;

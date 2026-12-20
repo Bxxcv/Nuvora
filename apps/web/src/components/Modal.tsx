@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useEffect, useId } from 'react';
 import type { ReactNode } from 'react';
 
 type Props = {
@@ -13,6 +14,15 @@ type Props = {
 };
 
 export default function Modal({ open, onClose, title, subtitle, children, footer, width = 520 }: Props) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -26,15 +36,18 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 340, damping: 30 }}
-            className="flex max-h-[calc(100dvh-20px)] w-full flex-col overflow-hidden rounded-[20px] sm:max-h-[88vh] bg-white shadow-[0_30px_80px_rgba(12,27,54,0.28)]"
+            className="flex max-h-[calc(100dvh-20px)] w-full flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_30px_80px_rgba(12,27,54,0.28)] sm:max-h-[88vh]"
             style={{ maxWidth: width }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
           >
             <div className="flex shrink-0 items-start justify-between border-b border-[#EEF1F6] px-4 py-4 sm:px-6">
               <div>
-                <h3 className="text-[15.5px] font-bold tracking-[-0.01em] text-[#101C34]">{title}</h3>
+                <h3 id={titleId} className="text-[15.5px] font-bold tracking-[-0.01em] text-[#101C34]">{title}</h3>
                 {subtitle && <p className="mt-0.5 text-[11.5px] text-slate-400">{subtitle}</p>}
               </div>
-              <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-[9px] text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+              <button type="button" onClick={onClose} aria-label="Tutup dialog" className="flex h-8 w-8 items-center justify-center rounded-[9px] text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
                 <X size={17} />
               </button>
             </div>

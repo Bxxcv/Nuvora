@@ -1,5 +1,7 @@
 # Prompt 00: Audit repo (tanpa mengubah kode)
 
+> **Status 20 Des 2026:** arsip prompt; konteks "F2 belum ada" sudah tidak berlaku. Status repo terkini ada di `STATUS.md`.
+
 Tempel blok di bawah ini utuh ke agent. Lampirkan `AGENTS.md` dan `docs/PRD.md`.
 
 ```

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Boxes, CheckCircle2, PackageCheck, Plus, Search, XCircle } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { AppError, supabase } from '../lib/api';
-import { LOW_STOCK_THRESHOLD, angka, rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, angka, makeIdempotencyKey, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 
@@ -14,6 +14,8 @@ export default function Stok() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [adjustQty, setAdjustQty] = useState('10');
   const [saving, setSaving] = useState(false);
+  const restockOpRef = useRef<{ key: string; signature: string } | null>(null);
+  const MAX_STOCK = 2_147_483_647;
 
   const summary = useMemo(() => ({
     totalSku: products.length,
@@ -36,24 +38,46 @@ export default function Stok() {
   }, [products, filterMode, search]);
 
   const openRestock = (product: Product) => {
+    restockOpRef.current = null;
     setSelectedProduct(product);
     setAdjustQty('10');
+  };
+
+  const closeRestock = () => {
+    if (saving) return;
+    restockOpRef.current = null;
+    setSelectedProduct(null);
   };
 
   const handleSubmit = async () => {
     if (!selectedProduct || saving) return;
     const qty = Number(adjustQty);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      showError('Jumlah stok tidak valid', new AppError({ code: 'SYS-00', what: 'Jumlah stok tidak valid', cause: 'Masukkan jumlah stok lebih dari 0.', nextLabel: 'Isi jumlah stok' }));
+    if (adjustQty === '' || !Number.isFinite(qty) || !Number.isInteger(qty) || qty <= 0) {
+      showError('Jumlah stok tidak valid', new AppError({ code: 'SYS-00', what: 'Jumlah stok tidak valid', cause: 'Masukkan jumlah stok berupa bilangan bulat lebih dari 0.', nextLabel: 'Isi jumlah stok' }));
+      return;
+    }
+    if (selectedProduct.stock + qty > MAX_STOCK) {
+      showError('Jumlah stok tidak valid', new AppError({ code: 'SYS-00', what: 'Stok terlalu besar', cause: 'Total stok melebihi batas maksimum.', nextLabel: 'Kurangi jumlah stok' }));
       return;
     }
     setSaving(true);
     try {
-      const nextStock = selectedProduct.stock + Math.round(qty);
-      const { error: updateError } = await supabase.from('products').update({ stock: nextStock }).eq('id', selectedProduct.id);
-      if (updateError) throw updateError;
-      await refresh();
-      showToast({ type: 'success', title: 'Stok berhasil ditambahkan', message: `${selectedProduct.name} +${Math.round(qty)} ${selectedProduct.unit} → ${nextStock} ${selectedProduct.unit}.` });
+      const signature = `${selectedProduct.id}:${qty}`;
+      if (!restockOpRef.current || restockOpRef.current.signature !== signature) {
+        const key = makeIdempotencyKey();
+        restockOpRef.current = { key, signature };
+      }
+      const { data, error: rpcError } = await supabase.rpc('restock_product', {
+        idempotency_key: restockOpRef.current.key,
+        product_id: selectedProduct.id,
+        qty,
+      });
+      if (rpcError) throw rpcError;
+      restockOpRef.current = null;
+      const saved = data as { stock?: number | string } | null;
+      const nextStock = Number(saved?.stock ?? selectedProduct.stock + qty);
+      await refresh(true);
+      showToast({ type: 'success', title: 'Stok berhasil ditambahkan', message: `${selectedProduct.name} +${qty} ${selectedProduct.unit} → ${nextStock} ${selectedProduct.unit}.` });
       setSelectedProduct(null);
     } catch (e) { showError('Gagal menambah stok', e); }
     finally { setSaving(false); }
@@ -109,7 +133,10 @@ export default function Stok() {
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama barang atau kode SKU..."
@@ -165,7 +192,7 @@ export default function Stok() {
             {!filteredProducts.length && (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <PackageCheck className="h-8 w-8 text-slate-300" />
-                <div className="mt-2 text-xs font-semibold text-slate-600">Tidak ada produk yang cocok.</div>
+                <div className="mt-2 text-xs font-semibold text-slate-600">{products.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk. Tambahkan produk terlebih dahulu di halaman Produk.'}</div>
               </div>
             )}
           </div>
@@ -174,13 +201,13 @@ export default function Stok() {
 
       <Modal
         open={!!selectedProduct}
-        onClose={() => setSelectedProduct(null)}
+        onClose={closeRestock}
         title="Tambah Stok Produk"
         subtitle={selectedProduct ? `${selectedProduct.name} · stok saat ini ${selectedProduct.stock} ${selectedProduct.unit}` : undefined}
         width={450}
         footer={
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setSelectedProduct(null)} className="btn-ghost px-4">Batal</button>
+            <button type="button" onClick={closeRestock} disabled={saving} className="btn-ghost px-4 disabled:opacity-60">Batal</button>
             <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="btn-primary px-5 disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
           </div>
         }
@@ -188,10 +215,15 @@ export default function Stok() {
         {selectedProduct && (
           <div className="space-y-4">
             <div>
-              <label className="form-label">Jumlah Penambahan ({selectedProduct.unit})</label>
+              <label className="form-label" htmlFor="restock-qty">Jumlah Penambahan ({selectedProduct.unit})</label>
               <input
+                id="restock-qty"
                 type="number"
+                inputMode="numeric"
                 min={1}
+                step={1}
+                enterKeyHint="done"
+                autoComplete="off"
                 value={adjustQty}
                 onChange={(e) => setAdjustQty(e.target.value)}
                 className="input font-mono-num font-bold"

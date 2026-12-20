@@ -13,6 +13,7 @@ export type Product = {
   category: string;
   category_id?: number | null;
   price: number;
+  discount_percent: number;
   stock: number;
   image: string;
   unit: string;
@@ -28,6 +29,9 @@ export type TxItem = {
   qty: number;
   image: string;
   category: string;
+  discount_percent?: number;
+  discount?: number;
+  total?: number;
 };
 
 export type Transaction = {
@@ -40,6 +44,7 @@ export type Transaction = {
   tax: number;
   total: number;
   payment_method: string;
+  payment_status: 'lunas' | 'menunggu';
   status: string;
   cash_received: number;
   change_amount: number;
@@ -47,6 +52,8 @@ export type Transaction = {
   trx_time: string;
   stock_flag?: boolean;
   idempotency_key?: string;
+  verified_at?: string | null;
+  verified_by?: string | null;
   created_at?: string;
 };
 
@@ -68,6 +75,14 @@ export type Settings = {
   phone: string;
   tax_rate: number;
   receipt_footer: string;
+  receipt_header: string;
+  receipt_show_logo: boolean;
+  receipt_show_address: boolean;
+  receipt_show_phone: boolean;
+  receipt_show_cashier: boolean;
+  receipt_show_customer: boolean;
+  receipt_show_footer: boolean;
+  receipt_show_powered_by: boolean;
   cashier_name: string;
   accent: string;
 };
@@ -82,5 +97,50 @@ export type DailySale = {
   trx_count: number;
 };
 
-export type PaymentMethod = 'Tunai';
+export type PaymentMethod = 'Tunai' | 'QRIS';
 export type Connection = 'online' | 'offline';
+
+export type AccessReason =
+  | 'LOGIN_REQUIRED'
+  | 'AKUN_DISUSPEND'
+  | 'AKUN_DIBANNED'
+  | 'SESI_DIPUTUS'
+  | 'TENANT_DISUSPEND'
+  | 'TENANT_EXPIRED'
+  | 'MAINTENANCE';
+
+export type AppAnnouncement = {
+  id: number;
+  title: string;
+  message: string;
+  type: 'info' | 'maintenance' | 'peringatan' | 'rilis';
+  show_as_banner: boolean;
+  created_at: string;
+};
+
+export type AccessContext = {
+  authenticated: boolean;
+  allowed: boolean;
+  reason: AccessReason | null;
+  profile: (Profile & {
+    full_name?: string;
+    email?: string;
+    outlet_name?: string;
+    phone?: string;
+  }) | null;
+  tenant: {
+    name?: string | null;
+    outlet_name?: string;
+    code?: string | null;
+    status?: string;
+    plan?: string;
+    owner_name?: string;
+    owner_phone?: string;
+    city?: string;
+    category?: string;
+  } | null;
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  flags: Record<string, boolean>;
+  announcements: AppAnnouncement[];
+};

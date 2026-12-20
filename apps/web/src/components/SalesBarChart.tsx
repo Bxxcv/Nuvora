@@ -11,17 +11,20 @@ export default function SalesBarChart({ data, height = 210 }: { data: DailySale[
         <div className="absolute inset-0 flex flex-col justify-between">
           {ticks.map((t) => (
             <div key={t} className="flex items-center gap-2">
-              <span className="w-14 shrink-0 text-right text-[9.5px] font-medium text-slate-400">{t === 0 ? '0' : rupiahPadat(max * t)}</span>
+              <span className="w-11 shrink-0 text-right text-[9px] font-medium text-slate-400 sm:w-14 sm:text-[9.5px]">{t === 0 ? '0' : rupiahPadat(max * t)}</span>
               <span className="h-px flex-1 border-t border-dashed border-[#E9EDF4]" />
             </div>
           ))}
         </div>
-        <div className="absolute inset-0 left-[68px] flex items-end justify-between gap-2 pb-[2px]">
+        <div
+          className="absolute inset-0 left-[52px] grid items-end gap-0.5 pb-[2px] sm:left-[68px] sm:gap-2"
+          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
+        >
           {data.map((d, i) => {
             const pct = Math.max(6, (d.revenue / max) * 100);
             const isLast = i === data.length - 1;
             return (
-              <div key={d.id} className="group relative flex h-full flex-1 items-end">
+              <div key={d.id} className="group relative flex h-full min-w-0 items-end">
                 <motion.div
                   initial={{ height: 0 }}
                   animate={{ height: `${pct}%` }}
@@ -37,8 +40,21 @@ export default function SalesBarChart({ data, height = 210 }: { data: DailySale[
           })}
         </div>
       </div>
-      <div className="mt-2 flex justify-between gap-2 pl-[68px]">
-        {data.map((d) => <span key={d.id} className="flex-1 text-center text-[10px] font-medium text-slate-400">{d.day_label}</span>)}
+      <div
+        className="mt-2 grid gap-0.5 pl-[52px] sm:gap-2 sm:pl-[68px]"
+        style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
+      >
+        {data.map((d, i) => {
+          const showOnMobile = (data.length - 1 - i) % 2 === 0;
+          return (
+            <span
+              key={d.id}
+              className={`min-w-0 text-center text-[9px] font-medium text-slate-400 sm:text-[10px] ${showOnMobile ? '' : 'invisible sm:visible'}`}
+            >
+              {d.day_label}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

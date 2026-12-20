@@ -9,6 +9,8 @@
 
 > Dokumen ini menggabungkan kebutuhan dari `nuvora-kit` v3.1 dan keputusan visi terbaru pemilik. Bedakan keputusan yang telah dikonfirmasi, aturan yang diwarisi dari PRD v3.1, rekomendasi teknis, dan item `PENDING_OWNER_DECISION`. Jangan mengubah item pending menjadi keputusan tanpa persetujuan Farid.
 
+> **Status implementasi (20 Des 2026):** dokumen ini masih draft dan belum menggantikan `docs/PRD.md` v3.1. Implementasi aktif ada di `apps/web` dan `apps/admin`; status aktual ada di `STATUS.md` dan `docs/FITUR.md`.
+
 ---
 
 ## 0. Keputusan pemilik yang sudah dikonfirmasi

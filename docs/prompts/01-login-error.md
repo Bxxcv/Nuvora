@@ -1,5 +1,7 @@
 # Prompt 01: Login, error, role
 
+> **Status 20 Des 2026:** arsip prompt; sebagian sudah diimplementasikan di `apps/web` dan `apps/admin`, sebagian belum (lihat `STATUS.md` dan `docs/FITUR.md`).
+
 Jalankan setelah prompt 00 selesai dan `docs/AUDIT.md` ada. Tempel blok utuh; lampirkan `AGENTS.md`, `docs/PRD.md` (bagian 4, 10), `docs/plans/2026-12-15-login-error-flow.md`, dan `docs/AUDIT.md`.
 
 ```

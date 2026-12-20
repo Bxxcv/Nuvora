@@ -1,6 +1,8 @@
 # Development Environment — Nuvora
 
-Status: sandbox local dan VPS InstaBox siap; repo `Bxxcv/Nuvora` sudah tersedia (public), ter-clone
+> **Pembaruan 20 Des 2026:** workspace `/public/nuvora-kit` kini berisi kode `apps/web` (POS PWA), `apps/admin` (Super Admin), dan `supabase/migrations` (19 file). Sandbox ini **bukan repo git** (tidak ada `.git`, `gh`, atau kredensial push), tidak punya Docker/Playwright, sehingga push ke `main` dan E2E browser tertunda. Status proyek terkini: `STATUS.md`. Catatan lingkungan di bawah adalah arsip audit 15 Des 2026.
+
+Status arsip 15 Des 2026: sandbox local dan VPS InstaBox siap; repo `Bxxcv/Nuvora` sudah tersedia (public), ter-clone
 di VPS, dan berisi aturan + docs. Belum ada kode aplikasi. Diperbarui 15 Des 2026.
 
 ## Dua lingkungan

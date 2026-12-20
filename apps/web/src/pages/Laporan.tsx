@@ -1,67 +1,51 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Download, Landmark, Percent, QrCode, TrendingUp, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Check, Download, Lock, Percent, QrCode, TrendingUp, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV } from '../lib/api';
-import { angka, rupiah, todayISO } from '../lib/format';
+import { angka, isProPlan, itemNetTotal, rupiah, todayISO } from '../lib/format';
 import AnimatedCounter from '../components/AnimatedCounter';
-
-type PeriodKey = 'hari_ini' | '7_hari' | 'bulan_ini';
-
-const PERIODS: { id: PeriodKey; label: string }[] = [
-  { id: 'hari_ini', label: 'Hari Ini' },
-  { id: '7_hari', label: '7 Hari' },
-  { id: 'bulan_ini', label: 'Bulan Ini' },
-];
-
-function isoOffset(daysAgo: number) {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  d.setDate(d.getDate() - daysAgo);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 const METHOD_META: Record<string, { color: string; iconBg: string; Icon: typeof Wallet }> = {
   Tunai: { color: 'bg-[#0B132B]', iconBg: 'bg-slate-100 text-slate-800', Icon: Wallet },
-  QRIS: { color: 'bg-blue-600', iconBg: 'bg-blue-50 text-blue-600', Icon: QrCode },
-  Transfer: { color: 'bg-sky-500', iconBg: 'bg-sky-50 text-sky-600', Icon: Landmark },
+  QRIS: { color: 'bg-emerald-600', iconBg: 'bg-emerald-50 text-emerald-700', Icon: QrCode },
 };
 
 const BAR_COLORS = ['bg-blue-600', 'bg-[#0B132B]', 'bg-sky-500', 'bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500'];
 
 export default function Laporan() {
-  const { transactions, settings, showToast } = usePos();
-  const [period, setPeriod] = useState<PeriodKey>('hari_ini');
+  const { transactions, showToast, access } = usePos();
+  const isPro = isProPlan(access?.tenant?.plan);
+  const [startDate, setStartDate] = useState(todayISO);
+  const [endDate, setEndDate] = useState(todayISO);
 
   const filtered = useMemo(() => {
-    const today = todayISO();
-    if (period === 'hari_ini') return transactions.filter((t) => t.trx_date === today);
-    if (period === '7_hari') {
-      const start = isoOffset(6);
-      return transactions.filter((t) => t.trx_date >= start && t.trx_date <= today);
-    }
-    const month = today.slice(0, 7);
-    return transactions.filter((t) => t.trx_date.startsWith(month));
-  }, [transactions, period]);
+    if (!startDate || !endDate || startDate > endDate) return [];
+    return transactions.filter((t) => t.payment_status !== 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate);
+  }, [transactions, startDate, endDate]);
+
+  const pendingCount = useMemo(() => {
+    if (!startDate || !endDate || startDate > endDate) return 0;
+    return transactions.filter((t) => t.payment_status === 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate).length;
+  }, [transactions, startDate, endDate]);
 
   const stats = useMemo(() => {
     const grossSales = filtered.reduce((s, t) => s + t.subtotal, 0);
     const totalDiscount = filtered.reduce((s, t) => s + t.discount, 0);
-    const totalTax = filtered.reduce((s, t) => s + t.tax, 0);
     const netRevenue = filtered.reduce((s, t) => s + t.total, 0);
 
     const byPayment = new Map<string, { amount: number; count: number }>();
     const byCategory = new Map<string, { amount: number; qty: number }>();
-    const itemMap = new Map<string, { name: string; qty: number; revenue: number; image: string }>();
+    const itemMap = new Map<string, { name: string; qty: number; revenue: number; image: string; category: string }>();
 
     for (const trx of filtered) {
       const pay = byPayment.get(trx.payment_method) || { amount: 0, count: 0 };
       byPayment.set(trx.payment_method, { amount: pay.amount + trx.total, count: pay.count + 1 });
       for (const item of trx.items) {
         const cat = byCategory.get(item.category) || { amount: 0, qty: 0 };
-        byCategory.set(item.category, { amount: cat.amount + item.qty * item.price, qty: cat.qty + item.qty });
-        const prev = itemMap.get(item.name) || { name: item.name, qty: 0, revenue: 0, image: item.image };
-        itemMap.set(item.name, { ...prev, qty: prev.qty + item.qty, revenue: prev.revenue + item.qty * item.price, image: prev.image || item.image });
+        byCategory.set(item.category, { amount: cat.amount + itemNetTotal(item), qty: cat.qty + item.qty });
+        const prev = itemMap.get(item.name) || { name: item.name, qty: 0, revenue: 0, image: item.image, category: item.category };
+        itemMap.set(item.name, { ...prev, qty: prev.qty + item.qty, revenue: prev.revenue + itemNetTotal(item), image: prev.image || item.image, category: prev.category || item.category });
       }
     }
 
@@ -71,16 +55,37 @@ export default function Laporan() {
     const totalCategoryAmount = Math.max(1, categories.reduce((s, c) => s + c.amount, 0));
     const topItems = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 6);
 
-    return { grossSales, totalDiscount, totalTax, netRevenue, byPayment, categories, totalCategoryAmount, topItems };
+    return { grossSales, totalDiscount, netRevenue, byPayment, categories, totalCategoryAmount, topItems };
   }, [filtered]);
 
   const exportCSV = () => {
-    downloadCSV(`nuvora-laporan-${period}.csv`, [
-      ['No Struk', 'Tanggal', 'Jam', 'Pelanggan', 'Metode Bayar', 'Subtotal', 'Diskon', 'Pajak', 'Total'],
-      ...filtered.map((t) => [t.invoice, t.trx_date, t.trx_time, t.customer_name, t.payment_method, t.subtotal, t.discount, t.tax, t.total]),
+    downloadCSV(`nuvora-laporan-${startDate}_${endDate}.csv`, [
+      ['No Struk', 'Tanggal', 'Jam', 'Pelanggan', 'Metode Bayar', 'Subtotal', 'Diskon', 'Total'],
+      ...filtered.map((t) => [t.invoice, t.trx_date, t.trx_time, t.customer_name, t.payment_method, t.subtotal, t.discount, t.total]),
     ]);
     showToast({ type: 'success', title: 'Laporan diekspor', message: `${filtered.length} transaksi berhasil diunduh.` });
   };
+
+  if (!isPro) {
+    return (
+      <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
+        <div className="mx-auto flex min-h-full max-w-[620px] items-center justify-center py-6">
+          <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-xs sm:p-8">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-200"><Lock className="h-6 w-6" /></span>
+            <span className="mt-4 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Paket Gratis</span>
+            <h2 className="mt-3 text-xl font-extrabold tracking-[-0.02em] text-slate-900">Laporan lengkap & ekspor CSV tersedia di Paket Pro</h2>
+            <p className="mx-auto mt-2 max-w-[430px] text-xs leading-relaxed text-slate-500">Paket Gratis tetap bisa mencatat transaksi dan melihat riwayat. Analitik penjualan lengkap serta unduhan laporan masuk ke Paket Pro.</p>
+            <div className="mx-auto mt-5 max-w-[360px] space-y-2 text-left">
+              {['Rekap omzet, diskon, kategori, dan produk terlaris', 'Komposisi metode pembayaran Tunai & QRIS', 'Ekspor laporan penjualan ke CSV'].map((item) => (
+                <div key={item} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11.5px] font-medium text-slate-700"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />{item}</div>
+              ))}
+            </div>
+            <p className="mt-5 text-[11px] text-slate-500">Hubungi admin Nuvora untuk mengaktifkan Paket Pro di usaha Anda.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
@@ -88,32 +93,61 @@ export default function Laporan() {
         <div className="animate-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">Laporan & Analitik Penjualan</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Rekapitulasi omzet, metode pembayaran, serta kontribusi setiap kategori produk UMKM.</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2"><p className="text-xs text-slate-500">Rekapitulasi omzet, metode pembayaran, serta kontribusi setiap kategori produk UMKM.</p><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">Paket Pro</span></div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-              {PERIODS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setPeriod(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${period === tab.id ? 'bg-[#0B132B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                Dari
+                <input
+                  type="date"
+                  aria-label="Tanggal mulai laporan"
+                  value={startDate}
+                  max={endDate || undefined}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (!value) return;
+                    setStartDate(value);
+                    if (endDate && value > endDate) setEndDate(value);
+                  }}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500"
+                />
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                Sampai
+                <input
+                  type="date"
+                  aria-label="Tanggal akhir laporan"
+                  value={endDate}
+                  min={startDate || undefined}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (!value) return;
+                    setEndDate(value);
+                    if (startDate && value < startDate) setStartDate(value);
+                  }}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500"
+                />
+              </label>
             </div>
-            <button type="button" onClick={exportCSV} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700">
+            <button type="button" onClick={exportCSV} disabled={!filtered.length} title={!filtered.length ? 'Tidak ada transaksi pada rentang tanggal ini' : undefined} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Download className="h-4 w-4" />
               <span>Ekspor CSV</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {pendingCount > 0 && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11.5px] font-medium text-amber-800">
+            <QrCode className="h-4 w-4 shrink-0" /> {pendingCount} transaksi QRIS pada periode ini menunggu verifikasi dan belum dihitung di laporan.
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Total Pendapatan (Termasuk PPN)</span>
+              <span className="text-xs font-semibold text-slate-500">Total Pendapatan</span>
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><TrendingUp className="h-4 w-4" /></div>
             </div>
             <p className="num mt-2 truncate text-xl font-extrabold text-slate-950 sm:text-2xl"><AnimatedCounter value={stats.netRevenue} format={rupiah} /></p>
@@ -131,13 +165,6 @@ export default function Laporan() {
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Percent className="h-4 w-4" /></div>
             </div>
             <p className="num mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl"><AnimatedCounter value={stats.totalDiscount} format={rupiah} /></p>
-          </div>
-          <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '240ms' }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Pajak Terhimpun (PPN {settings.tax_rate}%)</span>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><Wallet className="h-4 w-4" /></div>
-            </div>
-            <p className="num mt-2 truncate text-xl font-extrabold text-slate-950 sm:text-2xl"><AnimatedCounter value={stats.totalTax} format={rupiah} /></p>
           </div>
         </div>
 
@@ -227,7 +254,7 @@ export default function Laporan() {
                       <td className="py-2.5 pr-4 font-mono-num text-[11px] font-bold text-slate-300">{String(i + 1).padStart(2, '0')}</td>
                       <td className="py-2.5 pr-4">
                         <div className="flex items-center gap-3">
-                          <ProductImage src={it.image} alt={it.name} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
+                          <ProductImage src={it.image} alt={it.name} category={it.category} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
                           <span className="truncate font-bold text-slate-900">{it.name}</span>
                         </div>
                       </td>

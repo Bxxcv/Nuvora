@@ -1,5 +1,7 @@
 # AUDIT — Repo Nuvora
 
+> **Status dokumen (20 Des 2026):** ini arsip audit 15 Des 2026 saat repo belum berisi kode aplikasi. Kondisi terkini ada di `STATUS.md` dan `docs/FITUR.md`; temuan di bawah tidak boleh dibaca sebagai status repo saat ini.
+
 Tanggal: 15 Desember 2026
 Commit yang diaudit: `70b81b3` (`main`), repo `Bxxcv/Nuvora`.
 Metode: audit dokumentasi + isi Git + GitHub API. **Tidak ada kode aplikasi di repo**, sehingga
