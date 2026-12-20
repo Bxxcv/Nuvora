@@ -7,20 +7,23 @@ POS + absensi untuk pedagang UMKM Indonesia. Sumber kebenaran produk: `docs/PRD.
 |---|---|
 | `apps/web` | Nuvora POS PWA (React 19 + Vite + TypeScript + Tailwind + Supabase) |
 | `apps/admin` | Nuvora Super Admin (React 19 + Vite + TypeScript + serverless API `api/admin.js`) |
-| `supabase/migrations` | 19 file migration; terbaru `20261220000005_support_admin_attachments.sql` |
+| `apps/landing` | Landing publik Nuvora (React 19 + Vite + TypeScript + serverless API `api/v2/landing/leads.js`) |
+| `supabase/migrations` | 21 file migration; terbaru `20261220000007_fix_landing_lead_update.sql` |
 | `supabase/tests` | `mvp_pwa.test.sql` + runner Docker (belum mencakup semua fitur baru) |
 
-Folder root `src/`, `api/`, dan `UI UX Dashboard panel/` adalah referensi/legacy; bukan aplikasi yang di-build.
+Folder root `src/`, `api/`, `UI UX Dashboard panel/`, dan `Desain landing page/` adalah referensi/legacy; bukan aplikasi yang di-build.
 
 ## Menjalankan
 ```bash
 npm --prefix apps/web run dev      # POS
 npm --prefix apps/admin run dev    # Super Admin
+npm --prefix apps/landing run dev  # Landing
 npm --prefix apps/web run build && npm --prefix apps/web run lint
 npm --prefix apps/admin run build && npm --prefix apps/admin run lint
+npm --prefix apps/landing run build && npm --prefix apps/landing run lint
 bash supabase/tests/run.sh         # butuh Docker; belum tersedia di sandbox ini
 ```
-Env disalin dari `.env.example` di masing-masing app; isi rahasia hanya di env server.
+Env disalin dari `.env.example` di masing-masing app; isi rahasia hanya di env server. Landing butuh env server `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (tanpa service-role).
 
 ## Dokumen
 | File | Untuk apa |
