@@ -3,8 +3,8 @@ import type { ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
-import { supabase } from '../lib/api';
-import { LOW_STOCK_THRESHOLD, digitsOnly, formatRibuan, parseRibuan, persen, rupiah } from '../lib/format';
+import { AppError, supabase } from '../lib/api';
+import { LOW_STOCK_THRESHOLD, digitsOnly, formatRibuan, isProPlan, parseRibuan, persen, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 import ProductImage from '../components/ProductImage';
@@ -13,9 +13,10 @@ type Form = { name: string; sku: string; category: string; price: string; discou
 const emptyForm: Form = { name: '', sku: '', category: '', price: '', discount: '0', stock: '', image: '', unit: 'pcs' };
 const MAX_PRICE = 999_999_999_999;
 const MAX_STOCK = 1_000_000_000;
+const PRODUK_LIMIT_GRATIS = 1000;
 
 export default function Produk() {
-  const { products, categories, profile, refresh, createCategory, showToast, showError } = usePos();
+  const { products, categories, profile, access, refresh, createCategory, showToast, showError } = usePos();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [category, setCategory] = useState('Semua');
@@ -47,6 +48,15 @@ export default function Produk() {
   }, [products, category, search]);
 
   const openAdd = () => {
+    if (!isProPlan(access?.tenant?.plan) && products.length >= PRODUK_LIMIT_GRATIS) {
+      showError('Batas produk paket Gratis tercapai', new AppError({
+        code: 'SYS-00',
+        what: 'Paket Gratis maksimal 1.000 produk',
+        cause: 'Katalog sudah penuh sehingga produk baru tidak bisa ditambahkan',
+        nextLabel: 'Upgrade ke Pro dari Panel Merchant, atau hapus produk yang tidak dipakai',
+      }));
+      return;
+    }
     setEditing(null);
     setUploadedPath(null);
     setForm({ ...emptyForm, category: categories[0]?.name || '' });
