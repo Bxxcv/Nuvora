@@ -15,6 +15,20 @@ POS + absensi untuk pedagang UMKM Indonesia. Sumber kebenaran produk: `docs/PRD.
 
 Folder root `src/`, `api/`, `UI UX Dashboard panel/`, dan `Desain landing page/` adalah referensi/legacy; bukan aplikasi yang di-build.
 
+## Deployment (Vercel)
+| Aplikasi | URL |
+|---|---|
+| Landing | https://nuvora-gray.vercel.app |
+| POS | https://nuvora-pos.vercel.app |
+| Panel Merchant | https://nuvora-panel.vercel.app |
+| Absensi | https://nuvora-absensi.vercel.app |
+
+Super Admin bersifat internal dan tidak dicantumkan di sini. Kredensial akun tidak disimpan di repo. Screenshot tersedia di `reports/artifacts/`:
+
+| POS | Panel Merchant |
+|---|---|
+| ![POS](reports/artifacts/deploy-pos.png) | ![Panel](reports/artifacts/deploy-panel.png) |
+
 ## Menjalankan
 ```bash
 npm --prefix apps/web run dev      # POS
