@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Nuvora Absensi",
+    "slug": "nuvora-absensi",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "nuvora-absensi",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --nuvora-blue: #013EFB;
+    --nuvora-blue-hover: #0032CC;
+    --nuvora-blue-soft: #EBF1FF;
+    --nuvora-bg: #F3F7FF;
+    --nuvora-navy: #0B1536;
+    --nuvora-slate: #526082;
+  }
+
+  body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F3F7FF;
+    color: #0B1536;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -600px 0;
+  }
+  100% {
+    background-position: 600px 0;
+  }
+}
+
+.nuvora-skeleton {
+  background: linear-gradient(90deg, #E8EFFD 25%, #F4F7FF 50%, #E8EFFD 75%);
+  background-size: 1200px 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+.nuvora-grid-bg {
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(1, 62, 251, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(56, 139, 255, 0.1) 0%, transparent 45%),
+    linear-gradient(to right, rgba(1, 62, 251, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(1, 62, 251, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+.card-hover {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -12px rgba(1, 62, 251, 0.14);
+  border-color: rgba(1, 62, 251, 0.22);
+}

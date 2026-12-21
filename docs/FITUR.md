@@ -1,6 +1,6 @@
-# Daftar fitur Nuvora (status 20 Des 2026)
+# Daftar fitur Nuvora (status 21 Des 2026)
 
-Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status implementasi per 20 Des 2026, bukan klaim lolos kriteria sampai ada bukti E2E/CI. Artefak: **ADA** = tersedia di kode dan build lulus; **SEBAGIAN** = sebagian jalur sudah ada; **BELUM** = belum ada. Bukti build: `npm --prefix apps/web run build`, `npm --prefix apps/admin run build`, dan `npm --prefix apps/landing run build` exit 0 (20 Des 2026).
+Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status implementasi per 21 Des 2026, bukan klaim lolos kriteria sampai ada bukti E2E/CI. Artefak: **ADA** = tersedia di kode dan build lulus; **SEBAGIAN** = sebagian jalur sudah ada; **BELUM** = belum ada. Bukti build: `npm --prefix apps/web run build`, `npm --prefix apps/admin run build`, `npm --prefix apps/landing run build`, `npm --prefix apps/panel run build` (20 Des 2026), serta `npm --prefix apps/absensi run build:web` exit 0 (21 Des 2026).
 
 ## Akun, login, role
 | ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |
@@ -24,22 +24,22 @@ Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status impl
 | P5 | Stok, resep bahan baku, HPP | M2 | Pembayaran sukses memotong stok sekali | **SEBAGIAN** — ledger stok append-only + restok + pengurangan saat pembayaran sukses/verifikasi QRIS + foto produk; resep bahan baku/HPP belum |
 | P6 | Konfirmasi stok kurang | M2 | Pengonfirmasi dan jumlah tercatat | **BELUM** |
 | P7 | Jual offline + sinkron | M2 | 50 transaksi offline tersinkron tanpa hilang/dobel | **BELUM** di aplikasi web (POC Tauri/SQLite di `laporan.md` adalah artefak terpisah) |
-| P8 | Build semua platform via CI | M2 | Artefak Windows, macOS, Linux, Android, iOS dibuat tiap run | **BELUM** — hanya build web/admin lokal; belum ada CI |
+| P8 | Build semua platform via CI | M2 | Artefak Windows, macOS, Linux, Android, iOS dibuat tiap run | **BELUM** — hanya build web lokal (web/admin/landing/panel/absensi); native/desktop belum; belum ada CI |
 | P9 | Meal karyawan | M2 | Bahan tercatat di ledger | **BELUM** |
 | P10 | Batal/refund (ajukan, setujui) | M2 | Refund tidak mengubah stok | **BELUM** — hanya hapus transaksi oleh Pemilik (tidak mengembalikan stok) |
 
 ## Absensi (B)
-| ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |
+| ID | Fitur | Fase | Lolos jika | Status 21 Des 2026 |
 |---|---|---|---|---|
-| H1 | Jadwal manual team leader | M3 | Histori tidak tertimpa | **BELUM** |
-| H2 | Check-in/out per jadwal | M3 | Duplikat ditolak database | **BELUM** |
-| H3 | Rekap hadir dan telat | M3 | Angka cocok dengan data mentah | **BELUM** |
-| H4 | Shift kas butuh check-in | M3 | Override pemilik tercatat | **BELUM** |
+| H1 | Jadwal manual team leader | M3 | Histori tidak tertimpa | **ADA** — jadwal manual oleh Pemilik/supervisor (`can_manage`), edit/batal soft, histori versi via trigger; API `/api/v2/absensi/jadwal`; uji SQL remote lulus; build web + smoke UI mock lulus (native/E2E backend nyata belum) |
+| H2 | Check-in/out per jadwal | M3 | Duplikat ditolak database | **ADA** — check-in/out satu kali per jadwal, duplikat ditolak DB, check-out butuh check-in; API `/api/v2/absensi/checkin` dan `/checkout`; uji SQL remote lulus; build web + smoke UI mock lulus (native/E2E backend nyata belum) |
+| H3 | Rekap hadir dan telat | M3 | Angka cocok dengan data mentah | **ADA** — rekap hadir/telat/belum check-in/selesai/dibatalkan per karyawan, cocok data mentah di uji SQL remote; API `/api/v2/absensi/rekap`; build web + smoke UI mock lulus (native/E2E backend nyata belum) |
+| H4 | Shift kas butuh check-in | M3 | Override pemilik tercatat | **BELUM** — menunggu shift kas POS (P2) dan PIN kasir (P1) |
 
 ## Panel Merchant (C)
 | ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |
 |---|---|---|---|---|
-| M1 | Outlet, karyawan, izin | M3 | Perubahan izin berlaku di request berikutnya | **SEBAGIAN** — informasi outlet di Pengaturan; belum ada kelola karyawan/izin |
+| M1 | Outlet, karyawan, izin | M3 | Perubahan izin berlaku di request berikutnya | **SEBAGIAN** — outlet di Pengaturan + kelola karyawan, aktif/nonaktif, dan toggle Supervisor Absensi di Panel Merchant; izin granular dan multi-outlet belum; uji SQL/API remote lulus, E2E browser belum |
 | M2 | Produk, bahan, stok, opname | M3 | Selisih pending_review | **SEBAGIAN** — produk/diskon/foto + stok/restok/ledger; bahan dan opname belum |
 | M3 | Laporan penjualan, kas, stok, kehadiran; ekspor CSV | M3 | Total laporan = total transaksi | **SEBAGIAN** — laporan penjualan (KPI, metode, kategori, produk) + CSV khusus Pro; laporan kas/stok/kehadiran belum; uji total = transaksi belum E2E |
 | M4 | Persetujuan batal/refund | M3 | Tercatat siapa menyetujui | **BELUM** |

@@ -1,4 +1,4 @@
-# Nuvora (status 20 Des 2026)
+# Nuvora (status 21 Des 2026)
 
 POS + absensi untuk pedagang UMKM Indonesia. Sumber kebenaran produk: `docs/PRD.md`. **Status implementasi terkini: `STATUS.md`** dan status per fitur: `docs/FITUR.md`.
 
@@ -8,8 +8,10 @@ POS + absensi untuk pedagang UMKM Indonesia. Sumber kebenaran produk: `docs/PRD.
 | `apps/web` | Nuvora POS PWA (React 19 + Vite + TypeScript + Tailwind + Supabase) |
 | `apps/admin` | Nuvora Super Admin (React 19 + Vite + TypeScript + serverless API `api/admin.js`) |
 | `apps/landing` | Landing publik Nuvora (React 19 + Vite + TypeScript + serverless API `api/v2/landing/leads.js`) |
-| `supabase/migrations` | 21 file migration; terbaru `20261220000007_fix_landing_lead_update.sql` |
-| `supabase/tests` | `mvp_pwa.test.sql` + runner Docker (belum mencakup semua fitur baru) |
+| `apps/panel` | Nuvora Panel Merchant (React 19 + Vite + TypeScript + serverless API `api/v2/panel/[resource].js`) |
+| `apps/absensi` | Nuvora Absensi (Expo/React Native + TypeScript + serverless API `api/v2/absensi/[resource].js`) |
+| `supabase/migrations` | 23 file migration; terbaru `20261221000000_absensi.sql` |
+| `supabase/tests` | `mvp_pwa.test.sql`, `panel_merchant.test.sql`, `absensi.test.sql` + runner Docker (belum mencakup semua fitur baru) |
 
 Folder root `src/`, `api/`, `UI UX Dashboard panel/`, dan `Desain landing page/` adalah referensi/legacy; bukan aplikasi yang di-build.
 
@@ -18,12 +20,16 @@ Folder root `src/`, `api/`, `UI UX Dashboard panel/`, dan `Desain landing page/`
 npm --prefix apps/web run dev      # POS
 npm --prefix apps/admin run dev    # Super Admin
 npm --prefix apps/landing run dev  # Landing
+npm --prefix apps/panel run dev    # Panel Merchant
+npm --prefix apps/absensi run web  # Absensi (Expo web)
 npm --prefix apps/web run build && npm --prefix apps/web run lint
 npm --prefix apps/admin run build && npm --prefix apps/admin run lint
 npm --prefix apps/landing run build && npm --prefix apps/landing run lint
+npm --prefix apps/panel run build && npm --prefix apps/panel run lint
+npm --prefix apps/absensi run typecheck && npm --prefix apps/absensi run build:web
 bash supabase/tests/run.sh         # butuh Docker; belum tersedia di sandbox ini
 ```
-Env disalin dari `.env.example` di masing-masing app; isi rahasia hanya di env server. Landing butuh env server `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (tanpa service-role).
+Env disalin dari `.env.example` di masing-masing app; isi rahasia hanya di env server. Landing butuh env server `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (tanpa service-role). Panel Merchant memakai `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`; `SUPABASE_SERVICE_ROLE_KEY` opsional hanya di env server untuk Auth Admin karyawan. Absensi memakai `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, dan `EXPO_PUBLIC_ABSENSI_API_URL` (boleh kosong bila API satu domain).
 
 ## Dokumen
 | File | Untuk apa |

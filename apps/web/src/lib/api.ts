@@ -98,6 +98,9 @@ export function toUserError(error: unknown, what = 'Permintaan gagal'): UserErro
   if (lower.includes('sesi_diputus')) {
     return { code: 'LOGIN-03', what, cause: 'Sesi Anda diputus oleh admin. Silakan masuk kembali.', nextLabel: 'Masuk kembali' };
   }
+  if (lower.includes('akun_nonaktif')) {
+    return { code: 'LOGIN-03', what, cause: 'Akun karyawan Anda sedang dinonaktifkan oleh Pemilik usaha. Hubungi Pemilik untuk mengaktifkan kembali.', nextLabel: 'Hubungi Pemilik usaha' };
+  }
   if (lower.includes('tenant_disuspend')) {
     return { code: 'LOGIN-03', what, cause: 'Usaha Anda sedang disuspend. Hubungi admin Nuvora untuk informasi lebih lanjut.', nextLabel: 'Hubungi admin Nuvora' };
   }

@@ -1,0 +1,20 @@
+export function formatIDR(amount: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
+
+export function formatRelativeDate(iso?: string): string {
+  if (!iso) return 'Baru saja';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Baru saja';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}

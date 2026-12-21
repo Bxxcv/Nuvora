@@ -1,0 +1,119 @@
+\set ON_ERROR_STOP on
+
+insert into auth.users (id, email) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'owner-panel@test.local'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'emp-panel-1@test.local'),
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'emp-panel-2@test.local'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'owner-other@test.local')
+on conflict (id) do nothing;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select public.create_tenant('Usaha Panel Test') as panel_tenant \gset
+select set_config('test.panel_tenant', :'panel_tenant', false);
+
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'business_name') = 'Usaha Panel Test' then 1 else 0 end) as assert_panel_context_name;
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'plan_name') = 'Gratis' then 1 else 0 end) as assert_panel_plan;
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 1 then 1 else 0 end) as assert_owner_counted;
+select 1 / (case when (select email from public.profiles where user_id = auth.uid()) = 'owner-panel@test.local' then 1 else 0 end) as assert_profile_email_backfill;
+
+select public.panel_employee_add('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'password') as first_employee \gset
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 2 then 1 else 0 end) as assert_quota_two;
+select 1 / (case when (public.panel_employees_list() -> 'employees') is not null then 1 else 0 end) as assert_employee_list;
+
+do $$
+begin
+  begin
+    perform public.panel_employee_add('cccccccc-cccc-cccc-cccc-cccccccccccc', 'password');
+    raise exception 'Kuota tidak menolak karyawan ketiga';
+  exception when others then
+    if sqlerrm not like '%BATAS_PENGGUNA_TERCAPAI%' then
+      raise;
+    end if;
+  end;
+end $$;
+
+select public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Budi Panel', true, true) as updated_employee \gset
+select 1 / (case when (public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, null, null) ->> 'supervisor_absensi')::boolean then 1 else 0 end) as assert_supervisor_saved;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', false);
+do $$
+begin
+  begin
+    perform public.panel_dashboard();
+    raise exception 'Karyawan berhasil membuka dashboard pemilik';
+  exception when others then
+    if sqlerrm not like '%AKSES_KHUSUS_PEMILIK%' then
+      raise;
+    end if;
+  end;
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, null, false) as deactivated_employee \gset
+reset role;
+
+select 1 / (case when (select count(*) from public.tenant_user_admin where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and session_revoked_at is not null) = 1 then 1 else 0 end) as assert_session_revoked_on_deactivate;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', false);
+do $$
+begin
+  begin
+    perform public.panel_context();
+    raise exception 'Karyawan nonaktif masih dapat mengakses panel';
+  exception when others then
+    if sqlerrm not like '%AKUN_NONAKTIF%' then
+      raise;
+    end if;
+  end;
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select 1 / (case when (public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, null, true) ->> 'status_aktif')::boolean then 1 else 0 end) as assert_reactivated;
+select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih panel') as settings_ctx \gset
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'outlet_name') = 'Outlet Panel' then 1 else 0 end) as assert_outlet_saved;
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'outlet_phone') = '08123456789' then 1 else 0 end) as assert_phone_saved;
+reset role;
+
+insert into public.products (tenant_id, category_id, name, price, stock, unit, sku)
+values
+  (:'panel_tenant', (select id from public.categories where tenant_id = :'panel_tenant' limit 1), 'Produk Laris', 10000, 5, 'pcs', 'TP-1'),
+  (:'panel_tenant', (select id from public.categories where tenant_id = :'panel_tenant' limit 1), 'Produk Aman', 5000, 20, 'pcs', 'TP-2');
+
+insert into public.transactions (tenant_id, invoice, items, subtotal, total, idempotency_key, trx_date, payment_status)
+values
+  (:'panel_tenant', 'PANEL-TRX-1', '[{"name":"Produk Laris","qty":2,"price":10000,"total":20000}]'::jsonb, 20000, 25000, 'panel-trx-1', (now() at time zone 'Asia/Jakarta')::date, 'lunas'),
+  (:'panel_tenant', 'PANEL-TRX-2', '[{"name":"Produk Aman","qty":5,"price":5000,"total":25000}]'::jsonb, 25000, 99000, 'panel-trx-2', (now() at time zone 'Asia/Jakarta')::date, 'menunggu');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select 1 / (case when (public.panel_dashboard() -> 'summary' ->> 'penjualan_hari_ini')::numeric = 25000 then 1 else 0 end) as assert_dashboard_paid_only;
+select 1 / (case when (public.panel_dashboard() -> 'summary' ->> 'jumlah_transaksi')::int = 1 then 1 else 0 end) as assert_dashboard_trx_count;
+select 1 / (case when (public.panel_dashboard() -> 'summary' ->> 'produk_terlaris') = 'Produk Laris' then 1 else 0 end) as assert_dashboard_top_product;
+select 1 / (case when (public.panel_dashboard() -> 'summary' ->> 'stok_hampir_habis')::int = 1 then 1 else 0 end) as assert_dashboard_low_stock;
+select 1 / (case when (public.panel_dashboard() -> 'summary' -> 'attendance_available')::boolean is true then 1 else 0 end) as assert_attendance_available;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'dddddddd-dddd-dddd-dddd-dddddddddddd', false);
+select public.create_tenant('Usaha Lain') as other_tenant \gset
+do $$
+begin
+  begin
+    perform public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ambil Alih', true, true);
+    raise exception 'Pemilik lain berhasil mengubah karyawan tenant lain';
+  exception when others then
+    if sqlerrm not like '%KARYAWAN_TIDAK_DITEMUKAN%' then
+      raise;
+    end if;
+  end;
+end $$;
+select 1 / (case when jsonb_array_length(public.panel_employees_list() -> 'employees') = 0 then 1 else 0 end) as assert_cross_tenant_list_empty;
+reset role;
