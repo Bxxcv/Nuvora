@@ -3,34 +3,24 @@ import type { FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, LogIn, Store, WifiOff } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { configurationError, isSupabaseConfigured } from '../lib/api';
+import { panelUrl } from '../lib/panel';
 import { NuvoraLogo } from '../components/NuvoraLogo';
 import ErrorNotice from '../components/ErrorNotice';
 
-type Mode = 'login' | 'register';
-
 export default function AuthPage() {
-  const { signIn, signUp, authError, authNotice, clearAuthError, connection } = usePos();
-  const [mode, setMode] = useState<Mode>('login');
-  const [businessName, setBusinessName] = useState('');
+  const { signIn, authError, clearAuthError, connection } = usePos();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  const switchMode = (next: Mode) => {
-    setMode(next);
-    setShowPassword(false);
-    clearAuthError();
-  };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     try {
-      if (mode === 'login') await signIn(email, password);
-      else await signUp(businessName, email, password);
+      await signIn(email, password);
     } finally {
       setSubmitting(false);
     }
@@ -70,7 +60,7 @@ export default function AuthPage() {
           {connection === 'offline' && (
             <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 text-[11.5px] leading-relaxed text-amber-800">
               <WifiOff size={16} className="mt-0.5 shrink-0" />
-              <div><b>Tidak ada koneksi internet.</b> Login dan pendaftaran tidak dapat diproses sampai koneksi pulih.</div>
+              <div><b>Tidak ada koneksi internet.</b> Login tidak dapat diproses sampai koneksi pulih.</div>
             </div>
           )}
           <div className="card p-5 sm:p-7">
@@ -82,30 +72,16 @@ export default function AuthPage() {
               </div>
             </div>
             <h2 className="mt-4 text-[20px] font-extrabold tracking-[-0.03em] text-[#101C34] lg:mt-0">
-              {mode === 'login' ? 'Masuk ke kasir' : 'Daftarkan usaha'}
+              Masuk ke kasir
             </h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-slate-500">
-              {mode === 'login' ? 'Gunakan email dan password akun Nuvora Anda.' : 'Buat akun pemilik dan usaha baru dengan email dan password.'}
+              Gunakan email dan password akun yang dibuat Pemilik melalui Panel Merchant.
             </p>
 
-            <div className="mt-5 grid grid-cols-2 rounded-[11px] border border-[#E9EDF4] bg-[#F7F9FC] p-1">
-              <button type="button" onClick={() => switchMode('login')} className={`rounded-[8px] px-3 py-2 text-[11.5px] font-bold transition ${mode === 'login' ? 'bg-white text-[#101C34] shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Masuk</button>
-              <button type="button" onClick={() => switchMode('register')} className={`rounded-[8px] px-3 py-2 text-[11.5px] font-bold transition ${mode === 'register' ? 'bg-white text-[#101C34] shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Daftar Usaha</button>
-            </div>
-
-            {authNotice && (
-              <div className="mt-4 rounded-[12px] border border-blue-100 bg-blue-50 p-3.5 text-[11.5px] leading-relaxed text-blue-800">{authNotice}</div>
-            )}
             {configError && <div className="mt-4"><ErrorNotice error={configError} onNext={() => window.location.reload()} /></div>}
             {authError && !configError && <div className="mt-4"><ErrorNotice error={authError} onNext={handleNext} /></div>}
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-              {mode === 'register' && (
-                <div>
-                  <label className="form-label" htmlFor="business-name">Nama Usaha</label>
-                  <input id="business-name" type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={120} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" required />
-                </div>
-              )}
               <div>
                 <label className="form-label" htmlFor="email">Email</label>
                 <input id="email" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="nama@usaha.com" className="input" autoComplete="email" autoCapitalize="none" spellCheck={false} enterKeyHint="next" required />
@@ -113,7 +89,7 @@ export default function AuthPage() {
               <div>
                 <label className="form-label" htmlFor="password">Password</label>
                 <div className="relative">
-                  <input id="password" ref={passwordRef} type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} placeholder="Minimal 6 karakter" className="input pr-11" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" minLength={6} required />
+                  <input id="password" ref={passwordRef} type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} placeholder="Masukkan password" className="input pr-11" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" minLength={6} required />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
@@ -128,12 +104,16 @@ export default function AuthPage() {
               </div>
               <button type="submit" disabled={submitting || connection === 'offline'} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
                 {submitting ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
-                {submitting ? 'Memproses…' : connection === 'offline' ? 'Menunggu koneksi…' : mode === 'login' ? 'Masuk' : 'Daftar Usaha'}
+                {submitting ? 'Memproses…' : connection === 'offline' ? 'Menunggu koneksi…' : 'Masuk'}
               </button>
             </form>
-            <p className="mt-4 text-center text-[10.5px] leading-relaxed text-slate-400">
-              {mode === 'login' ? 'Belum punya akun? Pilih Daftar Usaha.' : 'Sudah punya akun? Pilih Masuk.'}
-            </p>
+            <div className="mt-4 space-y-1.5 text-center text-[10.5px] leading-relaxed text-slate-500">
+              <p>
+                Belum punya akun usaha?{' '}
+                <a href={panelUrl('/daftar')} className="font-semibold text-[var(--accent)] hover:underline">Daftar di Panel Merchant</a>
+              </p>
+              <p>Akun karyawan dibuat oleh Pemilik melalui Panel Merchant.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -142,52 +122,28 @@ export default function AuthPage() {
 }
 
 export function TenantSetupPage() {
-  const { createTenant, signOut, authError, authNotice, clearAuthError, connection } = usePos();
-  const [name, setName] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await createTenant(name);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const { signOut, authError } = usePos();
 
   return (
     <div className="scroll-thin flex h-dvh items-center justify-center overflow-y-auto bg-[#F4F6FA] p-4">
       <div className="w-full max-w-[420px]">
-        {connection === 'offline' && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 text-[11.5px] leading-relaxed text-amber-800">
-            <WifiOff size={16} className="mt-0.5 shrink-0" />
-            <div><b>Tidak ada koneksi internet.</b> Pendaftaran usaha tidak dapat diproses sampai koneksi pulih.</div>
-          </div>
-        )}
         <div className="card p-6">
           <div className="flex items-center gap-3">
             <NuvoraLogo size={40} />
             <div>
               <div className="text-[17px] font-extrabold tracking-[-0.03em] text-[#101C34]">Nuvora<span className="text-[var(--accent)]"> POS</span></div>
-              <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">Daftar Usaha</div>
+              <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">Akun Belum Terhubung</div>
             </div>
           </div>
-          <h2 className="mt-5 text-[19px] font-extrabold tracking-[-0.03em] text-[#101C34]">Daftarkan usaha Anda</h2>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-slate-500">Akun Anda belum terhubung ke usaha. Isi nama usaha untuk membuat tenant dan profil pemilik.</p>
-          {authNotice && <div className="mt-4 rounded-[12px] border border-blue-100 bg-blue-50 p-3.5 text-[11.5px] leading-relaxed text-blue-800">{authNotice}</div>}
-          {authError && <div className="mt-4"><ErrorNotice error={authError} onNext={clearAuthError} /></div>}
-          <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-            <div>
-              <label className="form-label" htmlFor="tenant-name">Nama Usaha</label>
-              <input id="tenant-name" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Contoh: Warung Bu Sari" className="input" autoComplete="organization" autoCapitalize="words" enterKeyHint="done" required />
-            </div>
-            <button type="submit" disabled={submitting || connection === 'offline'} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">
-              {submitting ? <Loader2 size={15} className="animate-spin" /> : <Store size={15} />}
-              {submitting ? 'Mendaftarkan…' : connection === 'offline' ? 'Menunggu koneksi…' : 'Daftarkan Usaha'}
-            </button>
-          </form>
+          <h2 className="mt-5 text-[19px] font-extrabold tracking-[-0.03em] text-[#101C34]">Akun belum terhubung ke usaha</h2>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-slate-500">
+            Minta Pemilik usaha menambahkan akun Anda melalui menu Karyawan di Panel Merchant, lalu masuk kembali.
+          </p>
+          {authError && <div className="mt-4"><ErrorNotice error={authError} onNext={() => void signOut()} /></div>}
+          <a href={panelUrl('/login')} className="btn-primary mt-5 flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px]">
+            <Store size={15} />
+            Buka Panel Merchant
+          </a>
           <button type="button" onClick={() => void signOut()} className="mt-4 w-full text-center text-[11px] font-semibold text-slate-500 hover:text-slate-700">Keluar dari akun</button>
         </div>
       </div>

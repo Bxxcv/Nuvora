@@ -201,7 +201,7 @@ export function toUserError(error: unknown, what = 'Permintaan gagal'): UserErro
     return { code: 'SYS-00', what, cause: 'Akun ini sudah terdaftar pada sebuah usaha.', nextLabel: 'Muat ulang halaman' };
   }
   if (raw.includes('TENANT_TIDAK_DITEMUKAN')) {
-    return { code: 'SYS-00', what, cause: 'Akun belum terhubung ke usaha mana pun.', nextLabel: 'Daftarkan usaha terlebih dahulu' };
+    return { code: 'SYS-00', what, cause: 'Akun belum terhubung ke usaha mana pun.', nextLabel: 'Minta Pemilik menambahkan akun Anda di Panel Merchant' };
   }
   if (raw.includes('Karyawan tidak boleh mengubah harga produk')) {
     return { code: 'SYS-00', what, cause: 'Karyawan tidak memiliki izin mengubah harga produk.', nextLabel: 'Hubungi pemilik usaha' };

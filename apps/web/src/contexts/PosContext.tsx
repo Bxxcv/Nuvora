@@ -228,11 +228,8 @@ type PosValue = {
   authLoading: boolean;
   profileLoading: boolean;
   authError: UserError | null;
-  authNotice: string | null;
   clearAuthError: () => void;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (businessName: string, email: string, password: string) => Promise<void>;
-  createTenant: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
   products: Product[];
   categories: Category[];
@@ -273,7 +270,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<UserError | null>(null);
   const profileReq = useRef(0);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -421,7 +417,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     setAuthError(null);
-    setAuthNotice(null);
     if (!isSupabaseConfigured) {
       setAuthError(configurationError('Login gagal'));
       return;
@@ -483,57 +478,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signUp = useCallback(async (businessName: string, email: string, password: string) => {
-    setAuthError(null);
-    setAuthNotice(null);
-    if (!isSupabaseConfigured) {
-      setAuthError(configurationError('Pendaftaran gagal'));
-      return;
-    }
-    if (!businessName.trim()) {
-      setAuthError({ code: 'SYS-00', what: 'Pendaftaran gagal', cause: 'Nama usaha wajib diisi.', nextLabel: 'Isi nama usaha lalu coba lagi' });
-      return;
-    }
-    try {
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-      });
-      if (signUpError) throw signUpError;
-      if (!data.session) {
-        setAuthNotice('Pendaftaran berhasil. Cek email untuk konfirmasi, lalu masuk melalui layar login.');
-        return;
-      }
-      setProfileLoading(true);
-      setSession(data.session);
-      const { error: rpcError } = await supabase.rpc('create_tenant', { name: businessName.trim() });
-      if (rpcError) throw rpcError;
-      await loadProfile();
-    } catch (err) {
-      setAuthError(toUserError(err, 'Pendaftaran gagal'));
-    }
-  }, [loadProfile]);
-
-  const createTenant = useCallback(async (name: string) => {
-    setAuthError(null);
-    setAuthNotice(null);
-    if (!isSupabaseConfigured) {
-      setAuthError(configurationError('Gagal mendaftarkan usaha'));
-      return;
-    }
-    if (!name.trim()) {
-      setAuthError({ code: 'SYS-00', what: 'Gagal mendaftarkan usaha', cause: 'Nama usaha wajib diisi.', nextLabel: 'Isi nama usaha lalu coba lagi' });
-      return;
-    }
-    try {
-      const { error: rpcError } = await supabase.rpc('create_tenant', { name: name.trim() });
-      if (rpcError) throw rpcError;
-      if (session) await loadProfile();
-    } catch (err) {
-      setAuthError(toUserError(err, 'Gagal mendaftarkan usaha'));
-    }
-  }, [session, loadProfile]);
-
   const signOut = useCallback(async () => {
     profileReq.current += 1;
     await supabase.auth.signOut();
@@ -550,7 +494,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
     setCart([]);
     setCashReceived(0);
     setAuthError(null);
-    setAuthNotice(null);
   }, []);
 
   const refresh = useCallback(async (silent = false) => {
@@ -738,12 +681,11 @@ export function PosProvider({ children }: { children: ReactNode }) {
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
-    setAuthNotice(null);
   }, []);
 
   const value: PosValue = {
     session, profile, access, flags: access?.flags || {}, announcements: access?.announcements || [],
-    authLoading, profileLoading, authError, authNotice, clearAuthError, signIn, signUp, createTenant, signOut,
+    authLoading, profileLoading, authError, clearAuthError, signIn, signOut,
     products, categories, transactions, customers, settings, dailySales,
     loading, error, refresh, createCategory,
     connection,
