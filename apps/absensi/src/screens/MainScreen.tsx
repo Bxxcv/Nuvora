@@ -144,13 +144,30 @@ export default function MainScreen({ profile }: Props) {
       <View style={styles.content}>
         {activeTab === 'today' ? (
           <TodayTab
-          profile={profile}
-          onOpenSchedule={() => setActiveTab('schedule')}
-          onOpenRecap={() => setActiveTab('recap')}
-        />
+            profile={profile}
+            onOpenSchedule={() => setActiveTab('schedule')}
+            onOpenRecap={() => setActiveTab('recap')}
+          />
         ) : null}
         {activeTab === 'schedule' ? <ScheduleTab profile={profile} /> : null}
         {activeTab === 'recap' ? <RecapTab profile={profile} /> : null}
+      </View>
+
+      <View style={styles.bottomNav}>
+        {TABS.map((tab) => {
+          const active = tab.key === activeTab;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.bottomTab, active && styles.bottomTabActive]}
+              onPress={() => setActiveTab(tab.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <Text style={[styles.bottomTabText, active && styles.bottomTabTextActive]}>{tab.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -281,6 +298,28 @@ const styles = StyleSheet.create({
   },
   tabTextActive: {
     color: colors.navy,
+  },
+  bottomNav: {
+    flexDirection: 'row',
+    backgroundColor: '#EDEBF7',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  bottomTab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  bottomTabActive: {
+    backgroundColor: colors.blueSoft,
+  },
+  bottomTabText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  bottomTabTextActive: {
+    color: colors.blue,
   },
   logoutErrorWrap: {
     paddingHorizontal: 16,

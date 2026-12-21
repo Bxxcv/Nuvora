@@ -166,7 +166,7 @@ export default function RecapTab({ profile }: Props) {
         <RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.blue} />
       }
     >
-      <Text style={styles.title}>{canManage ? 'Rekap Kehadiran Tim' : 'Rekap Kehadiran Saya'}</Text>
+      <Text style={styles.title}>{canManage ? 'Riwayat Kehadiran Tim' : 'Riwayat Kehadiran Saya'}</Text>
       <Text style={styles.subtitle}>
         {formatDateShort(from)} – {formatDateShort(to)} · dihitung dari jadwal dan catatan check-in
       </Text>
