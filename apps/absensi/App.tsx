@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   Platform,
@@ -13,10 +14,13 @@ import type { Session } from '@supabase/supabase-js';
 import ErrorNotice from './src/components/ErrorNotice';
 import { ApiRequestError, apiFetch, formatApiError } from './src/lib/api';
 import { getSupabase, isSupabaseConfigured } from './src/lib/supabase';
+import IntroScreen from './src/screens/IntroScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import MainScreen from './src/screens/MainScreen';
 import { colors } from './src/theme';
 import type { ApiError, Profile } from './src/types';
+
+const INTRO_SEEN_KEY = 'nuvora_absensi_intro_seen';
 
 interface ProfileResponse {
   profile: Profile;
@@ -24,6 +28,21 @@ interface ProfileResponse {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [introSeen, setIntroSeen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(INTRO_SEEN_KEY)
+      .then((value) => {
+        if (active) setIntroSeen(value === '1');
+      })
+      .catch(() => {
+        if (active) setIntroSeen(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [booting, setBooting] = useState(() => isSupabaseConfigured());
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<ApiError | null>(null);
@@ -172,6 +191,17 @@ export default function App() {
     }
   } else {
     content = <MainScreen profile={profile} />;
+  }
+
+  if (!introSeen) {
+    return (
+      <IntroScreen
+        onDone={() => {
+          void AsyncStorage.setItem(INTRO_SEEN_KEY, '1').catch(() => {});
+          setIntroSeen(true);
+        }}
+      />
+    );
   }
 
   return (

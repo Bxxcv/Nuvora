@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import ErrorNotice from '../components/ErrorNotice';
+import PermissionModal from '../components/PermissionModal';
 import { getSupabase } from '../lib/supabase';
 import { colors } from '../theme';
 import type { ApiError, Profile } from '../types';
@@ -21,9 +23,9 @@ interface Props {
 type TabKey = 'today' | 'schedule' | 'recap';
 
 const TABS: { key: TabKey; label: string }[] = [
-  { key: 'today', label: 'Hari Ini' },
+  { key: 'today', label: 'Beranda' },
+  { key: 'recap', label: 'Riwayat' },
   { key: 'schedule', label: 'Jadwal' },
-  { key: 'recap', label: 'Rekap' },
 ];
 
 function roleLabel(profile: Profile): string {
@@ -36,6 +38,7 @@ export default function MainScreen({ profile }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<ApiError | null>(null);
+  const [permissionVisible, setPermissionVisible] = useState(true);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -69,12 +72,23 @@ export default function MainScreen({ profile }: Props) {
 
   return (
     <View style={styles.root}>
+      <PermissionModal visible={permissionVisible} onClose={() => setPermissionVisible(false)} />
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <View style={styles.brandBlock}>
-            <Text style={styles.brand}>NUVORA</Text>
-            <Text style={styles.brandSub}>ABSENSI KARYAWAN</Text>
-          </View>
+          <Image
+            source={require('../../assets/nuvora-mark.png')}
+            style={styles.brandLogo}
+            accessibilityLabel="Logo Nuvora"
+          />
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => {}}
+            accessibilityRole="button"
+            accessibilityLabel="Notifikasi"
+          >
+            <Text style={styles.iconGlyph}></Text>
+            <View style={styles.notifDot} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={() => void handleLogout()}
@@ -92,9 +106,14 @@ export default function MainScreen({ profile }: Props) {
 
         <Text style={styles.businessName}>{profile.business_name || 'Usaha Nuvora'}</Text>
         <View style={styles.userRow}>
-          <Text style={styles.userName}>{profile.nama || profile.email}</Text>
-          <View style={styles.rolePill}>
-            <Text style={styles.roleText}>{roleLabel(profile)}</Text>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(profile.nama || profile.email).charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={styles.userInfo}>
+            <Text style={styles.userName}>{profile.nama || profile.email}</Text>
+            <View style={styles.rolePill}>
+              <Text style={styles.roleText}>{roleLabel(profile)}</Text>
+            </View>
           </View>
         </View>
 
@@ -124,7 +143,11 @@ export default function MainScreen({ profile }: Props) {
 
       <View style={styles.content}>
         {activeTab === 'today' ? (
-          <TodayTab profile={profile} onOpenSchedule={() => setActiveTab('schedule')} />
+          <TodayTab
+          profile={profile}
+          onOpenSchedule={() => setActiveTab('schedule')}
+          onOpenRecap={() => setActiveTab('recap')}
+        />
         ) : null}
         {activeTab === 'schedule' ? <ScheduleTab profile={profile} /> : null}
         {activeTab === 'recap' ? <RecapTab profile={profile} /> : null}
@@ -150,21 +173,48 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  brandBlock: {
-    flex: 1,
+  brandLogo: {
+    width: 30,
+    height: 30,
   },
-  brand: {
-    color: '#FFFFFF',
-    fontSize: 20,
+  iconButton: {
+    position: 'relative',
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    marginLeft: 8,
+  },
+  iconGlyph: {
+    color: '#D7E4FF',
+    fontSize: 17,
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 4,
+    right: 5,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#EDBC8F',
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFDB72',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: '#282A29',
+    fontSize: 14,
     fontWeight: '900',
-    letterSpacing: 2,
   },
-  brandSub: {
-    color: '#8FB3FF',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.6,
-    marginTop: 1,
+  userInfo: {
+    flex: 1,
   },
   logoutButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.14)',

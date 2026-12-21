@@ -1,14 +1,15 @@
 import type { AttendanceStatus } from './types';
 
 export const colors = {
-  navy: '#0B1536',
-  blue: '#013EFB',
-  blueDark: '#0032CC',
-  blueSoft: '#EBF1FF',
-  bg: '#F5F8FF',
+  navy: '#15233F',
+  blue: '#2F6FED',
+  blueDark: '#3158ED',
+  blueSoft: '#D9E4F1',
+  bg: '#E8EEF8',
   card: '#FFFFFF',
-  border: '#DCE7FF',
+  border: '#D9E4F1',
   muted: '#526082',
+  text: '#282A29',
   success: '#047857',
   successBg: '#ECFDF5',
   successBorder: '#A7F3D0',
