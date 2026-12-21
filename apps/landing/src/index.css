@@ -20,7 +20,7 @@ html {
 }
 body {
   margin: 0;
-  min-width: 360px;
+  min-width: 320px;
 }
 button,
 a,
@@ -5301,5 +5301,23 @@ main {
   }
   .download-section {
     padding-block: 0 52px;
+  }
+}
+
+@media (max-width: 420px) {
+  .site-header .container {
+    width: calc(100% - 28px);
+  }
+  .brand {
+    font-size: 22px;
+  }
+  .header-actions {
+    gap: 8px;
+  }
+  .header-actions .text-button {
+    display: none;
+  }
+  .header-actions > .button {
+    padding-inline: 10px;
   }
 }

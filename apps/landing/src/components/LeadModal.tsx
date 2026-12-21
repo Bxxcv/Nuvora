@@ -57,6 +57,18 @@ export function LeadModal({
       setError("Nama dan nama bisnis wajib diisi. Lengkapi isian lalu coba lagi. (SYS-00)");
       return;
     }
+    if (!form.email.trim()) {
+      setError("Email bisnis wajib diisi. Lengkapi isian lalu coba lagi. (SYS-00)");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError("Email bisnis belum valid. Gunakan format nama@bisnis.com lalu coba lagi. (SYS-00)");
+      return;
+    }
+    if (!form.business_type.trim()) {
+      setError("Jenis bisnis wajib dipilih. Pilih salah satu lalu coba lagi. (SYS-00)");
+      return;
+    }
     if (form.phone && !/^[+0-9 ()-]{8,20}$/.test(form.phone)) {
       setError("Nomor WhatsApp belum valid. Gunakan 8–20 karakter angka, spasi, atau tanda +, lalu coba lagi. (SYS-00)");
       return;
@@ -192,7 +204,7 @@ export function LeadModal({
             sebagai permintaan kontak. Untuk membuat akun usaha, daftar melalui
             Panel Merchant.
           </p>
-          <form onSubmit={submit} className="lead-form">
+          <form onSubmit={submit} className="lead-form" noValidate>
             <div className="form-row">
               <label>
                 Nama lengkap <span>*</span>
