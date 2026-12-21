@@ -1,0 +1,175 @@
+{
+  "runId": "E2E-NUVORA-20261220093026",
+  "startedAt": "2026-12-20T09:30:26.021Z",
+  "base": "http://127.0.0.1:5173",
+  "steps": [
+    {
+      "name": "access-guard-kasir-tanpa-login",
+      "at": "09:30:36",
+      "loginFormVisible": true,
+      "dashVisible": false,
+      "url": "http://127.0.0.1:5173/#/kasir"
+    },
+    {
+      "name": "login-demo",
+      "at": "09:30:45",
+      "outcome": "nav-visible",
+      "url": "http://127.0.0.1:5173/",
+      "textSample": "Nuvora POS Kasir UMKM Modern MENU Ringkasan Kasir Transaksi Produk Stok Pelanggan Laporan PRO Chat Layanan Pengaturan Paket GRATIS Koneksi Server Online Butuh bantuan? Tim support Nuvora siap bantu produk, transaksi, dan kendala aplikasi. Chat Layanan Min, 20 "
+    },
+    {
+      "name": "halaman-Ringkasan",
+      "at": "09:30:49",
+      "route": "/",
+      "url": "http://127.0.0.1:5173/#/",
+      "buttons": 11,
+      "inputs": 1,
+      "tables": 1,
+      "text": "DASHBOARD Ringkasan Selamat sore, Kasir · demo · Terhubung ke server Lihat Transaksi Buka Halaman Kasir Penjualan Hari Ini Rp 16.000 1 transaksi lunas hari ini Jumlah Transaksi 1 Struk 1 item terjual hari ini Rata-rata Transaksi Rp 16.000 n"
+    },
+    {
+      "name": "halaman-Kasir",
+      "at": "09:30:53",
+      "route": "/kasir",
+      "url": "http://127.0.0.1:5173/#/kasir",
+      "buttons": 42,
+      "inputs": 4,
+      "tables": 0,
+      "text": "20 Produk Tersedia Semua 20 Kopi 3 Lainnya 2 Mie / Makanan 3 Minuman 3 Rumah Tangga 3 Sembako 3 Snack 3 Stok: 80 botol Minuman MIN-003 Air Mineral 600ml Rp 4.000 Stok: 17 porsi Mie / Makanan MIE-003 Bakso Sapi Rp 16.000 Stok: 22 pak Lainnya"
+    },
+    {
+      "name": "halaman-Transaksi",
+      "at": "09:30:57",
+      "route": "/transaksi",
+      "url": "http://127.0.0.1:5173/#/transaksi",
+      "buttons": 7,
+      "inputs": 2,
+      "tables": 1,
+      "text": "Riwayat Transaksi Semua transaksi kasir tersimpan di server usaha Anda. Ekspor CSV PRO Transaksi Lunas 1 Item Terjual (Lunas) 1 Total Penjualan Rp 16.000 Lunas Hari Ini 1 Menampilkan 1 transaksi NO. STRUK WAKTU PELANGGAN RINGKASAN ITEM METO"
+    },
+    {
+      "name": "halaman-Produk",
+      "at": "09:31:00",
+      "route": "/produk",
+      "url": "http://127.0.0.1:5173/#/produk",
+      "buttons": 73,
+      "inputs": 2,
+      "tables": 1,
+      "text": "Katalog Produk UMKM 20 produk terdaftar · 7 kategori aktif · kelola produk yang tampil di layar Kasir. Tambah Produk Baru Semua Kopi Lainnya Mie / Makanan Minuman Rumah Tangga Sembako Snack PRODUK SKU KATEGORI HARGA JUAL DISKON STOK AKSI Ai"
+    },
+    {
+      "name": "halaman-Stok",
+      "at": "09:31:04",
+      "route": "/stok",
+      "url": "http://127.0.0.1:5173/#/stok",
+      "buttons": 27,
+      "inputs": 2,
+      "tables": 1,
+      "text": "Total SKU Aktif 20 Produk Stok Aman 20 Produk Stok Menipis 0 Produk Stok Habis 0 Produk Pemantauan Stok Produk 595 unit persediaan · estimasi nilai Rp 8.433.000 Semua Menipis Habis PRODUK KATEGORI STOK SAAT INI KONDISI AKSI Beras 5kg SMB-00"
+    },
+    {
+      "name": "halaman-Pelanggan",
+      "at": "09:31:07",
+      "route": "/pelanggan",
+      "url": "http://127.0.0.1:5173/#/pelanggan",
+      "buttons": 5,
+      "inputs": 2,
+      "tables": 1,
+      "text": "Data Pelanggan Kelola pelanggan tetap dan program loyalitas outlet Tambah Pelanggan Total Pelanggan 0 Member Silver 0 Member Gold 0 Total Poin 0 Daftar Pelanggan 0 pelanggan ditampilkan PELANGGAN KONTAK TIER POIN TOTAL BELANJA AKSI Belum ad"
+    },
+    {
+      "name": "halaman-Laporan",
+      "at": "09:31:11",
+      "route": "/laporan",
+      "url": "http://127.0.0.1:5173/#/laporan",
+      "buttons": 4,
+      "inputs": 1,
+      "tables": 0,
+      "text": "PAKET GRATIS Laporan lengkap & ekspor CSV tersedia di Paket Pro Paket Gratis tetap bisa mencatat transaksi dan melihat riwayat. Analitik penjualan lengkap serta unduhan laporan masuk ke Paket Pro. Rekap omzet, diskon, kategori, dan produk t"
+    },
+    {
+      "name": "halaman-Chat-Layanan",
+      "at": "09:31:15",
+      "route": "/chat-layanan",
+      "url": "http://127.0.0.1:5173/#/chat-layanan",
+      "buttons": 10,
+      "inputs": 3,
+      "tables": 0,
+      "text": "Chat Layanan Tanya tim support Nuvora soal produk, transaksi, atau kendala aplikasi. Muat ulang Support Nuvora Balasan muncul di halaman ini Terhubung Cara menambah produk dan foto? 18 Des 21.09 halo 19 Des 23.23 halo juga kak 12.44 Cara me"
+    },
+    {
+      "name": "halaman-Pengaturan",
+      "at": "09:31:19",
+      "route": "/pengaturan",
+      "url": "http://127.0.0.1:5173/#/pengaturan",
+      "buttons": 17,
+      "inputs": 7,
+      "tables": 0,
+      "text": "Pengaturan Aplikasi Sesuaikan informasi outlet, struk, dan warna tampilan Simpan Perubahan Informasi Outlet Ditampilkan pada header dan struk Nama Outlet Alamat No. Telepon Nama Kasir Struk Atur teks header, kaki, dan bagian struk yang dita"
+    },
+    {
+      "name": "responsive-ringkasan-320x640",
+      "at": "09:31:22",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "responsive-ringkasan-390x844",
+      "at": "09:31:25",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "responsive-ringkasan-768x1024",
+      "at": "09:31:28",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "responsive-ringkasan-1920x1080",
+      "at": "09:31:32",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "stok-rows",
+      "at": "09:31:36",
+      "count": 20
+    },
+    {
+      "name": "kasir-kartu-produk",
+      "at": "09:31:39",
+      "count": 24
+    },
+    {
+      "name": "kasir-bayar-tunai",
+      "at": "09:31:51",
+      "product": "Stok: 80 botol Minuman MIN-003 Air Mineral 600ml Rp 4.000",
+      "url": "http://127.0.0.1:5173/#/kasir",
+      "textAfterPay": "Nuvora POS Kasir UMKM Modern MENU Ringkasan Kasir Transaksi Produk Stok Pelanggan Laporan PRO Chat Layanan Pengaturan Paket GRATIS Koneksi Server Online Butuh bantuan? Tim support Nuvora siap bantu produk, transaksi, dan kendala aplikasi. Chat Layanan Min, 20 Des 2026 • 16:31 WIB Online Kasir Pemili"
+    },
+    {
+      "name": "reload-setelah-transaksi",
+      "at": "09:32:26",
+      "stillLoggedIn": true,
+      "url": "http://127.0.0.1:5173/#/kasir"
+    },
+    {
+      "name": "transaksi-baris-pertama",
+      "at": "09:32:31",
+      "row": "TRX-261220-333F0A 20 Des 2026 16:31 WIB E2E-NUVORA-20261220093026 Air Mineral 600ml (1) 1 item • Kasir: Kasir Tunai Rp 4.000 Tersinkronisasi Detail Struk"
+    },
+    {
+      "name": "stok-setelah-transaksi",
+      "at": "09:33:05",
+      "keyword": "Stok:",
+      "row": ""
+    },
+    {
+      "name": "ringkasan-setelah-transaksi",
+      "at": "09:33:08",
+      "text": "DASHBOARD Ringkasan Selamat sore, Kasir · demo · Terhubung ke server Lihat Transaksi Buka Halaman Kasir Penjualan Hari Ini Rp 20.000 2 transaksi lunas hari ini Jumlah Transaksi 2 Struk 2 item terjual hari ini Rata-rata Transaksi Rp 10.000 nilai keranjang rata-rata Omzet 14 Hari Rp 20.0"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "httpErrors": [],
+  "finishedAt": "2026-12-20T09:33:11.186Z"
+}

@@ -1,0 +1,33 @@
+{
+  "runId": "E2E-NUVORA-QRIS-093447",
+  "steps": [
+    {
+      "name": "stok-sebelum",
+      "row": "Air Mineral 600ml MIN-003 Minuman 79 botol Aman Restok"
+    },
+    {
+      "name": "kasir-hasil-cari",
+      "count": 5
+    },
+    {
+      "name": "keranjang-setelah-qty",
+      "cart": "Keranjang Belanja 2 barang dipilih Kosongkan Air Mineral 600ml Rp 4.000 / botol 2 Rp 8.000 Subtotal Rp 8.000 Total Pembayaran Rp 8.000 Tunai QRIS Uang di laci / diterima Rp Uang pas Rp 20.000 Rp 50.000 Rp 100.000 Bayar Cetak Struk"
+    },
+    {
+      "name": "qris-setelah-bayar",
+      "text": "Nuvora POS Kasir UMKM Modern MENU Ringkasan Kasir Transaksi Produk Stok Pelanggan Laporan PRO Chat Layanan Pengaturan Paket GRATIS Koneksi Server Online Butuh bantuan? Tim support Nuvora siap bantu produk, transaksi, dan kendala aplikasi. Chat Layanan Min, 20 Des 2026 • 16:35 WIB Online Kasir Pemilik 1 Produk Tersedia "
+    },
+    {
+      "name": "transaksi-terbaru",
+      "row": "TRX-261220-060222 20 Des 2026 16:35 WIB Pelanggan Umum Air Mineral 600ml (2) 2 item • Kasir: Kasir QRIS Rp 8.000 Menunggu Verifikasi QRIS Verifikasi Detail Struk"
+    },
+    {
+      "name": "stok-sesudah-qris",
+      "row": "Air Mineral 600ml MIN-003 Minuman 79 botol Aman Restok"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "httpErrors": []
+}

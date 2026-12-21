@@ -1,0 +1,69 @@
+{
+  "steps": [
+    {
+      "name": "admin-halaman-login",
+      "text": "Nuvora KONSOL SUPER ADMIN PORTAL KHUSUS INTERNAL Operasional tenant, langganan, dan keamanan dalam satu kendali. Dirancang dengan penguncian percobaan gagal otomatis, kontrol sesi aktif lintas perang"
+    },
+    {
+      "name": "admin-akses-tenants-tanpa-login",
+      "url": "http://127.0.0.1:5174/login",
+      "stillLogin": true
+    },
+    {
+      "name": "admin-login-akun-merchant",
+      "url": "http://127.0.0.1:5174/login",
+      "rejected": true,
+      "textSample": "Nuvora KONSOL SUPER ADMIN PORTAL KHUSUS INTERNAL Operasional tenant, langganan, dan keamanan dalam satu kendali. Dirancang dengan penguncian percobaan gagal otomatis, kontrol sesi aktif lintas perangkat, serta log audit "
+    },
+    {
+      "name": "landing-hero",
+      "title": "Nuvora — Bisnis lebih rapi. Tumbuh lebih pasti.",
+      "h1": "Bisnis lebih rapi. Tumbuh lebih pasti ."
+    },
+    {
+      "name": "landing-anchor",
+      "#fitur": 1,
+      "#solusi": 1,
+      "#harga": 1,
+      "#unduh": 1,
+      "#faq": 1
+    },
+    {
+      "name": "landing-demo-modal",
+      "opened": true,
+      "textSample": "nuvora. Fitur Solusi Harga Unduh FAQ Lihat demo Mulai gratis POS + absensi dalam satu aplikasi Kenalan, yuk! Bisnis lebih rapi. Tumbuh lebih pasti . Nuvora menyatukan kasir, stok, absensi tim, dan lap"
+    },
+    {
+      "name": "landing-lead-validasi-kosong",
+      "error": ""
+    },
+    {
+      "name": "landing-api-leads-dev",
+      "status": 200
+    },
+    {
+      "name": "landing-responsive-320x640",
+      "horizontalOverflow": true
+    },
+    {
+      "name": "landing-responsive-390x844",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "landing-responsive-768x1024",
+      "horizontalOverflow": false
+    }
+  ],
+  "admin": {
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "httpErrors": [
+      "403 http://127.0.0.1:5174/api/admin?resource=auth"
+    ]
+  },
+  "landing": {
+    "consoleErrors": [],
+    "httpErrors": []
+  }
+}
