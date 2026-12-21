@@ -3,6 +3,10 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
+  Package,
+  Boxes,
+  BarChart3,
+  ShieldCheck,
   Settings,
   LogOut,
   Menu,
@@ -12,6 +16,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
+import UpgradeModal from './UpgradeModal';
+import supabase from '../lib/supabase';
 
 const navItems = [
   {
@@ -27,6 +33,30 @@ const navItems = [
     description: 'Tim, izin & kuota',
   },
   {
+    to: '/produk',
+    label: 'Produk',
+    icon: Package,
+    description: 'Katalog & harga',
+  },
+  {
+    to: '/stok',
+    label: 'Stok',
+    icon: Boxes,
+    description: 'Persediaan & restok',
+  },
+  {
+    to: '/laporan',
+    label: 'Laporan',
+    icon: BarChart3,
+    description: 'Penjualan & kinerja',
+  },
+  {
+    to: '/persetujuan',
+    label: 'Persetujuan',
+    icon: ShieldCheck,
+    description: 'QRIS & riwayat',
+  },
+  {
     to: '/pengaturan',
     label: 'Pengaturan',
     icon: Settings,
@@ -37,7 +67,23 @@ const navItems = [
 export default function Layout() {
   const { tenant, user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const location = useLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    void supabase
+      .from('transactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('payment_status', 'menunggu')
+      .then(({ count }) => {
+        if (!cancelled) setPendingCount(count || 0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -121,7 +167,14 @@ export default function Layout() {
                       strokeWidth={1.75}
                     />
                     <div className="min-w-0">
-                      <div className="leading-none">{item.label}</div>
+                      <div className="flex items-center gap-1.5 leading-none">
+                        {item.label}
+                        {item.to === '/persetujuan' && pendingCount > 0 && (
+                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive ? 'bg-white text-[#013EFB]' : 'bg-rose-500 text-white'}`}>
+                            {pendingCount}
+                          </span>
+                        )}
+                      </div>
                       <div
                         className={`mt-1 text-[11px] font-normal ${
                           isActive ? 'text-blue-100' : 'text-[#526082]/80'
@@ -151,6 +204,15 @@ export default function Layout() {
             <p className="mt-1.5 text-xs text-[#526082] truncate">
               Outlet: <span className="font-medium text-[#0B1536]">{tenant?.outlet_name || tenant?.business_name}</span>
             </p>
+            {tenant?.plan_name !== 'Pro' && (
+              <button
+                type="button"
+                onClick={() => setUpgradeOpen(true)}
+                className="mt-2.5 w-full rounded-lg bg-[#013EFB] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#0032CC] cursor-pointer"
+              >
+                Upgrade ke Pro
+              </button>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5">
@@ -323,6 +385,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <UpgradeModal open={upgradeOpen} currentPlan={tenant?.plan_name || 'Gratis'} onClose={() => setUpgradeOpen(false)} />
     </div>
   );
 }

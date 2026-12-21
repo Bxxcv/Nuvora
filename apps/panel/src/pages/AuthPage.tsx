@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   Sparkles,
   ArrowLeft,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
@@ -30,6 +32,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Reset password state
   const [resetError, setResetError] = useState<AppError | null>(null);
@@ -218,15 +221,6 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
             {mode === 'login' && (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <h2 className="font-display text-xl font-bold text-[#0B1536]">
-                    Selamat Datang Kembali
-                  </h2>
-                  <p className="mt-1 text-xs text-[#526082]">
-                    Masuk dengan akun Pemilik untuk mengelola outlet Anda.
-                  </p>
-                </div>
-
-                <div>
                   <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Email Pemilik
                   </label>
@@ -236,8 +230,8 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
-                      type="text"
-                      inputMode="email"
+                      type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="pemilik@usahaku.id"
@@ -265,12 +259,21 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Masukkan kata sandi"
-                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-11 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="h-4.5 w-4.5" strokeWidth={1.75} /> : <Eye className="h-4.5 w-4.5" strokeWidth={1.75} />}
+                    </button>
                   </div>
                 </div>
 
@@ -288,15 +291,6 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
 
             {mode === 'register' && (
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[#0B1536]">
-                    Daftarkan Usaha Baru
-                  </h2>
-                  <p className="mt-1 text-xs text-[#526082]">
-                    Buat tenant & akun Pemilik dalam 1 langkah — langsung masuk ke Ringkasan.
-                  </p>
-                </div>
-
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Nama Usaha / Brand
@@ -364,12 +358,21 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
+                      className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-11 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="h-4.5 w-4.5" strokeWidth={1.75} /> : <Eye className="h-4.5 w-4.5" strokeWidth={1.75} />}
+                    </button>
                   </div>
                 </div>
 
