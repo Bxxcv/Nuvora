@@ -67,7 +67,7 @@ export default defineConfig(async ({ mode }) => {
         },
       },
     ],
-    server: { host: true, allowedHosts: true as const },
+    server: { host: process.env.NUVORA_DEV_HOST || '127.0.0.1', allowedHosts: true as const },
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
   };
