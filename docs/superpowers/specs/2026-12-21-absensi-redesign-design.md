@@ -49,8 +49,11 @@ Membangun ulang UI `apps/absensi` (Expo/React Native, Android+iOS) agar sama den
 ## 8. Keputusan pemilik untuk implementasi
 
 - Kamera **dan** GPS dipakai (berbeda dari PRD MVP lama yang melarang selfie/GPS; PRD harus diperbarui).
+- **Foto absensi wajib** untuk check-in (bukan opsional).
+- **Lokasi GPS diatur pemilik di Panel Merchant**: titik outlet + radius yang diizinkan; app absensi menolak check-in di luar radius dan mencatat titik kehadiran.
 - Data memakai proyek Supabase repo ini (`.env.local` yang sudah ada), bukan proyek deployment acuan.
 - **Light mode saja**; toggle tema tidak diimplementasikan di MVP.
 - Stack Expo (A), Android+iOS.
-- Foto absensi wajib menurut pemilik.
 - Akun karyawan dibuat pemilik di panel admin, bukan daftar mandiri.
+
+Kontrak teknis yang masih perlu diputuskan sebelum wiring: bucket penyimpanan foto, kolom `photo_path`/`lat`/`lng`/`distance_m` di `attendance_events`, validasi radius di server (bukan hanya klien), dan cara pemilik mengisi koordinat (input manual atau "pakai lokasi saat ini" di panel).
