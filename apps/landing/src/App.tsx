@@ -38,6 +38,7 @@ import {
 import { DemoModal } from "./components/DemoModal";
 import { LeadModal } from "./components/LeadModal";
 import { Modal } from "./components/Modal";
+import { panelUrl } from "./lib/panel";
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -138,11 +139,11 @@ export default function App() {
   const demo = demoData;
   const [menuOpen, setMenuOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [lead, setLead] = useState<{ plan: string; type: string } | null>(null);
+  const [lead, setLead] = useState<"question" | "privacy" | null>(null);
   const [activeFeature, setActiveFeature] = useState("pos");
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [info, setInfo] = useState<"privacy" | "terms" | null>(null);
-  const openLead = (plan = "", type = "signup") => setLead({ plan, type });
+  const openLead = (type: "question" | "privacy" = "question") => setLead(type);
   const closeMenu = () => setMenuOpen(false);
   const active = content.features.find((f) => f.id === activeFeature);
   return (
@@ -172,15 +173,18 @@ export default function App() {
             </a>
           </nav>
           <div className="header-actions">
+            <a className="text-button" href={panelUrl("/login")}>
+              Masuk
+            </a>
             <button
               className="text-button desktop-demo"
               onClick={() => setDemoOpen(true)}
             >
               Lihat demo <ArrowUpRight size={15} />
             </button>
-            <button className="button primary small" onClick={() => openLead()}>
+            <a className="button primary small" href={panelUrl("/daftar")}>
               Mulai gratis <ArrowUpRight size={15} />
-            </button>
+            </a>
             <button
               className="mobile-menu icon-button"
               onClick={() => setMenuOpen(!menuOpen)}
@@ -221,12 +225,9 @@ export default function App() {
                   </h1>
                   <p className="hero-description">{content.hero.description}</p>
                   <div className="hero-buttons">
-                    <button
-                      className="button primary"
-                      onClick={() => openLead()}
-                    >
+                    <a className="button primary" href={panelUrl("/daftar")}>
                       Mulai gratis <ArrowUpRight size={17} />
-                    </button>
+                    </a>
                     <button
                       className="watch-button"
                       onClick={() => setDemoOpen(true)}
@@ -605,13 +606,13 @@ export default function App() {
                           )}
                         </div>
                         <span className="billing-note">{p.price_note}</span>
-                        <button
+                        <a
                           className={`button ${p.popular ? "primary" : "outline"}`}
-                          onClick={() => openLead(p.name)}
+                          href={panelUrl("/daftar")}
                         >
                           {p.price === 0 ? "Mulai gratis" : `Pilih paket ${p.name}`}{" "}
                           <ArrowUpRight size={16} />
-                        </button>
+                        </a>
                         <div className="plan-divider" />
                         <b className="included-title">{p.included_title}</b>
                         <ul>
@@ -648,7 +649,7 @@ export default function App() {
                   </p>
                   <button
                     className="text-button purple"
-                    onClick={() => openLead("", "question")}
+                    onClick={() => openLead("question")}
                   >
                     Ngobrol dengan tim kami <ArrowUpRight size={16} />
                   </button>
@@ -692,8 +693,8 @@ export default function App() {
                   </div>
                   <div className="download-steps">
                     <div>
-                      <b>1. Siapkan usaha</b>
-                      <span>Daftar dan isi nama usaha serta produk awal.</span>
+                      <b>1. Daftar di Panel Merchant</b>
+                      <span>Buat akun Pemilik dan isi nama usaha Anda.</span>
                     </div>
                     <div>
                       <b>2. Buka workspace</b>
@@ -704,12 +705,9 @@ export default function App() {
                       <span>Pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.</span>
                     </div>
                   </div>
-                  <button
-                    className="button primary"
-                    onClick={() => openLead("", "signup")}
-                  >
-                    Catat minat akun gratis <ArrowUpRight size={16} />
-                  </button>
+                  <a className="button primary" href={panelUrl("/daftar")}>
+                    Daftar akun gratis <ArrowUpRight size={16} />
+                  </a>
                 </Reveal>
               </section>
               <section className="cta-wrap container">
@@ -728,12 +726,9 @@ export default function App() {
                     </p>
                   </div>
                   <div className="cta-actions">
-                    <button
-                      className="button primary"
-                      onClick={() => openLead()}
-                    >
+                    <a className="button primary" href={panelUrl("/daftar")}>
                       Yuk, mulai gratis <ArrowUpRight size={17} />
-                    </button>
+                    </a>
                     <span>
                       <Check size={13} />
                       Gratis untuk 2 pengguna. Tanpa kartu kredit.
@@ -773,12 +768,13 @@ export default function App() {
             <a href="#fitur">Fitur Nuvora</a>
             <a href="#harga">Pilihan paket</a>
             <a href="#unduh">Unduh aplikasi</a>
+            <a href={panelUrl("/login")}>Masuk ke Panel</a>
             <button onClick={() => setDemoOpen(true)}>Demo interaktif</button>
           </div>
           <div className="footer-column">
             <b>Teman bicara</b>
             <a href="#faq">Pusat bantuan</a>
-            <button onClick={() => openLead("", "question")}>
+            <button onClick={() => openLead("question")}>
               Hubungi kami <ArrowUpRight size={12} />
             </button>
             <span className="footer-status">
@@ -807,18 +803,11 @@ export default function App() {
           onClose={() => setDemoOpen(false)}
           onStart={() => {
             setDemoOpen(false);
-            openLead();
+            window.location.assign(panelUrl("/daftar"));
           }}
         />
       )}
-      {lead && (
-        <LeadModal
-          plan={lead.plan}
-          type={lead.type}
-          plans={content?.plans || []}
-          onClose={() => setLead(null)}
-        />
-      )}
+      {lead && <LeadModal type={lead} onClose={() => setLead(null)} />}
       {info && (
         <Modal
           title={
@@ -833,8 +822,8 @@ export default function App() {
               <>
                 <p>
                   Formulir Nuvora menyimpan nama, email, informasi bisnis, dan
-                  detail yang Anda berikan di database Supabase untuk mencatat
-                  permintaan akun gratis atau pertanyaan.
+                  detail yang Anda berikan di database Supabase untuk menangani
+                  pertanyaan atau permintaan kontak.
                 </p>
                 <h3>Kendali atas data Anda</h3>
                 <p>
@@ -853,7 +842,7 @@ export default function App() {
                   className="button outline"
                   onClick={() => {
                     setInfo(null);
-                    openLead("", "privacy");
+                    openLead("privacy");
                   }}
                 >
                   <Mail size={15} />
@@ -869,8 +858,9 @@ export default function App() {
                 </p>
                 <h3>Permintaan layanan</h3>
                 <p>
-                  Tombol mulai gratis mencatat minat akun gratis, bukan membuat
-                  akun operasional secara otomatis. Tidak ada kartu kredit,
+                  Tombol mulai gratis mengarahkan Anda ke Panel Merchant untuk
+                  membuat akun usaha. Formulir di halaman ini hanya untuk
+                  pertanyaan, bukan membuat akun. Tidak ada kartu kredit,
                   penagihan, email otomatis, atau pembayaran nyata di halaman
                   ini.
                 </p>

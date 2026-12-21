@@ -10,14 +10,12 @@ import {
 } from "lucide-react";
 import { Modal } from "./Modal";
 import { api } from "../lib/api";
-import type { Plan } from "../types";
 type LeadForm = {
   name: string;
   email: string;
   business_name: string;
   phone: string;
   business_type: string;
-  plan: string;
   message: string;
   request_type: string;
 };
@@ -27,14 +25,10 @@ type LeadResult = LeadForm & {
   created_at: string;
 };
 export function LeadModal({
-  plan,
   type,
-  plans,
   onClose,
 }: {
-  plan: string;
-  type: string;
-  plans: Plan[];
+  type: "question" | "privacy";
   onClose: () => void;
 }) {
   const [form, setForm] = useState<LeadForm>({
@@ -43,7 +37,6 @@ export function LeadModal({
     business_name: "",
     phone: "",
     business_type: "",
-    plan,
     message: "",
     request_type: type,
   });
@@ -117,10 +110,8 @@ export function LeadModal({
   const title = deleted
     ? "Permintaan telah dihapus."
     : result && !editing
-      ? "Langkah pertama, sudah beres."
-      : type === "signup"
-        ? "Mulai cerita baru bisnis Anda."
-        : "Yuk, ngobrol tentang bisnis Anda.";
+      ? "Permintaan sudah tersimpan."
+      : "Yuk, ngobrol tentang bisnis Anda.";
   return (
     <Modal title={title} onClose={onClose}>
       {error && (
@@ -146,14 +137,13 @@ export function LeadModal({
           <h3>Terima kasih, {result.name.split(" ")[0]}!</h3>
           <p>
             Permintaan untuk <strong>{result.business_name}</strong> berhasil
-            tersimpan. Ini adalah pencatatan minat, bukan aktivasi akun
-            otomatis.
+            tersimpan. Ini adalah pencatatan permintaan kontak, bukan aktivasi
+            akun otomatis.
           </p>
           <div className="confirmation-card">
             <span>NOMOR REFERENSI</span>
             <b>NV-{result.id.slice(0, 8).toUpperCase()}</b>
             <span>{result.email}</span>
-            {result.plan && <small>Pilihan paket: {result.plan}</small>}
           </div>
           <p className="confirmation-note">
             Belum ada email otomatis yang dikirim. Simpan nomor referensi Anda;
@@ -198,9 +188,9 @@ export function LeadModal({
       ) : (
         <>
           <p className="form-intro">
-            {type === "signup"
-              ? "Catat minat akun gratis Nuvora. Ceritakan sedikit tentang bisnis Anda; ini pencatatan minat, bukan aktivasi akun otomatis."
-              : "Sampaikan kebutuhan atau pertanyaan Anda. Detailnya akan tersimpan sebagai permintaan kontak."}
+            Sampaikan kebutuhan atau pertanyaan Anda. Detailnya akan tersimpan
+            sebagai permintaan kontak. Untuk membuat akun usaha, daftar melalui
+            Panel Merchant.
           </p>
           <form onSubmit={submit} className="lead-form">
             <div className="form-row">
@@ -270,30 +260,12 @@ export function LeadModal({
                   <option>Jasa & lainnya</option>
                 </select>
               </label>
-              <label>
-                Pilihan paket
-                <select
-                  value={form.plan}
-                  onChange={(e) => update("plan", e.target.value)}
-                >
-                  <option value="">Bantu saya memilih</option>
-                  {plan && !plans.some((p) => p.name === plan) && (
-                    <option value={plan}>{plan}</option>
-                  )}
-                  {plans.map((p) => (
-                    <option key={p.name}>{p.name}</option>
-                  ))}
-                </select>
-              </label>
             </div>
             <label>
-              {type === "signup"
-                ? "Ada yang ingin diceritakan?"
-                : "Pertanyaan atau kebutuhan Anda"}{" "}
-              <small>{type === "signup" ? "(opsional)" : "*"}</small>
+              Pertanyaan atau kebutuhan Anda <small>*</small>
               <textarea
                 rows={3}
-                required={type !== "signup"}
+                required
                 maxLength={1500}
                 placeholder="Misalnya, jumlah outlet atau kebutuhan khusus bisnis Anda…"
                 value={form.message}
@@ -322,9 +294,7 @@ export function LeadModal({
                 ? "Menyimpan permintaan…"
                 : editing
                   ? "Simpan perubahan"
-                  : type === "signup"
-                    ? "Catat minat akun gratis"
-                    : "Kirim pertanyaan"}
+                  : "Kirim pertanyaan"}
             </button>
             {editing && (
               <button
@@ -340,7 +310,7 @@ export function LeadModal({
             )}
             <span className="form-privacy">
               <ShieldCheck size={13} />
-              Tidak ada penagihan di formulir ini. Paket Gratis tanpa kartu kredit.
+              Formulir ini hanya untuk pertanyaan. Pendaftaran akun dilakukan di Panel Merchant.
             </span>
           </form>
         </>

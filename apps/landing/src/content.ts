@@ -2,7 +2,7 @@ import type { SiteContent } from "./types";
 
 export const siteContent: SiteContent = {
   hero: {
-    badge: "POS + absensi dalam satu aplikasi",
+    badge: "POS + absensi dalam satu ekosistem",
     title_first: "Bisnis lebih rapi.",
     title_second: "Tumbuh lebih",
     title_accent: "pasti",
@@ -49,7 +49,7 @@ export const siteContent: SiteContent = {
         "Jadwal shift manual per karyawan",
         "Check-in dan check-out sesuai jadwal",
         "Rekap hadir dan telat yang konsisten",
-        "Shift kas terhubung dengan kehadiran",
+        "Riwayat kehadiran tersimpan per karyawan",
       ],
     },
     {
@@ -61,7 +61,7 @@ export const siteContent: SiteContent = {
       tagline: "KENDALI PENUH DARI MANA SAJA",
       detail_title: "Keputusan bisnis berdasarkan angka, bukan perkiraan.",
       detail_description:
-        "Lihat ringkasan penjualan harian hingga bulanan, metode pembayaran yang paling sering dipakai, dan produk yang paling laku. Semua dalam bahasa yang mudah dipahami.",
+        "Lihat ringkasan penjualan harian, tren 14 hari terakhir, metode pembayaran yang paling sering dipakai, dan produk yang paling laku. Semua dalam bahasa yang mudah dipahami.",
       benefits: [
         "Ringkasan penjualan dan rata-rata transaksi",
         "Produk terlaris dan riwayat transaksi",
@@ -74,8 +74,8 @@ export const siteContent: SiteContent = {
     {
       value: 3,
       suffix: "",
-      label: "Modul dalam satu aplikasi",
-      description: "Kasir, absensi, dan panel pemilik saling terhubung.",
+      label: "Modul dalam satu ekosistem",
+      description: "Kasir, absensi, dan panel pemilik memakai data usaha yang sama.",
     },
     {
       value: 1,
