@@ -10,13 +10,19 @@ import {
 } from 'react-native';
 import ErrorNotice from '../components/ErrorNotice';
 import ScheduleCard from '../components/ScheduleCard';
-import SuccessNotice from '../components/SuccessNotice';
 import { apiFetch, apiPost, formatApiError } from '../lib/api';
-import { formatDateLong, jakartaDateString } from '../lib/date';
-import { colors } from '../theme';
+import {
+  addDays,
+  formatDateLong,
+  formatDateShort,
+  jakartaDateString,
+  monthStart,
+} from '../lib/date';
+import { colors, statusMeta } from '../theme';
 import type {
   ApiError,
   Profile,
+  RecapResponse,
   Schedule,
   ScheduleListResponse,
   ScheduleMutationResponse,
@@ -25,86 +31,86 @@ import type {
 interface Props {
   profile: Profile;
   onOpenSchedule: () => void;
+  onOpenRecap: () => void;
 }
 
-export default function TodayTab({ profile, onOpenSchedule }: Props) {
-  const [today, setToday] = useState(() => jakartaDateString());
+function weekRange(dateText: string): { from: string; to: string } {
+  const day = new Date(`${dateText}T00:00:00Z`).getUTCDay();
+  const offset = (day + 6) % 7;
+  return { from: addDays(dateText, -offset), to: addDays(dateText, 6 - offset) };
+}
+
+export default function TodayTab({ profile, onOpenSchedule, onOpenRecap }: Props) {
+  const today = jakartaDateString();
+  const week = weekRange(today);
   const [data, setData] = useState<ScheduleListResponse | null>(null);
+  const [weekData, setWeekData] = useState<ScheduleListResponse | null>(null);
+  const [recent, setRecent] = useState<RecapResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [actionError, setActionError] = useState<ApiError | null>(null);
-  const [success, setSuccess] = useState<{ title: string; message: string } | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
 
-  const load = useCallback(async (date: string, isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const response = await apiFetch<ScheduleListResponse>(
-        `/api/v2/absensi/jadwal?from=${date}&to=${date}`
-      );
-      setData(response);
-      setError(null);
-    } catch (err) {
-      setError(formatApiError(err));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const current = jakartaDateString();
-    const timer = setTimeout(() => {
-      setToday(current);
-      void load(current);
-    }, 0);
-    return () => clearTimeout(timer);
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const load = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const [dayResponse, weekResponse, recapResponse] = await Promise.all([
+          apiFetch<ScheduleListResponse>(`/api/v2/absensi/jadwal?from=${today}&to=${today}`),
+          apiFetch<ScheduleListResponse>(`/api/v2/absensi/jadwal?from=${week.from}&to=${week.to}`),
+          apiFetch<RecapResponse>(`/api/v2/absensi/rekap?from=${monthStart(today)}&to=${today}`),
+        ]);
+        setData(dayResponse);
+        setWeekData(weekResponse);
+        setRecent(recapResponse);
+        setError(null);
+      } catch (err) {
+        setError(formatApiError(err));
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [today, week]
+  );
+
+  useEffect(() => {
+    void load();
   }, [load]);
-
-  const refresh = () => {
-    const current = jakartaDateString();
-    setToday(current);
-    void load(current, true);
-  };
-
-  const replaceSchedule = (updated: Schedule) => {
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            schedules: prev.schedules.map((item) => (item.id === updated.id ? updated : item)),
-          }
-        : prev
-    );
-  };
 
   const runCheck = async (schedule: Schedule, type: 'checkin' | 'checkout') => {
     if (actionId) return;
     setActionId(schedule.id);
     setActionError(null);
-    setSuccess(null);
     try {
       const response = await apiPost<ScheduleMutationResponse>(`/api/v2/absensi/${type}`, {
         schedule_id: schedule.id,
       });
-      replaceSchedule(response.schedule);
-      setSuccess({
-        title: type === 'checkin' ? 'Check-in Berhasil' : 'Check-out Berhasil',
-        message:
-          type === 'checkin'
-            ? `${profile.nama}, check-in tercatat pukul ${new Intl.DateTimeFormat('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-                timeZone: 'Asia/Jakarta',
-              }).format(new Date(response.schedule.check_in_at || new Date()))} WIB.`
-            : `${profile.nama}, check-out tercatat pukul ${new Intl.DateTimeFormat('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-                timeZone: 'Asia/Jakarta',
-              }).format(new Date(response.schedule.check_out_at || new Date()))} WIB.`,
-      });
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              schedules: prev.schedules.map((item) => (item.id === response.schedule.id ? response.schedule : item)),
+            }
+          : prev
+      );
+      setWeekData((prev) =>
+        prev
+          ? {
+              ...prev,
+              schedules: prev.schedules.map((item) => (item.id === response.schedule.id ? response.schedule : item)),
+            }
+          : prev
+      );
     } catch (err) {
       setActionError(formatApiError(err));
     } finally {
@@ -112,129 +118,122 @@ export default function TodayTab({ profile, onOpenSchedule }: Props) {
     }
   };
 
-  const schedules = data?.schedules || [];
-  const isManager = profile.can_manage;
+  const daySchedules = data?.schedules || [];
+  const ownDay = daySchedules.find((schedule) => schedule.employee_id === profile.user_id);
+  const ownActiveWithoutCheckIn = daySchedules.find(
+    (schedule) => schedule.employee_id === profile.user_id && schedule.status === 'aktif' && !schedule.check_in_at
+  );
+  const canAbsenMasuk = Boolean(ownActiveWithoutCheckIn);
+  const todayStatus = ownDay
+    ? ownDay.check_in_at && ownDay.check_out_at
+      ? 'Selesai'
+      : ownDay.check_in_at
+        ? 'Masuk kerja'
+        : 'Belum absen'
+    : 'Belum absen';
+
+  const liveTime = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  }).format(now);
+
+  const recentItems = (recent?.items || []).slice(-3).reverse();
 
   return (
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.blue} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.blue} />
       }
     >
-      <Text style={styles.title}>{isManager ? 'Kehadiran Tim Hari Ini' : 'Jadwal Saya Hari Ini'}</Text>
+      <Text style={styles.greeting}>Halo, {profile.nama || profile.email}!</Text>
       <Text style={styles.subtitle}>{formatDateLong(today)} · zona waktu WIB</Text>
 
-      {success ? (
-        <View style={styles.noticeSpacing}>
-          <SuccessNotice
-            title={success.title}
-            message={success.message}
-            nextLabel="Selanjutnya"
-            onNext={() => setSuccess(null)}
-          />
-        </View>
-      ) : null}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>HARI KERJA</Text>
+        <Text style={styles.cardText}>Selamat bekerja hari ini.</Text>
+      </View>
 
-      {actionError ? (
-        <View style={styles.noticeSpacing}>
-          <ErrorNotice error={actionError} />
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Absensi hari ini</Text>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Status</Text>
+          <Text style={styles.rowValue}>{todayStatus}</Text>
         </View>
-      ) : null}
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Waktu sekarang</Text>
+          <Text style={styles.rowValue}>{liveTime} WIB</Text>
+        </View>
+        {daySchedules.length > 0 ? (
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Shift</Text>
+            <Text style={styles.rowValue}>
+              {daySchedules[0].start_time} – {daySchedules[0].end_time} WIB
+            </Text>
+          </View>
+        ) : null}
+        <TouchableOpacity
+          style={[styles.absenButton, !canAbsenMasuk && styles.disabledButton]}
+          onPress={() => {
+            if (ownActiveWithoutCheckIn) void runCheck(ownActiveWithoutCheckIn, 'checkin');
+          }}
+          disabled={!canAbsenMasuk || Boolean(actionId)}
+          accessibilityRole="button"
+          accessibilityLabel="Absen masuk"
+        >
+          {actionId === ownActiveWithoutCheckIn?.id ? (
+            <ActivityIndicator color="#FFFFFF" size="small" />
+          ) : (
+            <Text style={styles.absenButtonText}>Absen masuk</Text>
+          )}
+        </TouchableOpacity>
+      </View>
 
+      <Text style={styles.sectionTitle}>Jadwal minggu ini</Text>
+      {weekData?.schedules.length ? (
+        weekData.schedules.map((schedule) => (
+          <ScheduleCard key={schedule.id} schedule={schedule} showEmployee={false} />
+        ))
+      ) : (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyTitle}>Belum ada jadwal minggu ini</Text>
+        </View>
+      )}
+
+      <View style={styles.recentHeader}>
+        <Text style={styles.sectionTitle}>Riwayat terbaru</Text>
+        <TouchableOpacity onPress={onOpenRecap} accessibilityRole="button">
+          <Text style={styles.link}>Lihat semua absensi</Text>
+        </TouchableOpacity>
+      </View>
+      {recentItems.length ? (
+        recentItems.map((item) => {
+          const meta = statusMeta(item.status_kehadiran);
+          return (
+            <View key={item.id} style={styles.recentRow}>
+              <Text style={styles.recentDate}>{formatDateShort(item.work_date)}</Text>
+              <View style={[styles.statusPill, { backgroundColor: meta.background, borderColor: meta.border }]}>
+                <Text style={[styles.statusText, { color: meta.text }]}>{meta.label}</Text>
+              </View>
+            </View>
+          );
+        })
+      ) : (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyTitle}>Belum ada absensi terbaru</Text>
+        </View>
+      )}
+
+      {error ? <ErrorNotice error={error} onRetry={() => void load(true)} /> : null}
+      {actionError ? <ErrorNotice error={actionError} onRetry={() => void load(true)} /> : null}
       {loading && !data ? (
         <View style={styles.centerBox}>
           <ActivityIndicator color={colors.blue} size="large" />
           <Text style={styles.loadingText}>Memuat jadwal hari ini...</Text>
         </View>
-      ) : null}
-
-      {error && !data ? <ErrorNotice error={error} onRetry={() => void load(today)} /> : null}
-
-      {error && data ? (
-        <View style={styles.noticeSpacing}>
-          <ErrorNotice error={error} onRetry={() => void load(today)} />
-        </View>
-      ) : null}
-
-      {!loading && data && schedules.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Belum ada jadwal shift hari ini</Text>
-          <Text style={styles.emptyText}>
-            {isManager
-              ? 'Buat jadwal shift karyawan melalui tab Jadwal agar kehadiran hari ini dapat dicatat.'
-              : 'Minta Pemilik usaha atau Supervisor Absensi membuat jadwal shift untuk Anda hari ini.'}
-          </Text>
-          <TouchableOpacity
-            style={styles.emptyButton}
-            onPress={isManager ? onOpenSchedule : refresh}
-            accessibilityRole="button"
-          >
-            <Text style={styles.emptyButtonText}>{isManager ? 'Buka Jadwal' : 'Muat Ulang'}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {data
-        ? schedules.map((schedule) => {
-            const isOwn = schedule.employee_id === profile.user_id;
-            const canCheckIn =
-              isOwn && schedule.status === 'aktif' && !schedule.check_in_at;
-            const canCheckOut =
-              isOwn &&
-              schedule.status === 'aktif' &&
-              Boolean(schedule.check_in_at) &&
-              !schedule.check_out_at;
-            return (
-              <ScheduleCard
-                key={schedule.id}
-                schedule={schedule}
-                showEmployee={isManager}
-                actions={
-                  canCheckIn || canCheckOut ? (
-                    <>
-                      {canCheckIn ? (
-                        <TouchableOpacity
-                          style={[styles.primaryButton, actionId ? styles.disabledButton : null]}
-                          onPress={() => void runCheck(schedule, 'checkin')}
-                          disabled={Boolean(actionId)}
-                          accessibilityRole="button"
-                        >
-                          {actionId === schedule.id ? (
-                            <ActivityIndicator color="#FFFFFF" size="small" />
-                          ) : (
-                            <Text style={styles.primaryButtonText}>Masuk Kerja</Text>
-                          )}
-                        </TouchableOpacity>
-                      ) : null}
-                      {canCheckOut ? (
-                        <TouchableOpacity
-                          style={[styles.secondaryButton, actionId ? styles.disabledButton : null]}
-                          onPress={() => void runCheck(schedule, 'checkout')}
-                          disabled={Boolean(actionId)}
-                          accessibilityRole="button"
-                        >
-                          {actionId === schedule.id ? (
-                            <ActivityIndicator color={colors.blue} size="small" />
-                          ) : (
-                            <Text style={styles.secondaryButtonText}>Check-out</Text>
-                          )}
-                        </TouchableOpacity>
-                      ) : null}
-                    </>
-                  ) : undefined
-                }
-              />
-            );
-          })
-        : null}
-
-      {isManager && schedules.length > 0 ? (
-        <Text style={styles.footnote}>
-          Tombol Masuk Kerja dan Check-out hanya tampil pada jadwal milik akun yang sedang masuk. Minta
-          karyawan melakukan absensi dari perangkatnya masing-masing.
-        </Text>
       ) : null}
     </ScrollView>
   );
@@ -248,29 +247,108 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 36,
   },
-  title: {
+  greeting: {
     color: colors.navy,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '900',
   },
   subtitle: {
     color: colors.muted,
     fontSize: 12,
+    lineHeight: 18,
     marginTop: 4,
     marginBottom: 16,
   },
-  noticeSpacing: {
-    marginBottom: 2,
+  card: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 14,
   },
-  centerBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 48,
+  cardTitle: {
+    color: colors.navy,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 8,
   },
-  loadingText: {
+  cardText: {
     color: colors.muted,
     fontSize: 13,
-    marginTop: 10,
+    lineHeight: 19,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 6,
+  },
+  rowLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  rowValue: {
+    color: colors.navy,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  absenButton: {
+    backgroundColor: colors.blue,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  absenButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  sectionTitle: {
+    color: colors.navy,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  link: {
+    color: colors.blue,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  recentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 8,
+    marginTop: 8,
+  },
+  recentDate: {
+    color: colors.navy,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  statusPill: {
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '800',
   },
   emptyBox: {
     backgroundColor: colors.card,
@@ -281,63 +359,17 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: colors.navy,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
   },
-  emptyText: {
+  centerBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+  },
+  loadingText: {
     color: colors.muted,
     fontSize: 13,
-    lineHeight: 19,
-    marginTop: 6,
-  },
-  emptyButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.blue,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    marginTop: 12,
-  },
-  emptyButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  primaryButton: {
-    backgroundColor: colors.blue,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 110,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  secondaryButton: {
-    backgroundColor: colors.blueSoft,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 100,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: colors.blue,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  disabledButton: {
-    opacity: 0.65,
-  },
-  footnote: {
-    color: colors.muted,
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 4,
+    marginTop: 10,
   },
 });
