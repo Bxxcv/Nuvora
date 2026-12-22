@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Search } from 'lucide-react';
+import { CalendarCheck, Plus, Search, X } from 'lucide-react';
 import supabase from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import ErrorBanner from '../components/ErrorBanner';
+import SuccessBanner from '../components/SuccessBanner';
+import ConfirmDialog from '../components/ConfirmDialog';
 import type { AppError } from '../types/merchant';
 
 interface ScheduleRow {
@@ -46,6 +48,15 @@ export default function AbsensiPage() {
   const [error, setError] = useState<AppError | null>(null);
   const [days, setDays] = useState(7);
   const [search, setSearch] = useState('');
+  const [employees, setEmployees] = useState<{ id: string; nama: string }[]>([]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<ScheduleRow | null>(null);
+  const [form, setForm] = useState({ employeeId: '', date: '', start: '08:00', end: '17:00', notes: '' });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<ScheduleRow | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,6 +89,8 @@ export default function AbsensiPage() {
       const map: Record<string, string> = {};
       for (const e of empRes.employees || []) map[e.id] = e.nama || 'Karyawan';
       setNames(map);
+      const empRpc = await supabase.rpc('absensi_karyawan_list');
+      setEmployees(((empRpc.data as { id: string; nama: string }[]) || []));
     }
     setLoading(false);
   }, [days]);
@@ -114,6 +127,59 @@ export default function AbsensiPage() {
     belum: filtered.filter((r) => r.state === 'belum').length,
   }), [filtered]);
 
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ employeeId: employees[0]?.id || '', date: wibDate(0), start: '08:00', end: '17:00', notes: '' });
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (r: ScheduleRow) => {
+    setEditing(r);
+    setForm({ employeeId: r.employee_id, date: r.work_date, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), notes: r.notes });
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const save = async () => {
+    if (saving) return;
+    if (!form.employeeId) return setFormError('Pilih karyawan terlebih dahulu.');
+    if (!form.date) return setFormError('Tanggal shift wajib diisi.');
+    if (form.end <= form.start) return setFormError('Jam selesai harus setelah jam mulai.');
+    setSaving(true);
+    setFormError(null);
+    const { error: rpcError } = await supabase.rpc('absensi_jadwal_simpan', {
+      p_employee_id: form.employeeId,
+      p_work_date: form.date,
+      p_start_time: `${form.start}:00`,
+      p_end_time: `${form.end}:00`,
+      p_notes: form.notes,
+      p_schedule_id: editing?.id ?? null,
+    });
+    setSaving(false);
+    if (rpcError) {
+      setFormError(rpcError.message);
+      return;
+    }
+    setFormOpen(false);
+    setSuccess(editing ? 'Jadwal shift diperbarui.' : 'Jadwal shift dibuat.');
+    await load();
+  };
+
+  const confirmCancel = async () => {
+    if (!cancelTarget || cancelling) return;
+    setCancelling(true);
+    const { error: rpcError } = await supabase.rpc('absensi_jadwal_batal', { p_schedule_id: cancelTarget.id });
+    setCancelling(false);
+    setCancelTarget(null);
+    if (rpcError) {
+      setError({ code: 'SYS-00', title: 'Gagal Membatalkan Jadwal', message: rpcError.message, action: 'Coba lagi atau hubungi pemilik.' });
+      return;
+    }
+    setSuccess('Jadwal dibatalkan. Histori tetap tersimpan.');
+    await load();
+  };
+
   const stateStyle: Record<RecapRow['state'], { label: string; cls: string }> = {
     selesai: { label: 'Selesai', cls: 'bg-emerald-50 text-emerald-700' },
     berjalan: { label: 'Berjalan', cls: 'bg-blue-50 text-blue-700' },
@@ -123,14 +189,24 @@ export default function AbsensiPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1536]">Absensi Tim</h1>
-        <p className="mt-1 text-sm text-[#526082]">Jadwal shift dan kehadiran karyawan dari aplikasi Ruang Karyawan.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1536]">Absensi Tim</h1>
+          <p className="mt-1 text-sm text-[#526082]">Jadwal shift dan kehadiran karyawan dari aplikasi Ruang Karyawan.</p>
+        </div>
+        <button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#013EFB]/25 transition hover:bg-[#0032CC] cursor-pointer">
+          <Plus className="h-4 w-4" /> Buat Jadwal
+        </button>
       </div>
 
       {error && (
         <div className="mt-4">
           <ErrorBanner error={error} onRetry={() => void load()} onDismiss={() => setError(null)} />
+        </div>
+      )}
+      {success && (
+        <div className="mt-4">
+          <SuccessBanner title="Berhasil" message={success} nextLabel="Tutup" onNext={() => setSuccess(null)} onDismiss={() => setSuccess(null)} />
         </div>
       )}
 
@@ -192,7 +268,8 @@ export default function AbsensiPage() {
                   <th className="py-2 pr-3 font-semibold">Shift</th>
                   <th className="py-2 pr-3 font-semibold">Masuk</th>
                   <th className="py-2 pr-3 font-semibold">Keluar</th>
-                  <th className="py-2 text-right font-semibold">Status</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Status</th>
+                  <th className="py-2 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,8 +282,20 @@ export default function AbsensiPage() {
                       <td className="py-2.5 pr-3 text-slate-500">{r.start_time.slice(0, 5)} - {r.end_time.slice(0, 5)}</td>
                       <td className="py-2.5 pr-3 font-mono text-[13px]">{r.checkIn ? wibTime(r.checkIn) : '-'}</td>
                       <td className="py-2.5 pr-3 font-mono text-[13px]">{r.checkOut ? wibTime(r.checkOut) : '-'}</td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-2.5 pr-3 text-right">
                         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${meta.cls}`}>{meta.label}</span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {r.status === 'aktif' && (
+                          <>
+                            <button type="button" onClick={() => openEdit(r)} className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[#013EFB] transition hover:bg-blue-50 cursor-pointer">
+                              Ubah
+                            </button>
+                            <button type="button" onClick={() => setCancelTarget(r)} className="ml-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 cursor-pointer">
+                              Batal
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   );
@@ -216,6 +305,75 @@ export default function AbsensiPage() {
           )}
         </div>
       </div>
+
+      {formOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button type="button" aria-label="Tutup form" onClick={() => setFormOpen(false)} className="absolute inset-0 bg-[#0B1536]/45 backdrop-blur-[2px]" />
+          <div className="relative w-full max-w-md rounded-3xl border border-blue-100 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0B1536]">{editing ? 'Ubah Jadwal' : 'Buat Jadwal Shift'}</h2>
+                <p className="mt-0.5 text-xs text-[#526082]">Jadwal tampil di aplikasi Ruang Karyawan.</p>
+              </div>
+              <button type="button" onClick={() => setFormOpen(false)} aria-label="Tutup" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {formError && <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
+
+            <div className="mt-4 space-y-3">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                Karyawan
+                <select value={form.employeeId} onChange={(e) => setForm((f) => ({ ...f, employeeId: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none">
+                  <option value="">Pilih karyawan</option>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>{e.nama}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-3 gap-3">
+                <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                  Tanggal
+                  <input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                </label>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                  Mulai
+                  <input type="time" value={form.start} onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                </label>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                  Selesai
+                  <input type="time" value={form.end} onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                </label>
+              </div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                Catatan (opsional)
+                <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+              </label>
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <button type="button" onClick={() => setFormOpen(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 cursor-pointer">
+                Batal
+              </button>
+              <button type="button" onClick={() => void save()} disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
+                {saving ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Buat Jadwal'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Batalkan jadwal ini?"
+        description={`Jadwal ${cancelTarget ? names[cancelTarget.employee_id] || 'karyawan' : ''} tanggal ${cancelTarget?.work_date || ''} akan dibatalkan. Histori tetap tersimpan.`}
+        confirmLabel="Ya, Batalkan"
+        tone="danger"
+        loading={cancelling}
+        onConfirm={() => void confirmCancel()}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   );
 }
