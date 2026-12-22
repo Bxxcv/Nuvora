@@ -575,6 +575,27 @@ function ProfileNav() {
         )}
         {width >= 760 && <Icon name="chevron-down" color={t.sub} size={13} />}
       </Tap>
+      <Tap
+        label="Keluar akun"
+        onPress={async () => {
+          try {
+            await getSupabase().auth.signOut();
+          } catch {}
+          if (Platform.OS === "web") window.location.reload();
+        }}
+        style={{
+          height: 34,
+          width: 34,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 10,
+          backgroundColor: t.soft,
+          borderWidth: 1,
+          borderColor: t.line,
+        }}
+      >
+        <Icon name="log-out" size={16} color={t.ink} />
+      </Tap>
     </View>
   );
 }

@@ -35,7 +35,7 @@ export default function PengaturanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 2,
+    batas_pengguna: 5,
   });
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -193,7 +193,7 @@ export default function PengaturanPage() {
             </label>
             <div className="relative">
               <Store
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400"
                 strokeWidth={1.75}
               />
               <input
@@ -214,7 +214,7 @@ export default function PengaturanPage() {
             </label>
             <div className="relative">
               <MapPin
-                className="absolute left-3.5 top-3 h-4.5 w-4.5 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-3 h-4.5 w-4.5 text-slate-400"
                 strokeWidth={1.75}
               />
               <textarea
@@ -325,7 +325,7 @@ export default function PengaturanPage() {
                 />
               </div>
               <p className="text-[11px] text-[#526082]">
-                Paket Gratis mendukung 2 pengguna, sedangkan Paket Pro mendukung hingga 10 pengguna.
+                Paket Gratis mendukung 5 pengguna, sedangkan Paket Pro mendukung hingga 10 pengguna.
               </p>
             </div>
 

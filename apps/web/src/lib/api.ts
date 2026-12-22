@@ -168,7 +168,7 @@ export function toUserError(error: unknown, what = 'Permintaan gagal'): UserErro
     return { code: 'SYS-00', what, cause: 'Pembayaran QRIS manual sedang dinonaktifkan admin Nuvora untuk usaha ini.', nextLabel: 'Gunakan pembayaran Tunai' };
   }
   if (raw.includes('BATAS_PENGGUNA_TERCAPAI')) {
-    return { code: 'SYS-00', what, cause: 'Jumlah pengguna sudah mencapai batas paket (Gratis maksimal 2, Pro maksimal 10).', nextLabel: 'Hubungi admin Nuvora untuk upgrade paket' };
+    return { code: 'SYS-00', what, cause: 'Jumlah pengguna sudah mencapai batas paket (Gratis maksimal 5, Pro maksimal 10).', nextLabel: 'Hubungi admin Nuvora untuk upgrade paket' };
   }
   if (raw.includes('TRANSAKSI_TIDAK_DITEMUKAN')) {
     return { code: 'SYS-00', what, cause: 'Transaksi tidak ditemukan di usaha ini, mungkin sudah dihapus.', nextLabel: 'Muat ulang lalu periksa riwayat' };

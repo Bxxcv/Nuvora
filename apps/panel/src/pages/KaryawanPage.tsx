@@ -47,7 +47,7 @@ export default function KaryawanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 2,
+    batas_pengguna: 5,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);

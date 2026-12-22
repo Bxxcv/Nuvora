@@ -158,7 +158,7 @@ function mapError(err, fallbackTitle, fallbackAction) {
     return new PanelError(503, 'LOGIN-03', 'Nuvora Sedang Dalam Pemeliharaan', 'Layanan Nuvora sedang dalam pemeliharaan sementara.', 'Coba lagi beberapa saat lagi.');
   }
   if (raw.includes('BATAS_PENGGUNA_TERCAPAI')) {
-    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis maksimal 2 pengguna dan Paket Pro maksimal 10 pengguna.', 'Hubungi admin Nuvora untuk upgrade paket atau nonaktifkan karyawan yang tidak terpakai.');
+    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis maksimal 5 pengguna dan Paket Pro maksimal 10 pengguna.', 'Hubungi admin Nuvora untuk upgrade paket atau nonaktifkan karyawan yang tidak terpakai.');
   }
   if (raw.includes('EMAIL_SUDAH_TERDAFTAR')) {
     return new PanelError(409, 'EMAIL-01', 'Email Sudah Terpakai', 'Alamat email tersebut sudah terdaftar pada akun lain di Nuvora.', 'Gunakan alamat email berbeda untuk karyawan ini.');
@@ -454,7 +454,7 @@ async function handleEmployees(req, res, env) {
     }
 
     const used = Number(context.packageInfo?.pengguna_terpakai || 0);
-    const limit = Number(context.packageInfo?.batas_pengguna || 2);
+    const limit = Number(context.packageInfo?.batas_pengguna || 5);
     const planName = context.packageInfo?.nama_paket || context.tenant?.plan_name || 'Gratis';
     if (used >= limit) {
       fail(

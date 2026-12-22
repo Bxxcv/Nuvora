@@ -84,10 +84,10 @@ export const siteContent: SiteContent = {
       description: "Penjualan dan kehadiran tim terlihat dari satu layar.",
     },
     {
-      value: 2,
+      value: 5,
       suffix: "",
       label: "Pengguna di paket Gratis",
-      description: "Cukup untuk pemilik dan satu kasir, tanpa biaya.",
+      description: "Cukup untuk pemilik dan beberapa kasir, tanpa biaya.",
     },
   ],
   benefits: [
@@ -122,7 +122,7 @@ export const siteContent: SiteContent = {
       included_title: "YANG ANDA DAPATKAN",
       features: [
         "1 outlet usaha",
-        "2 pengguna: pemilik dan kasir",
+        "5 pengguna: pemilik dan karyawan",
         "Kasir POS: tunai dan QRIS manual",
         "Struk tanpa watermark",
         "Absensi dasar tim",
@@ -151,7 +151,7 @@ export const siteContent: SiteContent = {
     {
       question: "Apa bedanya paket Gratis dan Pro?",
       answer:
-        "Paket Gratis mencakup 1 outlet, 2 pengguna, kasir tunai dan QRIS manual, struk tanpa watermark, absensi dasar, dan laporan ringkas. Paket Pro Rp399.000 per tahun menambah hingga 10 pengguna, bahan baku dan HPP, laporan lengkap, serta ekspor CSV.",
+        "Paket Gratis mencakup 1 outlet, 5 pengguna, kasir tunai dan QRIS manual, struk tanpa watermark, absensi dasar, dan laporan ringkas. Paket Pro Rp399.000 per tahun menambah hingga 10 pengguna, bahan baku dan HPP, laporan lengkap, serta ekspor CSV.",
     },
     {
       question: "Apakah saya perlu kartu kredit untuk mulai?",

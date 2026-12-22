@@ -36,7 +36,7 @@ flowchart LR
   G -->|"Shift kas butuh check-in"| D
 ```
 
-1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus (paket Gratis: 1 outlet, 2 pengguna).
+1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus (paket Gratis: 1 outlet, 5 pengguna).
 2. **Setup outlet dan produk** - di Panel/POS lengkapi nama outlet, alamat, telepon, lalu tambahkan produk (harga, SKU, kategori, stok awal).
 3. **Tambah karyawan** - Panel Merchant → Karyawan → Tambah Karyawan. Pemilik membuat akun karyawan; karyawan **tidak pernah mendaftar sendiri**.
 4. **Login karyawan** - buka app Absensi, masuk dengan email + sandi yang dibuat pemilik. Ikon mata menampilkan/menyembunyikan sandi.
