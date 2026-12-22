@@ -2,11 +2,13 @@ import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   TextInput,
   View,
 } from "react-native";
 import { Image } from "expo-image";
+import Feather from "@expo/vector-icons/Feather";
 import { Button, T } from "./UI";
 import { getSupabase } from "../src/lib/supabase";
 import { apiGet } from "../src/lib/api";
@@ -31,6 +33,7 @@ export default function LoginGate({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{
     title: string;
@@ -127,14 +130,24 @@ export default function LoginGate({
               <T size={12} bold style={{ marginBottom: 6 }}>
                 Kata sandi
               </T>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                placeholder="Masukkan kata sandi"
-                placeholderTextColor="#9aa3b2"
-                style={inputStyle}
-              />
+              <View style={{ position: "relative", justifyContent: "center" }}>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  placeholder="Masukkan kata sandi"
+                  placeholderTextColor="#9aa3b2"
+                  style={{ ...inputStyle, paddingRight: 46 }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  onPress={() => setShowPassword((v) => !v)}
+                  style={{ position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center" }}
+                >
+                  <Feather name={showPassword ? "eye-off" : "eye"} size={18} color="#6b7484" />
+                </Pressable>
+              </View>
             </View>
             {error && (
               <View

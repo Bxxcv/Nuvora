@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!_expo|assets|.*\\..*).*)",
+      "source": "/((?!_expo|assets|api|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
