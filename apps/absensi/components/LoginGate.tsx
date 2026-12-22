@@ -66,7 +66,7 @@ export default function LoginGate({
         });
         return;
       }
-      const profile = await apiGet<Profile>("/api/v2/absensi/profil");
+      const { profile } = await apiGet<{ profile: Profile }>("/api/v2/absensi/profil");
       onLogin(profile);
     } catch {
       setError({
