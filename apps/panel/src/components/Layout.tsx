@@ -8,6 +8,7 @@ import {
   BarChart3,
   ShieldCheck,
   Receipt,
+  CalendarCheck,
   Settings,
   LogOut,
   Menu,
@@ -56,6 +57,12 @@ const navItems = [
     label: 'Transaksi',
     icon: Receipt,
     description: 'Riwayat penjualan',
+  },
+  {
+    to: '/absensi',
+    label: 'Absensi',
+    icon: CalendarCheck,
+    description: 'Kehadiran tim',
   },
   {
     to: '/persetujuan',
