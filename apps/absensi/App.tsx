@@ -34,6 +34,10 @@ import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { useConnection } from "./lib/useConnection";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import LoginGate from "./components/LoginGate";
+import { getSupabase } from "./src/lib/supabase";
+import { apiGet } from "./src/lib/api";
+import type { Profile } from "./src/types";
 import Workspace, {
   type Page,
   type Props as WorkspaceProps,
@@ -1364,6 +1368,8 @@ export default function App() {
     SpaceBold: SpaceGrotesk_700Bold,
   });
   const [ready, R] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [checking, setChecking] = useState(true);
   const enterWorkspace = useCallback(() => R(true), []);
   const [preferred, setPreferred] = useState<"light" | "dark">("light");
   const dark = preferred === "dark";
@@ -1391,6 +1397,60 @@ export default function App() {
         ?.setAttribute("content", dark ? "#171b1a" : "#f5f7fc");
     }
   }, [dark]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await getSupabase().auth.getSession();
+        if (data.session) {
+          const p = await apiGet<Profile>("/api/v2/absensi/profil");
+          await AsyncStorage.setItem("nuvora.name", p.nama);
+          if (active) setProfile(p);
+        }
+      } catch {}
+      if (active) setChecking(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (checking) {
+    return (
+      <SafeAreaProvider>
+        <Theme.Provider value={false}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#f5f7fc",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <T size={13} color="#5b6472">
+              Memeriksa sesi…
+            </T>
+          </View>
+        </Theme.Provider>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <SafeAreaProvider>
+        <Theme.Provider value={false}>
+          <LoginGate
+            onLogin={(p) => {
+              AsyncStorage.setItem("nuvora.name", p.nama).catch(() => {});
+              setProfile(p);
+            }}
+          />
+        </Theme.Provider>
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
