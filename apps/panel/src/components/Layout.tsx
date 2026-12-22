@@ -7,6 +7,7 @@ import {
   Boxes,
   BarChart3,
   ShieldCheck,
+  Receipt,
   Settings,
   LogOut,
   Menu,
@@ -49,6 +50,12 @@ const navItems = [
     label: 'Laporan',
     icon: BarChart3,
     description: 'Penjualan & kinerja',
+  },
+  {
+    to: '/transaksi',
+    label: 'Transaksi',
+    icon: Receipt,
+    description: 'Riwayat penjualan',
   },
   {
     to: '/persetujuan',
