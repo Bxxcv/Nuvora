@@ -373,11 +373,13 @@ async function writeResource(req, res, supabase, body) {
     || (resource === 'tenants' && action === 'reset_owner_access');
   if (sendsEmail) createServiceClient();
 
-  const { data: result, error } = await supabase.rpc('admin_console_write', {
-    p_resource: resource,
-    p_action: action,
-    p_data: data,
-  });
+  const rpcName = resource === 'billing' && action === 'record_payment'
+    ? 'admin_console_record_payment'
+    : 'admin_console_write';
+  const rpcArgs = rpcName === 'admin_console_record_payment'
+    ? { p_data: data }
+    : { p_resource: resource, p_action: action, p_data: data };
+  const { data: result, error } = await supabase.rpc(rpcName, rpcArgs);
   if (error) throw error;
 
   if (resource === 'users' && action === 'force_logout') {

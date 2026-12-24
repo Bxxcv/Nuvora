@@ -660,7 +660,7 @@ export default function TenantDetailPage() {
                 }`}
               >
                 <div className="font-bold text-slate-900">{p}</div>
-                <div className="text-xs text-slate-500 mt-1">{p === 'Pro' ? `Rp ${planPrices.Pro ?? 0} / bulan` : `Rp ${planPrices.Gratis ?? 0} / bulan`}</div>
+                <div className="text-xs text-slate-500 mt-1">{p === 'Pro' ? `Rp ${planPrices.Pro ?? 0} / tahun` : `Rp ${planPrices.Gratis ?? 0} / tahun`}</div>
               </button>
             ))}
           </div>

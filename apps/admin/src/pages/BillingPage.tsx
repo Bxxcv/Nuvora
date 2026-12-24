@@ -47,8 +47,8 @@ export default function BillingPage() {
   const [amount, setAmount] = useState('');
   const [planPrices, setPlanPrices] = useState<Record<string, number>>({});
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
-  const [periodLabel, setPeriodLabel] = useState('1 Bulan Pro');
-  const [extendDays, setExtendDays] = useState('30');
+  const [periodLabel, setPeriodLabel] = useState('1 Tahun Pro');
+  const [extendDays, setExtendDays] = useState('365');
   const [refNo, setRefNo] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -83,6 +83,23 @@ export default function BillingPage() {
 
   const filteredSubs = statusFilter === 'semua' ? subs : subs.filter((s) => s.status === statusFilter);
 
+  const openPayModal = (sub?: Subscription) => {
+    const chosen = sub || subs.find((s) => String(s.id) === selectedSubId) || subs[0];
+    if (chosen) {
+      setSelectedSubId(String(chosen.id));
+      setAmount(String(Number(chosen.amount_due) || planPrices.Pro || 0));
+    }
+    setPeriodLabel('1 Tahun Pro');
+    setExtendDays('365');
+    setPayModal(true);
+  };
+
+  const handleSelectSub = (id: string) => {
+    setSelectedSubId(id);
+    const chosen = subs.find((s) => String(s.id) === id);
+    if (chosen) setAmount(String(Number(chosen.amount_due) || planPrices.Pro || 0));
+  };
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const sub = subs.find((s) => String(s.id) === selectedSubId);
@@ -96,6 +113,7 @@ export default function BillingPage() {
           subscription_id: sub.id,
           tenant_id: sub.tenant_id,
           tenant_name: sub.tenant_name,
+          plan: 'Pro',
           method,
           amount: Number(amount),
           paid_at: `${paidAt}T09:00:00Z`,
@@ -106,7 +124,7 @@ export default function BillingPage() {
           actor: actorPayload(),
         }),
       });
-      toast(`Pembayaran manual ${sub.tenant_name} berhasil dicatat & masa aktif diperpanjang.`, 'success');
+      toast(`Pembayaran manual ${sub.tenant_name} berhasil dicatat, masa aktif diperpanjang, dan Paket Pro aktif.`, 'success');
       setPayModal(false);
       setRefNo('');
       setNotes('');
@@ -205,7 +223,7 @@ export default function BillingPage() {
             <button onClick={handleExport} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
               <Download className="h-4 w-4" /> Export Laporan
             </button>
-            <button onClick={() => setPayModal(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold">
+            <button onClick={() => openPayModal()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold">
               <Plus className="h-4 w-4" /> Catat Pembayaran Manual
             </button>
           </>
@@ -305,7 +323,7 @@ export default function BillingPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => { setSelectedSubId(String(s.id)); setAmount(String(s.amount_due || planPrices[s.plan] || 0)); setPayModal(true); }}
+                              onClick={() => openPayModal(s)}
                               className="rounded-lg bg-[#EEF3FF] text-[#0047FF] px-2.5 py-1.5 font-semibold"
                             >
                               Bayar
@@ -376,14 +394,17 @@ export default function BillingPage() {
         open={payModal}
         onClose={() => setPayModal(false)}
         title="Catat Pembayaran Manual"
-        subtitle="Verifikasi transfer bank, QRIS statis, atau cash/offline dan perpanjang masa aktif otomatis."
+        subtitle="Verifikasi transfer bank, QRIS statis, atau cash/offline; perpanjang masa aktif dan aktifkan Paket Pro."
       >
         <form onSubmit={handleRecordPayment} className="space-y-3.5">
+          <div className="rounded-xl border border-blue-100 bg-[#EEF3FF] px-3 py-2 text-xs text-slate-700">
+            Paket setelah pembayaran: <strong>Pro</strong> (Rp{planPrices.Pro ?? 399000}/tahun). Paket Pro langsung berlaku di POS dan panel setelah reload.
+          </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Tenant / Langganan *</label>
             <select
               value={selectedSubId}
-              onChange={(e) => setSelectedSubId(e.target.value)}
+              onChange={(e) => handleSelectSub(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
             >
               {subs.map((s) => (
@@ -432,7 +453,7 @@ export default function BillingPage() {
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setPayModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>
             <button type="submit" disabled={busy} className="rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold disabled:opacity-60">
-              {busy ? 'Menyimpan...' : 'Simpan & Perpanjang'}
+              {busy ? 'Menyimpan...' : 'Simpan & Aktifkan Pro'}
             </button>
           </div>
         </form>
