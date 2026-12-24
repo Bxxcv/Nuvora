@@ -110,8 +110,22 @@ textarea.input { height: auto; }
   animation: shimmer 1.45s infinite linear;
 }
 
+.receipt-print-sheet {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 330px;
+  pointer-events: none;
+}
+
 @media print {
   body * { visibility: hidden !important; }
+  .receipt-print-sheet {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+  }
   #receipt-print, #receipt-print * { visibility: visible !important; }
   #receipt-print {
     position: absolute !important;

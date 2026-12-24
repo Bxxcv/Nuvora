@@ -15,6 +15,14 @@ export function formatRibuan(value: string) {
 
 export const parseRibuan = (value: string) => Number(digitsOnly(value)) || 0;
 
+export function isProPlan(plan?: string | null): boolean {
+  return String(plan || '').trim().toLowerCase() === 'pro';
+}
+
+export function planLabel(plan?: string | null): string {
+  return isProPlan(plan) ? 'Pro' : 'Gratis';
+}
+
 export function formatRelativeDate(iso?: string): string {
   if (!iso) return 'Baru saja';
   const date = new Date(iso);

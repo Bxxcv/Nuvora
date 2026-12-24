@@ -95,12 +95,14 @@ export function Tap({
   style = {},
   label,
   disabled = false,
+  accessibilityState,
 }: {
   children: React.ReactNode;
   onPress: () => void;
   style?: ViewStyle | ViewStyle[];
   label?: string;
   disabled?: boolean;
+  accessibilityState?: React.ComponentProps<typeof Pressable>["accessibilityState"];
 }) {
   const reduced = useReducedMotion(),
     [pressed, P] = useState(false),
@@ -109,6 +111,7 @@ export function Tap({
     <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={accessibilityState ?? { disabled }}
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => P(true)}
@@ -374,13 +377,17 @@ export function Note({
   children,
   icon = "info",
   warning = false,
+  alert = false,
 }: {
   children: React.ReactNode;
   icon?: React.ComponentProps<typeof Feather>["name"];
   warning?: boolean;
+  alert?: boolean;
 }) {
   return (
     <View
+      accessibilityRole={alert ? "alert" : undefined}
+      accessibilityLiveRegion={alert ? "polite" : undefined}
       style={{
         flexDirection: "row",
         gap: 10,

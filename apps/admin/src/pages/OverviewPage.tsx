@@ -111,6 +111,8 @@ export default function OverviewPage() {
               ).map((opt) => (
                 <button
                   key={opt.k}
+                  type="button"
+                  aria-pressed={range === opt.k}
                   onClick={() => setRange(opt.k)}
                   className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                     range === opt.k
@@ -127,6 +129,8 @@ export default function OverviewPage() {
                 <i className="bi bi-calendar3 text-slate-400 text-xs" />
                 <input
                   type="date"
+                  name="range_start"
+                  aria-label="Tanggal mulai ringkasan"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="text-xs focus:outline-none"
@@ -134,6 +138,8 @@ export default function OverviewPage() {
                 <span className="text-slate-300">-</span>
                 <input
                   type="date"
+                  name="range_end"
+                  aria-label="Tanggal akhir ringkasan"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="text-xs focus:outline-none"

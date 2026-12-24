@@ -26,6 +26,7 @@ import { angka, diskonLabel, hitungItem, hitungTotal, makeIdempotencyKey, parseR
 import ProductCard from '../components/ProductCard';
 import ProductImage from '../components/ProductImage';
 import ReceiptModal from '../components/ReceiptModal';
+import PaymentSuccessModal from '../components/PaymentSuccessModal';
 import Modal from '../components/Modal';
 import type { CartItem, HeldOrder, PaymentMethod } from '../lib/types';
 
@@ -55,7 +56,7 @@ export default function Kasir() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [verifying, setVerifying] = useState(false);
   const [confirmVerifyOpen, setConfirmVerifyOpen] = useState(false);
-  const [confirmPayOpen, setConfirmPayOpen] = useState(false);
+  const [successTx, setSuccessTx] = useState<import('../lib/types').Transaction | null>(null);
   const [holding, setHolding] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [busyHeldId, setBusyHeldId] = useState<number | null>(null);
@@ -134,10 +135,6 @@ export default function Kasir() {
     return true;
   };
 
-  const handleReviewPayment = () => {
-    if (validateCheckout()) setConfirmPayOpen(true);
-  };
-
   const handleSave = async () => {
     if (saving) return;
     if (!validateCheckout()) return;
@@ -153,23 +150,10 @@ export default function Kasir() {
       });
       checkoutKeyRef.current = null;
       setLastTransaction(created);
-      setConfirmPayOpen(false);
+      setSuccessTx(created);
       clearCart();
       setCustomerName('Pelanggan Umum');
       setCartOpen(false);
-      if (created.payment_status === 'menunggu') {
-        showToast({
-          type: 'info',
-          title: 'Menunggu verifikasi QRIS',
-          message: `${created.invoice} · ${rupiah(created.total)}. Verifikasi setelah dana QRIS diterima; stok belum dikurangi.`,
-        });
-      } else {
-        showToast({
-          type: 'success',
-          title: 'Pembayaran berhasil',
-          message: `${created.invoice} · ${rupiah(created.total)}`,
-        });
-      }
     } catch (e) {
       showError('Pembayaran gagal', e);
     } finally {
@@ -302,6 +286,9 @@ export default function Kasir() {
               inputMode="search"
               enterKeyHint="search"
               autoComplete="off"
+              spellCheck={false}
+              aria-label="Cari produk, kategori, atau SKU"
+              maxLength={80}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -586,7 +573,7 @@ export default function Kasir() {
           )}
 
           <div className="mt-3.5 flex gap-2">
-            <button type="button" onClick={handleReviewPayment} disabled={saving} className="btn-primary flex flex-[1.6] items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-60">
+            <button type="button" onClick={() => void handleSave()} disabled={saving} className="btn-primary flex flex-[1.6] items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-60">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Banknote className="h-4 w-4" />} {saving ? 'Memproses…' : 'Bayar'}
             </button>
             <button type="button" onClick={() => { if (lastTransaction) setReceiptOpen(true); else showToast({ type: 'info', title: 'Belum ada struk', message: 'Simpan transaksi terlebih dahulu untuk mencetak struk.' }); }} className="btn-ghost flex items-center justify-center gap-1.5 px-3 text-[11.5px]">
@@ -680,68 +667,6 @@ export default function Kasir() {
         )}
       </Modal>
       <Modal
-        open={confirmPayOpen}
-        onClose={() => { if (!saving) setConfirmPayOpen(false); }}
-        title="Konfirmasi Pembayaran"
-        subtitle="Periksa pesanan sebelum menyimpan transaksi"
-        width={440}
-        footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirmPayOpen(false)} disabled={saving} className="btn-ghost px-4 disabled:opacity-60">Kembali</button>
-            <button type="button" onClick={() => void handleSave()} disabled={saving} className="btn-primary flex items-center gap-2 px-4 text-xs disabled:opacity-60">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {saving ? 'Memproses…' : 'Konfirmasi & Bayar'}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-3">
-          <div className="max-h-[220px] space-y-2 overflow-y-auto pr-1">
-            {cart.map((item) => {
-              const line = hitungItem(item.product, item.qty);
-              return (
-                <div key={item.product.id} className="flex items-start justify-between gap-3 text-xs">
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold text-slate-800">{item.product.name}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-500">
-                      <span>{item.qty} ×</span>
-                      {line.discount > 0 ? (
-                        <>
-                          <span className="line-through">{rupiah(item.product.price)}</span>
-                          <span className="font-semibold text-rose-600">{rupiah(line.unitNet)}</span>
-                          <span className="rounded bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-600">{diskonLabel(item.product)}</span>
-                        </>
-                      ) : (
-                        <span>{rupiah(item.product.price)}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="shrink-0 font-mono-num font-semibold text-slate-800">{rupiah(line.total)}</div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="space-y-1.5 border-t border-dashed border-slate-200 pt-3 text-xs">
-            <div className="flex justify-between text-slate-500"><span>Subtotal</span><span className="font-mono-num font-semibold text-slate-700">{rupiah(totals.subtotal)}</span></div>
-            {totals.discountAmount > 0 && (
-              <div className="flex justify-between text-slate-500"><span>Diskon Produk</span><span className="font-mono-num font-semibold text-rose-600">-{rupiah(totals.discountAmount)}</span></div>
-            )}
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900"><span>Total</span><span className="font-mono-num">{rupiah(totals.total)}</span></div>
-          </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
-            <div className="flex justify-between"><span className="text-slate-500">Metode</span><span className="font-semibold text-slate-800">{paymentMethod}</span></div>
-            {isCash ? (
-              <>
-                <div className="mt-1.5 flex justify-between"><span className="text-slate-500">Uang diterima</span><span className="font-mono-num font-semibold text-slate-800">{rupiah(cashReceived)}</span></div>
-                <div className="mt-1.5 flex justify-between"><span className="text-slate-500">Kembalian</span><span className="font-mono-num font-bold text-emerald-700">{rupiah(change)}</span></div>
-              </>
-            ) : (
-              <p className="mt-1.5 leading-relaxed text-slate-500">QRIS diverifikasi manual kasir. Stok belum dikurangi sampai dana QRIS diterima dan diverifikasi.</p>
-            )}
-          </div>
-        </div>
-      </Modal>
-      <Modal
         open={confirmVerifyOpen}
         onClose={() => { if (!verifying) setConfirmVerifyOpen(false); }}
         title="Verifikasi Pembayaran QRIS?"
@@ -763,6 +688,16 @@ export default function Kasir() {
           </p>
         </div>
       </Modal>
+      <PaymentSuccessModal
+        key={successTx?.id ?? 'closed'}
+        open={Boolean(successTx)}
+        transaction={successTx}
+        onClose={() => setSuccessTx(null)}
+        onViewReceipt={() => {
+          setSuccessTx(null);
+          setReceiptOpen(true);
+        }}
+      />
       <ReceiptModal open={receiptOpen} onClose={() => setReceiptOpen(false)} transaction={lastTransaction} />
     </div>
   );

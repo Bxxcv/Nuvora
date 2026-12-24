@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -40,14 +40,32 @@ export default function LoginGate({
     message: string;
     action: string;
   } | null>(null);
+  const passwordInput = useRef<TextInput>(null);
 
   const submit = async () => {
     if (busy) return;
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
       setError({
         title: "Isian belum lengkap",
         message: "Email dan kata sandi wajib diisi.",
-        action: "Lengkapi isian lalu coba lagi. (LOGIN-01)",
+        action: "Lengkapi email dan kata sandi lalu coba lagi. (LOGIN-01)",
+      });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+      setError({
+        title: "Format email belum sesuai",
+        message: "Email harus memakai format nama@usahaku.id.",
+        action: "Periksa kembali email yang dibuat Pemilik lalu coba lagi. (LOGIN-01)",
+      });
+      return;
+    }
+    if (password.length < 6 || password.length > 72) {
+      setError({
+        title: "Kata sandi belum sesuai",
+        message: "Kata sandi harus 6–72 karakter.",
+        action: "Periksa kembali kata sandi dari Pemilik lalu coba lagi. (LOGIN-01)",
       });
       return;
     }
@@ -55,7 +73,7 @@ export default function LoginGate({
     setError(null);
     try {
       const { error: authError } = await getSupabase().auth.signInWithPassword({
-        email: email.trim(),
+        email: cleanEmail,
         password,
       });
       if (authError) {
@@ -117,10 +135,18 @@ export default function LoginGate({
                 Email
               </T>
               <TextInput
+                accessibilityLabel="Email akun"
+                accessibilityHint="Masukkan email yang dibuat Pemilik usaha."
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(value) => { setEmail(value); setError(null); }}
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
                 keyboardType="email-address"
+                inputMode="email"
+                maxLength={254}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInput.current?.focus()}
                 placeholder="nama@usahaku.id"
                 placeholderTextColor="#9aa3b2"
                 style={inputStyle}
@@ -132,9 +158,18 @@ export default function LoginGate({
               </T>
               <View style={{ position: "relative", justifyContent: "center" }}>
                 <TextInput
+                  ref={passwordInput}
+                  accessibilityLabel="Kata sandi akun"
+                  accessibilityHint="Kata sandi sensitif terhadap huruf besar dan kecil."
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(value) => { setPassword(value); setError(null); }}
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  maxLength={72}
+                  returnKeyType="done"
+                  onSubmitEditing={() => void submit()}
                   placeholder="Masukkan kata sandi"
                   placeholderTextColor="#9aa3b2"
                   style={{ ...inputStyle, paddingRight: 46 }}
@@ -142,6 +177,7 @@ export default function LoginGate({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  accessibilityState={{ selected: showPassword }}
                   onPress={() => setShowPassword((v) => !v)}
                   style={{ position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center" }}
                 >
@@ -151,6 +187,8 @@ export default function LoginGate({
             </View>
             {error && (
               <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
                 style={{
                   backgroundColor: "#fef2f2",
                   borderRadius: 12,

@@ -944,8 +944,12 @@ export default function Workspace({
           >
             <Icon name="search" color={t.sub} />
             <TextInput
+              accessibilityLabel="Cari tanggal atau hari"
               value={query}
               onChangeText={Q}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={80}
               returnKeyType="search"
               placeholder="Cari tanggal atau hari…"
               placeholderTextColor={t.sub}
@@ -968,6 +972,7 @@ export default function Workspace({
               {["Semua", "Tepat waktu", "Terlambat"].map((x) => (
                 <Tap
                   key={x}
+                  accessibilityState={{ selected: x === filter }}
                   onPress={() => F(x)}
                   style={{
                     paddingHorizontal: 12,

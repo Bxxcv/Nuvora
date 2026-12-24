@@ -1198,8 +1198,12 @@ function Application({
             </T>
             <TextInput
               accessibilityLabel="Nama tampilan"
+              accessibilityHint="Nama ini tampil di beranda aplikasi. Isi 2 sampai 35 karakter."
               value={draft}
-              onChangeText={D}
+              onChangeText={(value) => { D(value); PE(""); }}
+              autoComplete="name"
+              autoCapitalize="words"
+              autoCorrect={false}
               maxLength={35}
               returnKeyType="done"
               style={{
@@ -1244,7 +1248,7 @@ function Application({
               </View>
               <Icon name="chevron-right" size={14} color={t.sub} />
             </Tap>
-            {!!profileError && <Note warning>{profileError}</Note>}
+            {!!profileError && <Note warning alert>{profileError}</Note>}
             <Button
               title="Simpan perubahan"
               icon="check"
@@ -1252,18 +1256,23 @@ function Application({
               busy={savingProfile}
               onPress={async () => {
                 if (savingProfile) return;
+                const cleanName = draft.trim();
+                if (cleanName.length < 2) {
+                  PE("Nama tampilan wajib diisi 2–35 karakter. Perbaiki nama lalu simpan kembali. (SYS-00)");
+                  return;
+                }
                 setSavingProfile(true);
                 PE("");
                 try {
                   await AsyncStorage.setMany({
-                    "nuvora.name": draft.trim(),
+                    "nuvora.name": cleanName,
                     "nuvora.avatar": draftAvatar,
                   });
-                  N(draft.trim());
+                  N(cleanName);
                   setAvatarId(draftAvatar);
                   close();
                 } catch {
-                  PE("Profil belum tersimpan. Coba lagi.");
+                  PE("Profil belum tersimpan. Periksa penyimpanan perangkat lalu coba lagi. (SYNC-01)");
                 } finally {
                   setSavingProfile(false);
                 }

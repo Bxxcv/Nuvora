@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { apiFetch, ApiRequestError } from '../lib/api';
+import { isProPlan } from '../lib/format';
+import { cleanText, formatPhoneID, isValidPhoneID } from '../lib/validation';
 import { useAuth } from '../contexts/AuthContext';
 import { PengaturanSkeleton } from '../components/Skeletons';
 import ErrorBanner from '../components/ErrorBanner';
@@ -74,7 +76,8 @@ export default function PengaturanPage() {
     setError(null);
     setSuccessMsg(null);
 
-    if (!outletName.trim()) {
+    const name = cleanText(outletName);
+    if (!name) {
       setError({
         code: 'VAL-01',
         title: 'Nama Outlet Wajib Diisi',
@@ -83,11 +86,11 @@ export default function PengaturanPage() {
       });
       return;
     }
-    if (outletPhone.trim().length < 8 || outletPhone.trim().length > 30) {
+    if (!isValidPhoneID(outletPhone)) {
       setError({
         code: 'VAL-01',
         title: 'Nomor Telepon Outlet Tidak Valid',
-        message: 'Nomor telepon outlet harus terdiri dari 8 sampai 30 karakter.',
+        message: 'Gunakan 8–15 digit angka, boleh diawali 08 atau +62. Huruf tidak diperbolehkan.',
         action: 'Periksa kembali nomor telepon outlet pada formulir lalu simpan.',
       });
       return;
@@ -100,10 +103,10 @@ export default function PengaturanPage() {
         {
           method: 'PUT',
           body: JSON.stringify({
-            outlet_name: outletName,
-            outlet_address: outletAddress,
+            outlet_name: name,
+            outlet_address: outletAddress.trim(),
             outlet_phone: outletPhone,
-            receipt_info: receiptInfo,
+            receipt_info: receiptInfo.trim(),
           }),
         }
       );
@@ -129,10 +132,23 @@ export default function PengaturanPage() {
     );
   }
 
+  const isPro = isProPlan(packageInfo.nama_paket);
   const quotaPct = Math.min(
     100,
     Math.round((packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100)
   );
+  const planFeatures = isPro
+    ? [
+        'Hingga 10 pengguna (termasuk Pemilik)',
+        'Laporan penjualan lengkap & analitik',
+        'Ekspor CSV laporan & riwayat transaksi',
+        'Katalog melebihi batas 1.000 produk Gratis',
+      ]
+    : [
+        'Hingga 5 pengguna (termasuk Pemilik)',
+        'Kasir, produk, stok, struk & absensi',
+        'Ringkasan usaha di Panel Merchant',
+      ];
 
   return (
     <div className="space-y-6">
@@ -173,6 +189,7 @@ export default function PengaturanPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
           onSubmit={handleSaveOutlet}
+          noValidate
           className="lg:col-span-7 rounded-3xl border border-blue-100/90 bg-white p-6 shadow-xs space-y-5"
         >
           <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
@@ -188,7 +205,7 @@ export default function PengaturanPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+            <label htmlFor="outlet-name" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
               Nama Outlet
             </label>
             <div className="relative">
@@ -197,9 +214,12 @@ export default function PengaturanPage() {
                 strokeWidth={1.75}
               />
               <input
+                id="outlet-name"
+                name="outlet_name"
                 type="text"
                 value={outletName}
                 required
+                autoComplete="organization"
                 maxLength={120}
                 onChange={(e) => setOutletName(e.target.value)}
                 placeholder="Contoh: Kopi Nuvora - Kemang"
@@ -209,7 +229,7 @@ export default function PengaturanPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+            <label htmlFor="outlet-address" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
               Alamat Lengkap
             </label>
             <div className="relative">
@@ -218,8 +238,11 @@ export default function PengaturanPage() {
                 strokeWidth={1.75}
               />
               <textarea
+                id="outlet-address"
+                name="outlet_address"
                 rows={3}
                 value={outletAddress}
+                autoComplete="street-address"
                 maxLength={500}
                 onChange={(e) => setOutletAddress(e.target.value)}
                 placeholder="Jl. Kemang Raya No. 28, Jakarta Selatan"
@@ -229,40 +252,46 @@ export default function PengaturanPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+            <label htmlFor="outlet-phone" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
               Nomor Telepon Outlet
             </label>
             <div className="relative">
               <Phone
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400"
                 strokeWidth={1.75}
               />
               <input
-                type="text"
-                value={outletPhone}
+                id="outlet-phone"
+                name="outlet_phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={formatPhoneID(outletPhone)}
                 required
-                minLength={8}
-                maxLength={30}
-                onChange={(e) => setOutletPhone(e.target.value)}
+                maxLength={19}
+                aria-describedby="outlet-phone-help"
+                onChange={(e) => setOutletPhone(formatPhoneID(e.target.value))}
                 placeholder="0812-3456-7890"
                 className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12"
               />
-              <p className="mt-1.5 text-[11px] text-[#526082]">
-                Wajib diisi, minimal 8 digit agar tercetak pada struk pelanggan.
-              </p>
             </div>
+            <p id="outlet-phone-help" className="mt-1.5 text-[11px] text-[#526082]">
+              8–15 digit angka, otomatis diformat. Nomor ini tercetak pada struk pelanggan.
+            </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+            <label htmlFor="receipt-info" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
               Informasi Struk (Catatan Bawah)
             </label>
             <div className="relative">
               <ReceiptText
-                className="absolute left-3.5 top-3 h-4.5 w-4.5 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-3 h-4.5 w-4.5 text-slate-400"
                 strokeWidth={1.75}
               />
               <textarea
+                id="receipt-info"
+                name="receipt_info"
                 rows={3}
                 value={receiptInfo}
                 maxLength={500}
@@ -294,20 +323,22 @@ export default function PengaturanPage() {
             transition={{ delay: 0.1 }}
             className="rounded-3xl border border-blue-100 bg-white p-6 shadow-xs space-y-4"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#013EFB] text-white">
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${isPro ? 'bg-emerald-600' : 'bg-[#013EFB]'}`}>
                   <Crown className="h-5 w-5" strokeWidth={1.75} />
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#0B1536]">
-                    Paket {packageInfo.nama_paket}
+                    {isPro ? 'Akun Premium' : 'Paket Gratis'}
                   </h2>
-                  <p className="text-xs text-[#526082]">Langganan Panel Merchant</p>
+                  <p className="text-xs text-[#526082]">
+                    {isPro ? 'Paket Pro • akun berbayar' : 'Paket dasar • belum berlangganan'}
+                  </p>
                 </div>
               </div>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-                Aktif
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${isPro ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                {isPro ? 'Pro Aktif' : 'Belum Berlangganan'}
               </span>
             </div>
 
@@ -321,37 +352,37 @@ export default function PengaturanPage() {
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white">
                 <div
                   style={{ width: `${quotaPct}%` }}
-                  className="h-full rounded-full bg-[#013EFB] transition-all duration-500"
+                  className={`h-full rounded-full transition-all duration-500 ${isPro ? 'bg-emerald-600' : 'bg-[#013EFB]'}`}
                 />
               </div>
               <p className="text-[11px] text-[#526082]">
-                Paket Gratis mendukung 5 pengguna, sedangkan Paket Pro mendukung hingga 10 pengguna.
+                {isPro
+                  ? 'Paket Pro aktif mendukung hingga 10 pengguna, laporan lengkap, dan ekspor CSV.'
+                  : 'Paket Gratis mendukung 5 pengguna. Upgrade ke Pro untuk 10 pengguna, laporan lengkap, dan ekspor CSV.'}
               </p>
             </div>
 
             <ul className="space-y-2 text-xs text-[#526082]">
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#013EFB]" strokeWidth={2} />
-                <span>Akses penuh Panel Merchant untuk Pemilik</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#013EFB]" strokeWidth={2} />
-                <span>Pengaturan izin Supervisor Absensi</span>
-              </li>
+              {planFeatures.map((feature) => (
+                <li key={feature} className="flex items-start gap-2">
+                  <Check className={`mt-0.5 h-4 w-4 shrink-0 ${isPro ? 'text-emerald-600' : 'text-[#013EFB]'}`} strokeWidth={2} />
+                  <span>{feature}</span>
+                </li>
+              ))}
             </ul>
 
-            {packageInfo.nama_paket !== 'Pro' ? (
+            {!isPro ? (
               <button
                 type="button"
                 onClick={() => setUpgradeOpen(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0032CC] transition-all cursor-pointer"
               >
-                Lihat Paket Pro
+                Lihat Fitur Paket Pro
                 <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
               </button>
             ) : (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-center text-xs font-bold text-emerald-700">
-                Anda sudah menggunakan paket tertinggi (Nuvora Pro — 10 Pengguna).
+                Akun Premium aktif — fitur Paket Pro sudah terbuka untuk usaha ini.
               </div>
             )}
           </motion.div>

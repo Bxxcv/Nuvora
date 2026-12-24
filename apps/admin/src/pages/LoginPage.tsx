@@ -70,7 +70,7 @@ export default function LoginPage() {
     setInfo('');
     clearSessionExpiredMsg();
     if (!email.trim() || !password) {
-      setError('Email dan kata sandi wajib diisi.');
+      setError('Email dan kata sandi wajib diisi. Lengkapi kedua kolom lalu coba masuk kembali.');
       return;
     }
     setSubmitting(true);
@@ -94,6 +94,10 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setInfo('');
+    if (!email.trim()) {
+      setError('Email admin wajib diisi. Tulis email terdaftar lalu kirim ulang tautan.');
+      return;
+    }
     setSubmitting(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -120,11 +124,11 @@ export default function LoginPage() {
     setError('');
     setInfo('');
     if (newPass.length < 8) {
-      setError('Kata sandi baru minimal 8 karakter.');
+      setError('Kata sandi baru minimal 8 karakter. Tulis kata sandi yang lebih panjang lalu simpan kembali.');
       return;
     }
     if (newPass !== confirmPass) {
-      setError('Konfirmasi kata sandi tidak cocok.');
+      setError('Konfirmasi kata sandi tidak cocok. Ketik ulang kata sandi yang sama pada kedua kolom.');
       return;
     }
     setSubmitting(true);
@@ -231,7 +235,7 @@ export default function LoginPage() {
                 </div>
 
                 {lockedUntil && countdown && (
-                  <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">
+                  <div role="alert" className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">
                     <Lock className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
                     <div>
                       <div className="font-bold">Akun Terkunci Sementara</div>
@@ -244,26 +248,36 @@ export default function LoginPage() {
                 )}
 
                 {error && (
-                  <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                  <div id="admin-login-error" role="alert" className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                     {error}
                   </div>
                 )}
 
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={handleLogin} noValidate className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Admin</label>
+                    <label htmlFor="admin-login-email" className="block text-xs font-semibold text-slate-700 mb-1.5">Email Admin</label>
                     <input
+                      id="admin-login-email"
+                      name="email"
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      maxLength={254}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); setError(''); }}
                       placeholder="admin@nuvora.id"
                       required
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? 'admin-login-error' : undefined}
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
                     />
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-slate-700">Kata Sandi</label>
+                      <label htmlFor="admin-login-password" className="text-xs font-semibold text-slate-700">Kata Sandi</label>
                       <button
                         type="button"
                         onClick={() => { setError(''); setInfo(''); setMode('forgot'); }}
@@ -274,16 +288,28 @@ export default function LoginPage() {
                     </div>
                     <div className="relative">
                       <input
+                        id="admin-login-password"
+                        name="password"
                         type={showPass ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        enterKeyHint="done"
+                        maxLength={72}
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => { setPassword(e.target.value); setError(''); }}
                         placeholder="••••••••"
                         required
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={error ? 'admin-login-error' : undefined}
                         className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPass((v) => !v)}
+                        aria-label={showPass ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                        aria-pressed={showPass}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                       >
                         {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -307,6 +333,7 @@ export default function LoginPage() {
             {mode === 'forgot' && (
               <>
                 <button
+                  type="button"
                   onClick={() => { setError(''); setInfo(''); setMode('login'); }}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-4"
                 >
@@ -318,24 +345,35 @@ export default function LoginPage() {
                     Masukkan email Super Admin terdaftar. Kami akan mengirim tautan atur password baru.
                   </p>
                 </div>
-                {error && <div className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{error}</div>}
+                {error && <div role="alert" className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{error}</div>}
                 {info && (
-                  <div className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs text-emerald-800 flex items-start gap-2">
+                  <div role="status" className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs text-emerald-800 flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
                     <div>
                       <p>{info}</p>
                     </div>
                   </div>
                 )}
-                <form onSubmit={handleForgot} className="space-y-4">
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="superadmin@nuvora.id"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
-                  />
+                <form onSubmit={handleForgot} noValidate className="space-y-4">
+                  <div>
+                    <label htmlFor="admin-forgot-email" className="block text-xs font-semibold text-slate-700 mb-1.5">Email Admin Terdaftar</label>
+                    <input
+                      id="admin-forgot-email"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="send"
+                      required
+                      maxLength={254}
+                      value={email}
+                      onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                      placeholder="superadmin@nuvora.id"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
+                    />
+                  </div>
                   <button
                     type="submit"
                     disabled={submitting}
@@ -351,6 +389,7 @@ export default function LoginPage() {
             {mode === 'reset' && (
               <>
                 <button
+                  type="button"
                   onClick={() => { setError(''); setInfo(''); setMode('login'); }}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-4"
                 >
@@ -363,26 +402,50 @@ export default function LoginPage() {
                 <p className="text-xs text-slate-500 mt-1 mb-5">
                   Buat kata sandi kuat minimal 8 karakter dengan kombinasi huruf, angka, dan simbol.
                 </p>
-                {error && <div className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{error}</div>}
-                {info && <div className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">{info}</div>}
-                <form onSubmit={handleResetConfirm} className="space-y-4">
+                {error && <div id="admin-reset-error" role="alert" className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{error}</div>}
+                {info && <div role="status" className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">{info}</div>}
+                <form onSubmit={handleResetConfirm} noValidate className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password Baru</label>
+                    <label htmlFor="admin-new-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Password Baru</label>
                     <input
+                      id="admin-new-password"
+                      name="new_password"
                       type="password"
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      required
+                      minLength={8}
+                      maxLength={72}
                       value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
+                      onChange={(e) => { setNewPass(e.target.value); setError(''); }}
                       placeholder="Minimal 8 karakter"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? 'admin-reset-error' : undefined}
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Konfirmasi Password Baru</label>
+                    <label htmlFor="admin-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1.5">Konfirmasi Password Baru</label>
                     <input
+                      id="admin-confirm-password"
+                      name="confirm_password"
                       type="password"
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      required
+                      minLength={8}
+                      maxLength={72}
                       value={confirmPass}
-                      onChange={(e) => setConfirmPass(e.target.value)}
+                      onChange={(e) => { setConfirmPass(e.target.value); setError(''); }}
                       placeholder="Ulangi password baru"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? 'admin-reset-error' : undefined}
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
                     />
                   </div>
@@ -413,6 +476,7 @@ export default function LoginPage() {
                   Jika Anda pemilik usaha, silakan masuk melalui panel Pemilik Toko Nuvora.
                 </div>
                 <button
+                  type="button"
                   onClick={() => { setMode('login'); setError(''); }}
                   className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm py-2.5"
                 >

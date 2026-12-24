@@ -126,6 +126,7 @@ export default function SystemHealthPage() {
         subtitle="Pantau ketersediaan API, database, sinkronisasi, backup, storage, error rate, versi aplikasi, dan insiden."
         actions={
           <button
+            type="button"
             onClick={loadData}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
@@ -176,8 +177,14 @@ export default function SystemHealthPage() {
                 <h2 className="text-sm font-bold text-slate-900">Maintenance Mode Platform</h2>
                 <StatusBadge status={maint.maintenance_mode ? 'warning' : 'aktif'} label={maint.maintenance_mode ? 'Aktif' : 'Normal'} />
               </div>
+              <label htmlFor="maintenance-message-draft" className="sr-only">Pesan banner pemeliharaan</label>
               <input
+                id="maintenance-message-draft"
+                name="maintenance_message_draft"
                 type="text"
+                maxLength={500}
+                autoComplete="off"
+                enterKeyHint="done"
                 value={maintMsgDraft}
                 onChange={(e) => setMaintMsgDraft(e.target.value)}
                 placeholder="Pesan banner pemeliharaan untuk seluruh panel..."
@@ -185,6 +192,7 @@ export default function SystemHealthPage() {
               />
             </div>
             <button
+              type="button"
               onClick={() => setConfirmMaint(true)}
               className={`rounded-xl px-4 py-2.5 text-xs font-bold text-white shrink-0 ${maint.maintenance_mode ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700'}`}
             >
@@ -263,6 +271,7 @@ export default function SystemHealthPage() {
                   </div>
                   {inc.status !== 'terselesaikan' && (
                     <button
+                      type="button"
                       onClick={() => handleResolveIncident(inc.id)}
                       className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-1.5 font-semibold shrink-0"
                     >

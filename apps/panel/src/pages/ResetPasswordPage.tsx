@@ -134,7 +134,7 @@ export default function ResetPasswordPage() {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div>
               <h1 className="font-display text-xl font-bold text-[#0B1536]">
                 Buat Kata Sandi Baru
@@ -147,7 +147,7 @@ export default function ResetPasswordPage() {
             {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+              <label htmlFor="reset-new-password" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                 Kata Sandi Baru
               </label>
               <div className="relative">
@@ -156,17 +156,28 @@ export default function ResetPasswordPage() {
                   strokeWidth={1.75}
                 />
                 <input
+                  id="reset-new-password"
+                  name="new_password"
                   type="password"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  required
+                  minLength={6}
+                  maxLength={72}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
+                  aria-invalid={Boolean(error)}
                   className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+              <label htmlFor="reset-confirm-password" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                 Ulangi Kata Sandi Baru
               </label>
               <div className="relative">
@@ -175,10 +186,21 @@ export default function ResetPasswordPage() {
                   strokeWidth={1.75}
                 />
                 <input
+                  id="reset-confirm-password"
+                  name="confirm_password"
                   type="password"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  required
+                  minLength={6}
+                  maxLength={72}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ketik ulang kata sandi baru"
+                  aria-invalid={Boolean(error)}
                   className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12"
                 />
               </div>

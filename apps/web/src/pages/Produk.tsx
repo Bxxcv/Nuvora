@@ -105,23 +105,23 @@ export default function Produk() {
       ? parseRibuan(discountRaw)
       : discountRaw === '' ? 0 : Number(discountRaw.replace(',', '.'));
     const stock = Number(form.stock);
-    if (!name) e.name = 'Nama produk wajib diisi';
-    else if (name.length > 80) e.name = 'Nama produk maksimal 80 karakter';
-    if (form.sku.trim().length > 40) e.sku = 'SKU maksimal 40 karakter';
-    if (!form.category || !categories.some((c) => c.name === form.category)) e.category = 'Pilih kategori yang tersedia';
-    if (!form.price || !Number.isFinite(price) || price <= 0) e.price = 'Harga harus lebih dari 0';
-    else if (price > MAX_PRICE) e.price = 'Harga terlalu besar';
+    if (!name) e.name = 'Nama produk wajib diisi. Lengkapi kolom Nama Produk lalu simpan.';
+    else if (name.length > 80) e.name = 'Nama produk maksimal 80 karakter. Pendekkan nama lalu simpan.';
+    if (form.sku.trim().length > 40) e.sku = 'SKU maksimal 40 karakter. Pendekkan kode lalu simpan.';
+    if (!form.category || !categories.some((c) => c.name === form.category)) e.category = 'Pilih kategori yang tersedia atau tambah kategori baru.';
+    if (!form.price || !Number.isFinite(price) || price <= 0) e.price = 'Harga jual harus lebih dari 0. Isi angka harga lalu simpan.';
+    else if (price > MAX_PRICE) e.price = 'Harga jual terlalu besar. Turunkan angka harga lalu simpan.';
     if (form.discountType === 'nominal') {
-      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) e.discount = 'Diskon nominal hanya boleh angka';
-      else if (!Number.isFinite(discount) || discount < 0) e.discount = 'Diskon nominal tidak boleh negatif';
-      else if (discount > MAX_PRICE) e.discount = 'Diskon terlalu besar';
-      else if (Number.isFinite(price) && price > 0 && discount > price) e.discount = 'Diskon tidak boleh melebihi harga jual';
+      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) e.discount = 'Diskon nominal hanya boleh angka bulat. Perbaiki angka diskon lalu simpan.';
+      else if (!Number.isFinite(discount) || discount < 0) e.discount = 'Diskon nominal tidak boleh negatif. Isi 0 atau angka positif lalu simpan.';
+      else if (discount > MAX_PRICE) e.discount = 'Diskon nominal terlalu besar. Turunkan angka diskon lalu simpan.';
+      else if (Number.isFinite(price) && price > 0 && discount > price) e.discount = 'Diskon tidak boleh melebihi harga jual. Turunkan diskon atau naikkan harga.';
     } else if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
-      e.discount = 'Diskon harus antara 0 sampai 100%';
+      e.discount = 'Diskon persen harus antara 0 sampai 100. Perbaiki angka diskon lalu simpan.';
     }
-    if (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) e.stock = 'Stok harus bilangan bulat 0 atau lebih';
-    else if (stock > MAX_STOCK) e.stock = 'Stok terlalu besar';
-    if (form.unit.trim().length > 20) e.unit = 'Satuan maksimal 20 karakter';
+    if (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) e.stock = 'Stok harus bilangan bulat 0 atau lebih. Isi stok yang benar lalu simpan.';
+    else if (stock > MAX_STOCK) e.stock = 'Stok terlalu besar. Turunkan jumlah stok lalu simpan.';
+    if (form.unit.trim().length > 20) e.unit = 'Satuan maksimal 20 karakter. Pendekkan satuan lalu simpan.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -245,7 +245,10 @@ export default function Produk() {
     finally { setSavingCategory(false); }
   };
 
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setErrors((prev) => (prev[k] ? { ...prev, [k]: '' } : prev));
+  };
   const categoryOptions = categories.map((c) => c.name);
 
   return (
@@ -271,6 +274,8 @@ export default function Produk() {
                 inputMode="search"
                 enterKeyHint="search"
                 autoComplete="off"
+                aria-label="Cari produk"
+                maxLength={80}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama produk atau SKU..."
@@ -409,15 +414,15 @@ export default function Produk() {
         footer={
           <div className="flex justify-end gap-2">
             <button type="button" onClick={closeModal} disabled={saving || uploading} className="btn-ghost px-4 disabled:opacity-60">Batal</button>
-            <button type="button" onClick={() => void handleSubmit()} disabled={saving || uploading} className="btn-primary px-4 disabled:opacity-60">{uploading ? 'Mengunggah foto…' : saving ? 'Menyimpan…' : 'Simpan Produk'}</button>
+            <button type="submit" form="product-form" disabled={saving || uploading} className="btn-primary px-4 disabled:opacity-60">{uploading ? 'Mengunggah foto…' : saving ? 'Menyimpan…' : 'Simpan Produk'}</button>
           </div>
         }
       >
-        <div className="space-y-4">
+        <form id="product-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }} className="space-y-4">
           <div>
             <label className="form-label" htmlFor="product-name">Nama Produk <span className="text-rose-500">*</span></label>
-            <input id="product-name" type="text" autoComplete="off" autoCapitalize="words" enterKeyHint="next" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="Contoh: Kopi Susu Gula Aren" className={`input ${errors.name ? 'border-rose-300' : ''}`} />
-            {errors.name && <p className="form-error">{errors.name}</p>}
+            <input id="product-name" name="name" type="text" required autoComplete="off" autoCapitalize="words" enterKeyHint="next" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="Contoh: Kopi Susu Gula Aren" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'product-name-error' : undefined} className={`input ${errors.name ? 'border-rose-300' : ''}`} />
+            {errors.name && <p id="product-name-error" role="alert" className="form-error">{errors.name}</p>}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -435,6 +440,8 @@ export default function Produk() {
                 <div>
                   <div className="flex gap-1.5">
                     <input
+                      id="new-category"
+                      name="new_category"
                       value={newCategory}
                       onChange={(e) => { setNewCategory(e.target.value); setCategoryError(''); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleAddCategory(); } if (e.key === 'Escape') setAddingCategory(false); }}
@@ -445,6 +452,8 @@ export default function Produk() {
                       placeholder="Nama kategori baru"
                       maxLength={40}
                       aria-label="Nama kategori baru"
+                      aria-invalid={Boolean(categoryError)}
+                      aria-describedby={categoryError ? 'new-category-error' : undefined}
                       className={`input h-9 min-w-0 flex-1 text-xs ${categoryError ? 'border-rose-300' : ''}`}
                       autoFocus
                     />
@@ -453,23 +462,23 @@ export default function Produk() {
                     </button>
                     <button type="button" onClick={() => setAddingCategory(false)} className="btn-ghost shrink-0 px-2 text-[11px]">Batal</button>
                   </div>
-                  {categoryError && <p className="form-error">{categoryError}</p>}
+                  {categoryError && <p id="new-category-error" role="alert" className="form-error">{categoryError}</p>}
                 </div>
               ) : (
                 <div className="relative">
-                  <select id="product-category" value={form.category} onChange={(e) => set('category', e.target.value)} className={`input appearance-none pr-8 ${errors.category ? 'border-rose-300' : ''}`}>
+                  <select id="product-category" name="category" value={form.category} onChange={(e) => set('category', e.target.value)} aria-invalid={Boolean(errors.category)} className={`input appearance-none pr-8 ${errors.category ? 'border-rose-300' : ''}`}>
                     {!categoryOptions.length && <option value="">Belum ada kategori</option>}
                     {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 </div>
               )}
-              {errors.category && <p className="form-error">{errors.category}</p>}
+              {errors.category && <p role="alert" className="form-error">{errors.category}</p>}
             </div>
             <div>
               <label className="form-label" htmlFor="product-sku">SKU / Kode</label>
-              <input id="product-sku" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next" value={form.sku} onChange={(e) => set('sku', e.target.value)} maxLength={40} placeholder="Otomatis jika kosong" className={`input ${errors.sku ? 'border-rose-300' : ''}`} />
-              {errors.sku && <p className="form-error">{errors.sku}</p>}
+              <input id="product-sku" name="sku" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next" value={form.sku} onChange={(e) => set('sku', e.target.value)} maxLength={40} placeholder="Otomatis jika kosong" aria-invalid={Boolean(errors.sku)} aria-describedby={errors.sku ? 'product-sku-error' : undefined} className={`input ${errors.sku ? 'border-rose-300' : ''}`} />
+              {errors.sku && <p id="product-sku-error" role="alert" className="form-error">{errors.sku}</p>}
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -479,6 +488,7 @@ export default function Produk() {
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
                 <input
                   id="product-price"
+                  name="price"
                   type="text"
                   inputMode="numeric"
                   enterKeyHint="next"
@@ -488,12 +498,13 @@ export default function Produk() {
                   disabled={priceLocked}
                   title={priceLocked ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
                   placeholder="18.000"
-                  aria-label="Harga jual rupiah"
+                  aria-invalid={Boolean(errors.price)}
+                  aria-describedby={errors.price ? 'product-price-error' : priceLocked ? 'product-price-help' : undefined}
                   className={`input input-prefix font-mono-num disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.price ? 'border-rose-300' : ''}`}
                 />
               </div>
-              {errors.price && <p className="form-error">{errors.price}</p>}
-              {priceLocked && <p className="mt-1 text-[10.5px] text-slate-400">Harga dan diskon hanya dapat diubah oleh pemilik.</p>}
+              {errors.price && <p id="product-price-error" role="alert" className="form-error">{errors.price}</p>}
+              {priceLocked && <p id="product-price-help" className="mt-1 text-[10.5px] text-slate-400">Harga dan diskon hanya dapat diubah oleh pemilik.</p>}
             </div>
             <div>
               <label className="form-label" htmlFor="product-discount">Diskon Produk</label>
@@ -522,31 +533,43 @@ export default function Produk() {
                   {form.discountType === 'nominal' && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>}
                   <input
                     id="product-discount"
+                    name="discount"
                     type="text"
                     inputMode={form.discountType === 'nominal' ? 'numeric' : 'decimal'}
                     enterKeyHint="next"
                     autoComplete="off"
+                    maxLength={20}
                     value={form.discountType === 'nominal' ? formatRibuan(form.discount) : form.discount}
-                    onChange={(e) => set('discount', form.discountType === 'nominal' ? digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') : e.target.value)}
+                    onChange={(e) => {
+                      if (form.discountType === 'nominal') {
+                        set('discount', digitsOnly(e.target.value).replace(/^0+(?=\d)/, ''));
+                        return;
+                      }
+                      const cleaned = e.target.value.replace(',', '.').replace(/[^\d.]/g, '');
+                      const [whole, ...decimals] = cleaned.split('.');
+                      set('discount', decimals.length ? `${whole}.${decimals.join('').slice(0, 2)}` : whole);
+                    }}
                     disabled={priceLocked}
                     placeholder="0"
                     aria-label={form.discountType === 'nominal' ? 'Diskon produk dalam rupiah per unit' : 'Diskon produk dalam persen'}
+                    aria-invalid={Boolean(errors.discount)}
+                    aria-describedby={errors.discount ? 'product-discount-error' : 'product-discount-help'}
                     className={`input font-mono-num ${form.discountType === 'nominal' ? 'input-prefix' : 'pr-8'} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.discount ? 'border-rose-300' : ''}`}
                   />
                   {form.discountType === 'percent' && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>}
                 </div>
               </div>
-              {errors.discount ? <p className="form-error">{errors.discount}</p> : <p className="mt-1 text-[10.5px] text-slate-400">0 = tanpa diskon. Diskon {form.discountType === 'nominal' ? 'rupiah per unit' : 'persen'} otomatis diterapkan saat produk dipilih di Kasir.</p>}
+              {errors.discount ? <p id="product-discount-error" role="alert" className="form-error">{errors.discount}</p> : <p id="product-discount-help" className="mt-1 text-[10.5px] text-slate-400">0 = tanpa diskon. Diskon {form.discountType === 'nominal' ? 'rupiah per unit' : 'persen'} otomatis diterapkan saat produk dipilih di Kasir.</p>}
             </div>
             <div>
               <label className="form-label" htmlFor="product-stock">Stok <span className="text-rose-500">*</span></label>
-              <input id="product-stock" type="number" inputMode="numeric" min={0} step={1} enterKeyHint="next" autoComplete="off" value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" className={`input font-mono-num ${errors.stock ? 'border-rose-300' : ''}`} />
-              {errors.stock && <p className="form-error">{errors.stock}</p>}
+              <input id="product-stock" name="stock" type="number" inputMode="numeric" min={0} max={MAX_STOCK} step={1} enterKeyHint="next" autoComplete="off" value={form.stock} onChange={(e) => set('stock', e.target.value)} placeholder="50" aria-invalid={Boolean(errors.stock)} aria-describedby={errors.stock ? 'product-stock-error' : undefined} className={`input font-mono-num ${errors.stock ? 'border-rose-300' : ''}`} />
+              {errors.stock && <p id="product-stock-error" role="alert" className="form-error">{errors.stock}</p>}
             </div>
             <div>
               <label className="form-label" htmlFor="product-unit">Satuan</label>
-              <input id="product-unit" type="text" autoComplete="off" autoCapitalize="none" enterKeyHint="done" value={form.unit} onChange={(e) => set('unit', e.target.value)} maxLength={20} placeholder="pcs" className={`input ${errors.unit ? 'border-rose-300' : ''}`} />
-              {errors.unit && <p className="form-error">{errors.unit}</p>}
+              <input id="product-unit" name="unit" type="text" autoComplete="off" autoCapitalize="none" enterKeyHint="done" value={form.unit} onChange={(e) => set('unit', e.target.value)} maxLength={20} placeholder="pcs" aria-invalid={Boolean(errors.unit)} aria-describedby={errors.unit ? 'product-unit-error' : undefined} className={`input ${errors.unit ? 'border-rose-300' : ''}`} />
+              {errors.unit && <p id="product-unit-error" role="alert" className="form-error">{errors.unit}</p>}
             </div>
           </div>
           <div>
@@ -557,7 +580,7 @@ export default function Produk() {
                 <p className="text-xs font-semibold text-slate-700">Unggah foto produk dari perangkat</p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">JPG, PNG, atau WebP maksimal 2 MB. Jika belum ada foto, kartu produk memakai icon kategori.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void handlePhotoChange(e)} />
+                  <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Pilih foto produk" className="hidden" onChange={(e) => void handlePhotoChange(e)} />
                   <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-2 text-[11.5px] disabled:opacity-60">
                     <ImagePlus className="h-3.5 w-3.5" /> {uploading ? 'Mengunggah…' : form.image ? 'Ganti Foto' : 'Pilih Foto'}
                   </button>
@@ -570,7 +593,7 @@ export default function Produk() {
               </div>
             </div>
           </div>
-        </div>
+        </form>
       </Modal>
 
       <Modal

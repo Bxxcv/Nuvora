@@ -21,6 +21,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import UpgradeModal from './UpgradeModal';
 import supabase from '../lib/supabase';
+import { isProPlan, planLabel } from '../lib/format';
 
 const navItems = [
   {
@@ -91,6 +92,8 @@ export default function Layout() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const location = useLocation();
+  const isPro = isProPlan(tenant?.plan_name);
+  const planName = planLabel(tenant?.plan_name);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,20 +215,23 @@ export default function Layout() {
         </nav>
 
         <div className="p-4 border-t border-blue-50 space-y-3">
-          <div className="rounded-2xl border border-blue-100 bg-[#F5F8FF] p-3.5">
+          <div className={`rounded-2xl border p-3.5 ${isPro ? 'border-emerald-200 bg-emerald-50/70' : 'border-blue-100 bg-[#F5F8FF]'}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#013EFB]">
+              <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${isPro ? 'text-emerald-800' : 'text-[#013EFB]'}`}>
                 <Crown className="h-3.5 w-3.5" strokeWidth={1.85} />
-                Paket {tenant?.plan_name || 'Gratis'}
+                {isPro ? 'Akun Premium' : `Paket ${planName}`}
               </span>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                Aktif
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isPro ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}`}>
+                {isPro ? 'Pro Aktif' : 'Belum Berlangganan'}
               </span>
             </div>
+            <p className={`mt-1.5 text-[11px] ${isPro ? 'text-emerald-800' : 'text-[#526082]'}`}>
+              {isPro ? '10 pengguna · laporan lengkap · ekspor CSV' : '5 pengguna · kasir, stok & absensi dasar'}
+            </p>
             <p className="mt-1.5 text-xs text-[#526082] truncate">
               Outlet: <span className="font-medium text-[#0B1536]">{tenant?.outlet_name || tenant?.business_name}</span>
             </p>
-            {tenant?.plan_name !== 'Pro' && (
+            {!isPro && (
               <button
                 type="button"
                 onClick={() => setUpgradeOpen(true)}
@@ -269,10 +275,17 @@ export default function Layout() {
             <img src="/nuvora-logo.jpg" alt="Nuvora" className="h-full w-full object-contain" />
           </div>
           <div>
-            <span className="font-display text-base font-extrabold text-[#0B1536]">Nuvora</span>
-            <span className="ml-1.5 rounded-full bg-[#EBF1FF] px-2 py-0.5 text-[10px] font-bold text-[#013EFB]">
-              {currentTitle}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-base font-extrabold text-[#0B1536]">Nuvora</span>
+              <span className="rounded-full bg-[#EBF1FF] px-2 py-0.5 text-[10px] font-bold text-[#013EFB]">
+                {currentTitle}
+              </span>
+              {isPro && (
+                <span title="Akun Premium" className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                  <Crown className="h-2.5 w-2.5" strokeWidth={2} /> PRO
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -357,6 +370,32 @@ export default function Layout() {
               </nav>
 
               <div className="shrink-0 space-y-3 border-t border-slate-100 pt-4">
+                <div className={`rounded-2xl border p-3 text-xs ${isPro ? 'border-emerald-200 bg-emerald-50/70' : 'bg-[#F5F8FF] border-blue-100'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 font-bold ${isPro ? 'text-emerald-800' : 'text-[#013EFB]'}`}>
+                      <Crown className="h-3.5 w-3.5" strokeWidth={1.85} />
+                      {isPro ? 'Akun Premium' : `Paket ${planName}`}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isPro ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}`}>
+                      {isPro ? 'Pro Aktif' : 'Belum Berlangganan'}
+                    </span>
+                  </div>
+                  <p className={`mt-1.5 text-[11px] leading-relaxed ${isPro ? 'text-emerald-800' : 'text-[#526082]'}`}>
+                    {isPro ? 'Paket Pro aktif: 10 pengguna, laporan lengkap, dan ekspor CSV.' : 'Paket dasar: 5 pengguna. Upgrade untuk laporan lengkap, ekspor CSV, dan 10 pengguna.'}
+                  </p>
+                  {!isPro && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setUpgradeOpen(true);
+                      }}
+                      className="mt-2.5 w-full rounded-lg bg-[#013EFB] px-2.5 py-2 text-[11px] font-bold text-white transition hover:bg-[#0032CC] cursor-pointer"
+                    >
+                      Lihat Fitur Paket Pro
+                    </button>
+                  )}
+                </div>
                 <div className="rounded-2xl bg-[#F5F8FF] p-3 text-xs">
                   <p className="font-bold text-[#0B1536]">
                     {tenant?.owner_name} <span className="text-[#013EFB]">• Pemilik</span>
@@ -387,10 +426,20 @@ export default function Layout() {
             <span>Panel Merchant Pemilik</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-[#F5F8FF] px-3 py-1 text-xs font-semibold text-[#013EFB]">
+            <button
+              type="button"
+              onClick={() => setUpgradeOpen(true)}
+              title={isPro ? 'Akun Premium aktif' : 'Lihat fitur Paket Pro'}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                isPro
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'border-blue-100 bg-[#F5F8FF] text-[#013EFB] hover:border-[#013EFB]/40'
+              }`}
+            >
               <Crown className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Paket {tenant?.plan_name || 'Gratis'}
-            </span>
+              {isPro ? 'Akun Premium' : `Paket ${planName}`}
+              {!isPro && <span className="rounded-full bg-[#013EFB] px-1.5 py-0.5 text-[9px] font-bold text-white">UPGRADE</span>}
+            </button>
             <button
               type="button"
               onClick={logout}
@@ -406,7 +455,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
-      <UpgradeModal open={upgradeOpen} currentPlan={tenant?.plan_name || 'Gratis'} onClose={() => setUpgradeOpen(false)} />
+      <UpgradeModal open={upgradeOpen} currentPlan={planName} onClose={() => setUpgradeOpen(false)} />
     </div>
   );
 }

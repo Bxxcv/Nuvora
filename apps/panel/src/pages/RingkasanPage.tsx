@@ -13,10 +13,11 @@ import {
   Sparkles,
   Users,
   Info,
+  Crown,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { apiFetch, ApiRequestError } from '../lib/api';
-import { formatIDR } from '../lib/format';
+import { formatIDR, isProPlan } from '../lib/format';
 import { useAuth } from '../contexts/AuthContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import { RingkasanSkeleton } from '../components/Skeletons';
@@ -124,6 +125,7 @@ export default function RingkasanPage() {
   if (!data) return null;
 
   const { tenant, summary, packageInfo } = data;
+  const isPro = isProPlan(packageInfo.nama_paket);
   const attendanceAvailable = summary.attendance_available === true;
   const totalAttendance =
     summary.kehadiran_hari_ini.hadir +
@@ -154,7 +156,7 @@ export default function RingkasanPage() {
     {
       key: 'setup_employee',
       title: 'Tambah Karyawan Pertama',
-      desc: `Terpakai ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} kuota paket ${packageInfo.nama_paket} (termasuk akun Pemilik).`,
+      desc: `Terpakai ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} kuota ${isPro ? 'Akun Premium' : 'Paket Gratis'} (termasuk akun Pemilik).`,
       done: tenant.setup_employee,
       ctaLabel: tenant.setup_employee ? 'Kelola Tim' : 'Tambah Karyawan',
       onAction: () => {
@@ -270,6 +272,55 @@ export default function RingkasanPage() {
           onDismiss={() => setSuccessMsg(null)}
         />
       )}
+
+      {/* Plan Status */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.02 }}
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 shadow-xs ${
+          isPro
+            ? 'border-emerald-200 bg-emerald-50/70'
+            : 'border-blue-100 bg-linear-to-r from-[#F3F7FF] to-white'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${
+            isPro ? 'bg-emerald-600' : 'bg-[#013EFB]'
+          }`}>
+            <Crown className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-display text-sm font-bold text-[#0B1536]">
+                {isPro ? 'Akun Premium Aktif' : 'Paket Gratis'}
+              </p>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                isPro ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'
+              }`}>
+                {isPro ? 'Pro Aktif' : 'Belum Berlangganan'}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#526082]">
+              {isPro
+                ? 'Fitur Premium terbuka: 10 pengguna, laporan lengkap & analitik, ekspor CSV, dan katalog melebihi batas Gratis.'
+                : 'Paket dasar untuk 5 pengguna. Upgrade ke Pro untuk 10 pengguna, laporan lengkap & analitik, serta ekspor CSV.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setUpgradeOpen(true)}
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
+            isPro
+              ? 'border border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
+              : 'bg-[#013EFB] text-white shadow-sm hover:bg-[#0032CC]'
+          }`}
+        >
+          {isPro ? 'Lihat Fitur Premium' : 'Lihat Fitur Paket Pro'}
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </button>
+      </motion.div>
 
       {/* 4 Key Metric Cards with Stagger */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">

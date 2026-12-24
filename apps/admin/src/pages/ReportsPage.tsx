@@ -101,7 +101,7 @@ export default function ReportsPage() {
         title="Laporan & Ekspor Data"
         subtitle="Unduh laporan tenant, langganan, pendapatan platform, dan audit dengan ringkasan total."
         actions={
-          <button onClick={handleExport} disabled={rows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold disabled:opacity-50">
+          <button type="button" onClick={handleExport} disabled={rows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold disabled:opacity-50">
             <Download className="h-4 w-4" /> Export CSV
           </button>
         }
@@ -112,6 +112,8 @@ export default function ReportsPage() {
         {allowedTypes.map((t) => (
           <button
             key={t.k}
+            type="button"
+            aria-pressed={type === t.k}
             onClick={() => setType(t.k)}
             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${type === t.k ? 'bg-[#0047FF] text-white border-[#0047FF]' : 'bg-white border-slate-200 text-slate-600'}`}
           >
@@ -122,12 +124,12 @@ export default function ReportsPage() {
 
       {/* Filters */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <select value={tenantFilter} onChange={(e) => setTenantFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+        <select aria-label="Filter tenant laporan" name="tenant_filter" value={tenantFilter} onChange={(e) => setTenantFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
           <option value="semua">Semua Tenant</option>
           {tenantNames.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
-        <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+        <input type="date" name="start_date" aria-label="Tanggal mulai laporan" value={start} onChange={(e) => setStart(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+        <input type="date" name="end_date" aria-label="Tanggal akhir laporan" value={end} onChange={(e) => setEnd(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
       </div>
 
       {/* Summary Totals Above Table */}

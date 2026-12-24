@@ -94,22 +94,23 @@ export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
               <h2 className="mt-5 text-[19px] font-extrabold tracking-[-0.03em] text-[#101C34]">Atur ulang password</h2>
               <p className="mt-1 text-[11.5px] leading-relaxed text-slate-500">Masukkan password baru untuk akun {session.user.email}.</p>
               {error && (
-                <div className="mt-4 rounded-[12px] border border-rose-200 bg-rose-50 p-3.5 text-[11.5px] leading-relaxed text-rose-800">
+                <div id="reset-password-error" role="alert" className="mt-4 rounded-[12px] border border-rose-200 bg-rose-50 p-3.5 text-[11.5px] leading-relaxed text-rose-800">
                   {error}
                 </div>
               )}
-              <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+              <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3.5">
                 <div>
                   <label className="form-label" htmlFor="new-password">Password Baru</label>
                   <div className="relative">
                     <input
                       id="new-password"
+                      name="new_password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => { setPassword(e.target.value); setError(''); }}
                       maxLength={72}
                       placeholder="Minimal 6 karakter"
-                      className="input pr-11"
+                      className={`input pr-11 ${error ? 'border-rose-300' : ''}`}
                       autoComplete="new-password"
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -117,11 +118,14 @@ export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
                       enterKeyHint="next"
                       minLength={6}
                       required
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? 'reset-password-error' : undefined}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                      aria-pressed={showPassword}
                       className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
                     >
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -132,12 +136,13 @@ export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
                   <label className="form-label" htmlFor="confirm-password">Ulangi Password Baru</label>
                   <input
                     id="confirm-password"
+                    name="confirm_password"
                     type={showPassword ? 'text' : 'password'}
                     value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
+                    onChange={(e) => { setConfirm(e.target.value); setError(''); }}
                     maxLength={72}
                     placeholder="Ketik ulang password baru"
-                    className="input"
+                    className={`input ${error ? 'border-rose-300' : ''}`}
                     autoComplete="new-password"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -145,6 +150,8 @@ export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
                     enterKeyHint="done"
                     minLength={6}
                     required
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'reset-password-error' : undefined}
                   />
                 </div>
                 <button type="submit" disabled={submitting || connection === 'offline'} className="btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-60">

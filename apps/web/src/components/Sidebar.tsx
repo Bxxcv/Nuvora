@@ -150,9 +150,14 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2 px-2 text-[10.5px]">
-              <span className="font-medium text-slate-400">Paket</span>
-              <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${isPro ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-500'}`}>{isPro ? 'Pro' : 'Gratis'}</span>
+            <div
+              className="flex items-center justify-between gap-2 px-2 text-[10.5px]"
+              title={isPro ? 'Akun Premium (Paket Pro) aktif' : 'Paket Gratis — belum berlangganan'}
+            >
+              <span className="font-medium text-slate-400">Status Akun</span>
+              <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${isPro ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'}`}>
+                {isPro ? 'Premium Aktif' : 'Belum Berlangganan'}
+              </span>
             </div>
             <div className="flex items-center justify-between gap-2 px-2 text-[10.5px]">
               <span className="font-medium text-slate-400">Koneksi Server</span>

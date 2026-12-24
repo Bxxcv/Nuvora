@@ -14,11 +14,12 @@ import type {
   Purchase,
 } from '../types/merchant';
 
-type Period = 'today' | '7' | '14' | 'all';
+type Period = 'today' | 'yesterday' | '7' | '14' | 'all';
 type Tab = 'expenses' | 'purchases';
 
 const PERIODS: { key: Period; label: string }[] = [
   { key: 'today', label: 'Hari Ini' },
+  { key: 'yesterday', label: 'Kemarin' },
   { key: '7', label: '7 Hari' },
   { key: '14', label: '14 Hari' },
   { key: 'all', label: 'Semua' },
@@ -68,6 +69,10 @@ function periodRange(period: Period): { from: string; to: string } {
   const to = wibDate(0);
   if (period === 'all') return { from: '2000-01-01', to };
   if (period === 'today') return { from: to, to };
+  if (period === 'yesterday') {
+    const yesterday = wibDate(1);
+    return { from: yesterday, to: yesterday };
+  }
   return { from: wibDate(period === '7' ? 6 : 13), to };
 }
 
@@ -696,13 +701,21 @@ export default function KeuanganPage() {
 
             {expenseFormError && <FormErrorBox error={expenseFormError} />}
 
-            <div className="mt-4 space-y-3.5">
+            <form
+              id="expense-form"
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); void submitExpense(); }}
+              className="mt-4 space-y-3.5"
+            >
               <label className={labelClass}>
                 Tanggal
                 <input
+                  name="expense_date"
                   type="date"
+                  required
+                  autoComplete="off"
                   value={expenseForm.expense_date}
-                  onChange={(e) => setExpenseForm((prev) => ({ ...prev, expense_date: e.target.value }))}
+                  onChange={(e) => { setExpenseForm((prev) => ({ ...prev, expense_date: e.target.value })); setExpenseFormError(null); }}
                   className={inputClass}
                 />
               </label>
@@ -710,8 +723,9 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Kategori
                 <select
+                  name="expense_category"
                   value={expenseForm.category}
-                  onChange={(e) => setExpenseForm((prev) => ({ ...prev, category: e.target.value as ExpenseCategory }))}
+                  onChange={(e) => { setExpenseForm((prev) => ({ ...prev, category: e.target.value as ExpenseCategory })); setExpenseFormError(null); }}
                   className={inputClass}
                 >
                   {CATEGORIES.map((category) => (
@@ -725,10 +739,13 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Keterangan
                 <input
+                  name="description"
                   type="text"
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={expenseForm.description}
                   maxLength={200}
-                  onChange={(e) => setExpenseForm((prev) => ({ ...prev, description: e.target.value }))}
+                  onChange={(e) => { setExpenseForm((prev) => ({ ...prev, description: e.target.value })); setExpenseFormError(null); }}
                   placeholder="Contoh: Sewa kios bulan Desember"
                   className={inputClass}
                 />
@@ -737,10 +754,14 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Dari Siapa
                 <input
+                  name="paid_to"
                   type="text"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
                   value={expenseForm.paid_to}
                   maxLength={120}
-                  onChange={(e) => setExpenseForm((prev) => ({ ...prev, paid_to: e.target.value }))}
+                  onChange={(e) => { setExpenseForm((prev) => ({ ...prev, paid_to: e.target.value })); setExpenseFormError(null); }}
                   placeholder="Contoh: Pak Andi / Pemilik kios"
                   className={inputClass}
                 />
@@ -749,12 +770,17 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Nominal (Rp)
                 <input
+                  name="amount"
                   type="text"
                   inputMode="numeric"
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  maxLength={20}
                   value={formatRibuan(expenseForm.amount)}
-                  onChange={(e) =>
-                    setExpenseForm((prev) => ({ ...prev, amount: digitsOnly(e.target.value).slice(0, 14) }))
-                  }
+                  onChange={(e) => {
+                    setExpenseForm((prev) => ({ ...prev, amount: digitsOnly(e.target.value).slice(0, 14) }));
+                    setExpenseFormError(null);
+                  }}
                   placeholder="Contoh: 500.000"
                   className={inputClass}
                 />
@@ -763,15 +789,18 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Catatan / Nota
                 <textarea
+                  name="expense_note"
+                  autoComplete="off"
+                  enterKeyHint="done"
                   rows={2}
                   value={expenseForm.note}
                   maxLength={500}
-                  onChange={(e) => setExpenseForm((prev) => ({ ...prev, note: e.target.value }))}
+                  onChange={(e) => { setExpenseForm((prev) => ({ ...prev, note: e.target.value })); setExpenseFormError(null); }}
                   placeholder="Nomor nota atau catatan tambahan (opsional)"
                   className={inputClass}
                 />
               </label>
-            </div>
+            </form>
 
             <div className="mt-5 flex gap-2">
               <button
@@ -783,8 +812,8 @@ export default function KeuanganPage() {
                 Batal
               </button>
               <button
-                type="button"
-                onClick={() => void submitExpense()}
+                type="submit"
+                form="expense-form"
                 disabled={savingExpense}
                 className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer"
               >
@@ -827,13 +856,21 @@ export default function KeuanganPage() {
 
             {purchaseFormError && <FormErrorBox error={purchaseFormError} />}
 
-            <div className="mt-4 space-y-3.5">
+            <form
+              id="purchase-form"
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); void submitPurchase(); }}
+              className="mt-4 space-y-3.5"
+            >
               <label className={labelClass}>
                 Tanggal
                 <input
+                  name="purchase_date"
                   type="date"
+                  required
+                  autoComplete="off"
                   value={purchaseForm.purchase_date}
-                  onChange={(e) => setPurchaseForm((prev) => ({ ...prev, purchase_date: e.target.value }))}
+                  onChange={(e) => { setPurchaseForm((prev) => ({ ...prev, purchase_date: e.target.value })); setPurchaseFormError(null); }}
                   className={inputClass}
                 />
               </label>
@@ -841,8 +878,9 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Barang
                 <select
+                  name="product_id"
                   value={purchaseForm.product_id}
-                  onChange={(e) => setPurchaseForm((prev) => ({ ...prev, product_id: e.target.value }))}
+                  onChange={(e) => { setPurchaseForm((prev) => ({ ...prev, product_id: e.target.value })); setPurchaseFormError(null); }}
                   className={inputClass}
                   disabled={products.length === 0}
                 >
@@ -864,12 +902,17 @@ export default function KeuanganPage() {
                 <label className={labelClass}>
                   Qty{selectedProduct ? ` (${selectedProduct.unit})` : ''}
                   <input
+                    name="purchase_qty"
                     type="text"
                     inputMode="numeric"
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    maxLength={15}
                     value={formatRibuan(purchaseForm.qty)}
-                    onChange={(e) =>
-                      setPurchaseForm((prev) => ({ ...prev, qty: digitsOnly(e.target.value).slice(0, 10) }))
-                    }
+                    onChange={(e) => {
+                      setPurchaseForm((prev) => ({ ...prev, qty: digitsOnly(e.target.value).slice(0, 10) }));
+                      setPurchaseFormError(null);
+                    }}
                     placeholder="Contoh: 12"
                     className={inputClass}
                   />
@@ -878,12 +921,17 @@ export default function KeuanganPage() {
                 <label className={labelClass}>
                   Harga Beli / Unit
                   <input
+                    name="unit_cost"
                     type="text"
                     inputMode="numeric"
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    maxLength={20}
                     value={formatRibuan(purchaseForm.unit_cost)}
-                    onChange={(e) =>
-                      setPurchaseForm((prev) => ({ ...prev, unit_cost: digitsOnly(e.target.value).slice(0, 14) }))
-                    }
+                    onChange={(e) => {
+                      setPurchaseForm((prev) => ({ ...prev, unit_cost: digitsOnly(e.target.value).slice(0, 14) }));
+                      setPurchaseFormError(null);
+                    }}
                     placeholder="Contoh: 8.000"
                     className={inputClass}
                   />
@@ -898,10 +946,14 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Supplier
                 <input
+                  name="supplier"
                   type="text"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
                   value={purchaseForm.supplier}
                   maxLength={120}
-                  onChange={(e) => setPurchaseForm((prev) => ({ ...prev, supplier: e.target.value }))}
+                  onChange={(e) => { setPurchaseForm((prev) => ({ ...prev, supplier: e.target.value })); setPurchaseFormError(null); }}
                   placeholder="Contoh: CV Sumber Makmur"
                   className={inputClass}
                 />
@@ -910,15 +962,18 @@ export default function KeuanganPage() {
               <label className={labelClass}>
                 Catatan / Nota
                 <textarea
+                  name="purchase_note"
+                  autoComplete="off"
+                  enterKeyHint="done"
                   rows={2}
                   value={purchaseForm.note}
                   maxLength={500}
-                  onChange={(e) => setPurchaseForm((prev) => ({ ...prev, note: e.target.value }))}
+                  onChange={(e) => { setPurchaseForm((prev) => ({ ...prev, note: e.target.value })); setPurchaseFormError(null); }}
                   placeholder="Nomor nota atau catatan tambahan (opsional)"
                   className={inputClass}
                 />
               </label>
-            </div>
+            </form>
 
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-blue-100 bg-[#F5F8FF] px-3 py-2.5 text-[11px] text-[#526082]">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#013EFB]" strokeWidth={1.75} />
@@ -935,8 +990,8 @@ export default function KeuanganPage() {
                 Batal
               </button>
               <button
-                type="button"
-                onClick={() => void submitPurchase()}
+                type="submit"
+                form="purchase-form"
                 disabled={savingPurchase || products.length === 0}
                 className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer"
               >

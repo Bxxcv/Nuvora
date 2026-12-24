@@ -200,6 +200,7 @@ export default function TenantsPage() {
         subtitle="Kelola seluruh usaha, outlet, paket langganan, serta status akses tenant."
         actions={
           <button
+            type="button"
             onClick={handleExport}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
@@ -215,7 +216,13 @@ export default function TenantsPage() {
           <div className="md:col-span-5 relative">
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
+              name="tenant_search"
+              maxLength={80}
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              aria-label="Cari usaha atau tenant"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="Cari nama usaha, outlet, pemilik, kota, atau kode..."
@@ -224,6 +231,8 @@ export default function TenantsPage() {
           </div>
           <div className="md:col-span-2">
             <select
+              aria-label="Filter status usaha"
+              name="status_filter"
               value={status}
               onChange={(e) => { setStatus(e.target.value); setPage(1); }}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:border-[#0047FF]"
@@ -237,6 +246,8 @@ export default function TenantsPage() {
           </div>
           <div className="md:col-span-2">
             <select
+              aria-label="Filter paket usaha"
+              name="plan_filter"
               value={plan}
               onChange={(e) => { setPlan(e.target.value); setPage(1); }}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:border-[#0047FF]"
@@ -248,6 +259,7 @@ export default function TenantsPage() {
           </div>
           <div className="md:col-span-1 flex items-center justify-end">
             <button
+              type="button"
               onClick={() => { setSearch(''); setStatus('semua'); setPlan('semua'); setPage(1); }}
               className="w-full rounded-xl border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 flex items-center justify-center gap-1"
               title="Reset Filter"
@@ -263,18 +275,21 @@ export default function TenantsPage() {
             <span className="font-bold text-[#0047FF]">{selectedIds.length} usaha dipilih</span>
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setBulkTarget('aktif')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 font-semibold"
               >
                 <PlayCircle className="h-3.5 w-3.5" /> Aktifkan Massal
               </button>
               <button
+                type="button"
                 onClick={() => setBulkTarget('suspended')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 font-semibold"
               >
                 <PauseCircle className="h-3.5 w-3.5" /> Suspend Massal
               </button>
               <button
+                type="button"
                 onClick={() => setSelectedIds([])}
                 className="text-slate-600 hover:text-slate-900 font-semibold px-2"
               >
@@ -302,7 +317,7 @@ export default function TenantsPage() {
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
                 <tr>
                   <th className="px-4 py-3 w-10">
-                    <input type="checkbox" checked={allSelected} onChange={toggleAll} className="rounded accent-[#0047FF]" />
+                    <input type="checkbox" aria-label="Pilih semua usaha di halaman ini" checked={allSelected} onChange={toggleAll} className="rounded accent-[#0047FF]" />
                   </th>
                   <th className="px-3 py-3 cursor-pointer hover:text-slate-800" onClick={() => toggleSort('name')}>
                     <span className="inline-flex items-center gap-1">Usaha & Outlet <ArrowUpDown className="h-3 w-3" /></span>
@@ -336,6 +351,7 @@ export default function TenantsPage() {
                     <td className="px-4 py-3.5">
                       <input
                         type="checkbox"
+                        aria-label={`Pilih usaha ${t.name}`}
                         checked={selectedIds.includes(t.id)}
                         onChange={() => toggleSelect(t.id)}
                         className="rounded accent-[#0047FF]"
@@ -360,6 +376,7 @@ export default function TenantsPage() {
                     <td className="px-4 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
+                          type="button"
                           onClick={() => handleOpenDetail(t)}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#EEF3FF] hover:bg-blue-100 text-[#0047FF] px-2.5 py-1.5 font-semibold"
                           title="Lihat Detail (wajib alasan)"
@@ -368,6 +385,8 @@ export default function TenantsPage() {
                         </button>
                         {t.status === 'suspended' ? (
                           <button
+                            type="button"
+                            aria-label={`Aktifkan ${t.name}`}
                             onClick={() => setStatusTarget({ tenant: t, nextStatus: 'aktif' })}
                             className="rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-1.5 text-emerald-700"
                             title="Aktifkan"
@@ -376,6 +395,8 @@ export default function TenantsPage() {
                           </button>
                         ) : (
                           <button
+                            type="button"
+                            aria-label={`Suspend ${t.name}`}
                             onClick={() => setStatusTarget({ tenant: t, nextStatus: 'suspended' })}
                             className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 p-1.5 text-rose-700"
                             title="Suspend"

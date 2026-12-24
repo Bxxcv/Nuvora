@@ -52,6 +52,7 @@ export default function BillingPage() {
   const [refNo, setRefNo] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [payFormError, setPayFormError] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -91,19 +92,54 @@ export default function BillingPage() {
     }
     setPeriodLabel('1 Tahun Pro');
     setExtendDays('365');
+    setRefNo('');
+    setNotes('');
+    setPayFormError('');
     setPayModal(true);
   };
 
   const handleSelectSub = (id: string) => {
     setSelectedSubId(id);
+    setPayFormError('');
     const chosen = subs.find((s) => String(s.id) === id);
     if (chosen) setAmount(String(Number(chosen.amount_due) || planPrices.Pro || 0));
   };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const sub = subs.find((s) => String(s.id) === selectedSubId);
-    if (!sub) return;
+    if (!sub) {
+      setPayFormError('Langganan belum dipilih. Pilih tenant/langganan lalu simpan kembali.');
+      return;
+    }
+    const amountValue = Number(amount);
+    if (amount === '' || !Number.isInteger(amountValue) || amountValue <= 0) {
+      setPayFormError('Nominal pembayaran harus bilangan bulat rupiah lebih dari 0. Perbaiki nominal lalu simpan kembali.');
+      return;
+    }
+    if (!paidAt) {
+      setPayFormError('Tanggal bayar wajib diisi. Pilih tanggal pembayaran lalu simpan kembali.');
+      return;
+    }
+    const extendValue = Number(extendDays);
+    if (extendDays === '' || !Number.isInteger(extendValue) || extendValue <= 0) {
+      setPayFormError('Perpanjangan hari harus bilangan bulat lebih dari 0. Perbaiki jumlah hari lalu simpan kembali.');
+      return;
+    }
+    if (!periodLabel.trim() || periodLabel.trim().length > 100) {
+      setPayFormError('Label periode wajib diisi maksimal 100 karakter. Perbaiki lalu simpan kembali.');
+      return;
+    }
+    if (!refNo.trim() || refNo.trim().length > 100) {
+      setPayFormError('Nomor referensi wajib diisi maksimal 100 karakter. Isi nomor bukti pembayaran lalu simpan kembali.');
+      return;
+    }
+    if (notes.trim().length > 500) {
+      setPayFormError('Catatan maksimal 500 karakter. Persingkat catatan lalu simpan kembali.');
+      return;
+    }
+    setPayFormError('');
     setBusy(true);
     try {
       await apiRequest('/api/billing', {
@@ -115,12 +151,12 @@ export default function BillingPage() {
           tenant_name: sub.tenant_name,
           plan: 'Pro',
           method,
-          amount: Number(amount),
+          amount: amountValue,
           paid_at: `${paidAt}T09:00:00Z`,
-          period_label: periodLabel,
-          extend_days: Number(extendDays),
-          reference_no: refNo,
-          notes,
+          period_label: periodLabel.trim(),
+          extend_days: extendValue,
+          reference_no: refNo.trim(),
+          notes: notes.trim(),
           actor: actorPayload(),
         }),
       });
@@ -252,12 +288,16 @@ export default function BillingPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-1.5">
           <button
+            type="button"
+            aria-pressed={tab === 'langganan'}
             onClick={() => setTab('langganan')}
             className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'langganan' ? 'bg-[#0047FF] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
           >
             Daftar Langganan ({subs.length})
           </button>
           <button
+            type="button"
+            aria-pressed={tab === 'pembayaran'}
             onClick={() => setTab('pembayaran')}
             className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'pembayaran' ? 'bg-[#0047FF] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
           >
@@ -267,6 +307,8 @@ export default function BillingPage() {
 
         {tab === 'langganan' && (
           <select
+            aria-label="Filter status langganan"
+            name="status_filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
@@ -322,19 +364,16 @@ export default function BillingPage() {
                         <td className="px-4 py-3"><StatusBadge status={s.billing_status} /></td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => openPayModal(s)}
-                              className="rounded-lg bg-[#EEF3FF] text-[#0047FF] px-2.5 py-1.5 font-semibold"
-                            >
+                            <button type="button" onClick={() => openPayModal(s)} className="rounded-lg bg-[#EEF3FF] text-[#0047FF] px-2.5 py-1.5 font-semibold">
                               Bayar
                             </button>
-                            <button onClick={() => handleExtend(s)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100" title="Perpanjang +30 hari">
+                            <button type="button" aria-label={`Perpanjang langganan ${s.tenant_name} 30 hari`} onClick={() => handleExtend(s)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100" title="Perpanjang +30 hari">
                               <CalendarPlus className="h-3.5 w-3.5" />
                             </button>
-                            <button onClick={() => handleToggleSubPaid(s)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100" title="Tandai Lunas/Belum Lunas">
+                            <button type="button" aria-label={`Tandai ${s.tenant_name} ${s.billing_status === 'lunas' ? 'belum lunas' : 'lunas'}`} onClick={() => handleToggleSubPaid(s)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100" title="Tandai Lunas/Belum Lunas">
                               {s.billing_status === 'lunas' ? <XCircle className="h-3.5 w-3.5 text-amber-600" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
                             </button>
-                            <button onClick={() => handleReminder(s)} className={`rounded-lg border p-1.5 ${s.auto_reminder_sent ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:bg-slate-100'}`} title="Kirim Pengingat">
+                            <button type="button" aria-label={`Kirim pengingat pembayaran ke ${s.tenant_name}`} onClick={() => handleReminder(s)} className={`rounded-lg border p-1.5 ${s.auto_reminder_sent ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:bg-slate-100'}`} title="Kirim Pengingat">
                               <BellRing className="h-3.5 w-3.5" />
                             </button>
                           </div>
@@ -375,6 +414,7 @@ export default function BillingPage() {
                     <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                     <td className="px-4 py-3 text-right">
                       <button
+                        type="button"
                         onClick={() => handleTogglePayStatus(p)}
                         className="text-xs font-semibold text-[#0047FF] hover:underline"
                       >
@@ -396,15 +436,25 @@ export default function BillingPage() {
         title="Catat Pembayaran Manual"
         subtitle="Verifikasi transfer bank, QRIS statis, atau cash/offline; perpanjang masa aktif dan aktifkan Paket Pro."
       >
-        <form onSubmit={handleRecordPayment} className="space-y-3.5">
+        <form onSubmit={handleRecordPayment} noValidate className="space-y-3.5">
           <div className="rounded-xl border border-blue-100 bg-[#EEF3FF] px-3 py-2 text-xs text-slate-700">
             Paket setelah pembayaran: <strong>Pro</strong> (Rp{planPrices.Pro ?? 399000}/tahun). Paket Pro langsung berlaku di POS dan panel setelah reload.
           </div>
+          {payFormError && (
+            <div id="billing-form-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {payFormError}
+            </div>
+          )}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Tenant / Langganan *</label>
+            <label htmlFor="billing-subscription" className="block text-xs font-semibold text-slate-700 mb-1">Pilih Tenant / Langganan *</label>
             <select
+              id="billing-subscription"
+              name="subscription_id"
+              required
               value={selectedSubId}
               onChange={(e) => handleSelectSub(e.target.value)}
+              aria-invalid={Boolean(payFormError)}
+              aria-describedby={payFormError ? 'billing-form-error' : undefined}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
             >
               {subs.map((s) => (
@@ -414,41 +464,120 @@ export default function BillingPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Metode *</label>
-              <select value={method} onChange={(e) => setMethod(e.target.value as 'transfer' | 'qris_statis' | 'cash_offline')} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <label htmlFor="billing-method" className="block text-xs font-semibold text-slate-700 mb-1">Metode *</label>
+              <select
+                id="billing-method"
+                name="payment_method"
+                value={method}
+                onChange={(e) => { setMethod(e.target.value as 'transfer' | 'qris_statis' | 'cash_offline'); setPayFormError(''); }}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+              >
                 <option value="transfer">Transfer Bank</option>
                 <option value="qris_statis">QRIS Statis</option>
                 <option value="cash_offline">Cash / Offline</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp) *</label>
-              <input type="number" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs" />
+              <label htmlFor="billing-amount" className="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp) *</label>
+              <input
+                id="billing-amount"
+                name="amount"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                enterKeyHint="next"
+                autoComplete="off"
+                required
+                value={amount}
+                onChange={(e) => { setAmount(e.target.value); setPayFormError(''); }}
+                aria-invalid={Boolean(payFormError)}
+                aria-describedby={payFormError ? 'billing-form-error' : undefined}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Bayar *</label>
-              <input type="date" required value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              <label htmlFor="billing-paid-at" className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Bayar *</label>
+              <input
+                id="billing-paid-at"
+                name="paid_at"
+                type="date"
+                required
+                autoComplete="off"
+                value={paidAt}
+                onChange={(e) => { setPaidAt(e.target.value); setPayFormError(''); }}
+                aria-invalid={Boolean(payFormError)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Perpanjang (Hari)</label>
-              <input type="number" value={extendDays} onChange={(e) => setExtendDays(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs" />
+              <label htmlFor="billing-extend-days" className="block text-xs font-semibold text-slate-700 mb-1">Perpanjang (Hari)</label>
+              <input
+                id="billing-extend-days"
+                name="extend_days"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                autoComplete="off"
+                value={extendDays}
+                onChange={(e) => { setExtendDays(e.target.value); setPayFormError(''); }}
+                aria-invalid={Boolean(payFormError)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Label Periode *</label>
-              <input type="text" required value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              <label htmlFor="billing-period-label" className="block text-xs font-semibold text-slate-700 mb-1">Label Periode *</label>
+              <input
+                id="billing-period-label"
+                name="period_label"
+                type="text"
+                required
+                maxLength={100}
+                autoComplete="off"
+                enterKeyHint="next"
+                value={periodLabel}
+                onChange={(e) => { setPeriodLabel(e.target.value); setPayFormError(''); }}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">No. Referensi *</label>
-              <input type="text" required value={refNo} onChange={(e) => setRefNo(e.target.value)} placeholder="TRF-202612-001" className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs" />
+              <label htmlFor="billing-ref-no" className="block text-xs font-semibold text-slate-700 mb-1">No. Referensi *</label>
+              <input
+                id="billing-ref-no"
+                name="reference_no"
+                type="text"
+                required
+                maxLength={100}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                enterKeyHint="next"
+                value={refNo}
+                onChange={(e) => { setRefNo(e.target.value); setPayFormError(''); }}
+                placeholder="TRF-202612-001"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+              />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
-            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Bukti mutasi diverifikasi..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <label htmlFor="billing-notes" className="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+            <textarea
+              id="billing-notes"
+              name="notes"
+              rows={2}
+              maxLength={500}
+              autoComplete="off"
+              enterKeyHint="done"
+              value={notes}
+              onChange={(e) => { setNotes(e.target.value); setPayFormError(''); }}
+              placeholder="Bukti mutasi diverifikasi..."
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setPayModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>

@@ -30,6 +30,8 @@ export default function CommissionsPage() {
   const [refundAdj, setRefundAdj] = useState('0');
   const [repNotes, setRepNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [schemeError, setSchemeError] = useState('');
+  const [reportError, setReportError] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -56,7 +58,18 @@ export default function CommissionsPage() {
 
   const handleSaveScheme = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!config) return;
+    if (!config || busy) return;
+    const name = schemeName.trim();
+    const rate = Number(ratePercent);
+    if (name.length < 2 || name.length > 100) {
+      setSchemeError('Nama skema wajib diisi 2–100 karakter. Perbaiki nama skema lalu simpan kembali.');
+      return;
+    }
+    if (ratePercent === '' || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+      setSchemeError('Persentase komisi harus antara 0 sampai 100. Perbaiki angka lalu simpan kembali.');
+      return;
+    }
+    setSchemeError('');
     setBusy(true);
     try {
       await apiRequest('/api/commissions', {
@@ -64,8 +77,8 @@ export default function CommissionsPage() {
         body: JSON.stringify({
           type: 'config',
           id: config.id,
-          scheme_name: schemeName,
-          rate_percent: Number(ratePercent),
+          scheme_name: name,
+          rate_percent: rate,
           is_active: config.is_active,
           reason: 'Pembaruan rancangan skema komisi (tahap lanjut)',
           actor: actorPayload(),
@@ -82,7 +95,22 @@ export default function CommissionsPage() {
 
   const handleSaveReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editReport) return;
+    if (!editReport || busy) return;
+    const refundValue = Number(refundAdj);
+    const validStatus: CommissionReport['status'][] = ['draft', 'final', 'ditagih', 'dibayar'];
+    if (!validStatus.includes(repStatus)) {
+      setReportError('Status laporan tidak dikenal. Pilih status yang tersedia lalu simpan kembali.');
+      return;
+    }
+    if (refundAdj === '' || !Number.isInteger(refundValue) || refundValue < 0) {
+      setReportError('Penyesuaian refund harus bilangan bulat rupiah 0 atau lebih. Perbaiki nominal lalu simpan kembali.');
+      return;
+    }
+    if (repNotes.trim().length > 500) {
+      setReportError('Catatan penyesuaian maksimal 500 karakter. Persingkat catatan lalu simpan kembali.');
+      return;
+    }
+    setReportError('');
     setBusy(true);
     try {
       await apiRequest('/api/commissions', {
@@ -91,8 +119,8 @@ export default function CommissionsPage() {
           type: 'report',
           id: editReport.id,
           status: repStatus,
-          refund_adjustment: Number(refundAdj),
-          notes: repNotes,
+          refund_adjustment: refundValue,
+          notes: repNotes.trim(),
           actor: actorPayload(),
         }),
       });
@@ -145,7 +173,7 @@ export default function CommissionsPage() {
       ) : (
         <>
           {config && (
-            <form onSubmit={handleSaveScheme} className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
+            <form onSubmit={handleSaveScheme} noValidate className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <SlidersHorizontal className="h-4 w-4 text-[#0047FF]" />
@@ -154,14 +182,48 @@ export default function CommissionsPage() {
                 <StatusBadge status={config.approval_status} />
               </div>
 
+              {schemeError && (
+                <div id="scheme-form-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {schemeError}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Skema</label>
-                  <input value={schemeName} onChange={(e) => setSchemeName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+                  <label htmlFor="commission-scheme-name" className="block text-xs font-semibold text-slate-700 mb-1">Nama Skema</label>
+                  <input
+                    id="commission-scheme-name"
+                    name="scheme_name"
+                    type="text"
+                    required
+                    maxLength={100}
+                    autoComplete="off"
+                    enterKeyHint="next"
+                    value={schemeName}
+                    onChange={(e) => { setSchemeName(e.target.value); setSchemeError(''); }}
+                    aria-invalid={Boolean(schemeError)}
+                    aria-describedby={schemeError ? 'scheme-form-error' : undefined}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Persentase Komisi (%)</label>
-                  <input type="number" step="0.1" min="0" max="100" value={ratePercent} onChange={(e) => setRatePercent(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs" />
+                  <label htmlFor="commission-rate" className="block text-xs font-semibold text-slate-700 mb-1">Persentase Komisi (%)</label>
+                  <input
+                    id="commission-rate"
+                    name="rate_percent"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    required
+                    autoComplete="off"
+                    value={ratePercent}
+                    onChange={(e) => { setRatePercent(e.target.value); setSchemeError(''); }}
+                    aria-invalid={Boolean(schemeError)}
+                    aria-describedby={schemeError ? 'scheme-form-error' : undefined}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Status Aktivasi</label>
@@ -230,6 +292,7 @@ export default function CommissionsPage() {
                               setRepStatus(r.status);
                               setRefundAdj(String(r.refund_adjustment || 0));
                               setRepNotes(r.notes || '');
+                              setReportError('');
                             }}
                             className="text-xs font-semibold text-[#0047FF] hover:underline"
                           >
@@ -252,10 +315,21 @@ export default function CommissionsPage() {
         title={`Penyesuaian Komisi — ${editReport?.tenant_name || ''}`}
         subtitle={`Periode ${editReport?.period || ''}`}
       >
-        <form onSubmit={handleSaveReport} className="space-y-4">
+        <form onSubmit={handleSaveReport} noValidate className="space-y-4">
+          {reportError && (
+            <div id="commission-report-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {reportError}
+            </div>
+          )}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Status Laporan</label>
-            <select value={repStatus} onChange={(e) => setRepStatus(e.target.value as CommissionReport['status'])} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+            <label htmlFor="commission-report-status" className="block text-xs font-semibold text-slate-700 mb-1">Status Laporan</label>
+            <select
+              id="commission-report-status"
+              name="report_status"
+              value={repStatus}
+              onChange={(e) => { setRepStatus(e.target.value as CommissionReport['status']); setReportError(''); }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+            >
               <option value="draft">Draft</option>
               <option value="final">Final</option>
               <option value="ditagih">Ditagih</option>
@@ -263,12 +337,36 @@ export default function CommissionsPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Penyesuaian Refund (Rp)</label>
-            <input type="number" min="0" value={refundAdj} onChange={(e) => setRefundAdj(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs" />
+            <label htmlFor="commission-refund-adj" className="block text-xs font-semibold text-slate-700 mb-1">Penyesuaian Refund (Rp)</label>
+            <input
+              id="commission-refund-adj"
+              name="refund_adjustment"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              autoComplete="off"
+              enterKeyHint="next"
+              value={refundAdj}
+              onChange={(e) => { setRefundAdj(e.target.value); setReportError(''); }}
+              aria-invalid={Boolean(reportError)}
+              aria-describedby={reportError ? 'commission-report-error' : undefined}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+            />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan Penyesuaian</label>
-            <textarea rows={2} value={repNotes} onChange={(e) => setRepNotes(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <label htmlFor="commission-report-notes" className="block text-xs font-semibold text-slate-700 mb-1">Catatan Penyesuaian</label>
+            <textarea
+              id="commission-report-notes"
+              name="report_notes"
+              rows={2}
+              maxLength={500}
+              autoComplete="off"
+              enterKeyHint="done"
+              value={repNotes}
+              onChange={(e) => { setRepNotes(e.target.value); setReportError(''); }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setEditReport(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { apiFetch, ApiRequestError } from '../lib/api';
-import { formatRelativeDate } from '../lib/format';
+import { isProPlan, formatRelativeDate } from '../lib/format';
 import { KaryawanSkeleton } from '../components/Skeletons';
 import ErrorBanner from '../components/ErrorBanner';
 import SuccessBanner from '../components/SuccessBanner';
@@ -107,6 +107,7 @@ export default function KaryawanPage() {
   }, [fetchEmployees]);
 
   const isQuotaFull = packageInfo.pengguna_terpakai >= packageInfo.batas_pengguna;
+  const isPro = isProPlan(packageInfo.nama_paket);
 
   const openAddModal = () => {
     setError(null);
@@ -115,8 +116,12 @@ export default function KaryawanPage() {
       setError({
         code: 'QUOTA-01',
         title: 'Kuota Pengguna Paket Penuh',
-        message: `Paket ${packageInfo.nama_paket} Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`,
-        action: 'Hubungi admin Nuvora untuk upgrade ke Paket Pro (kapasitas 10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.',
+        message: isPro
+          ? `Akun Premium Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`
+          : `Paket Gratis Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`,
+        action: isPro
+          ? 'Nonaktifkan karyawan yang tidak terpakai untuk membuka slot pengguna baru.'
+          : 'Hubungi admin Nuvora untuk upgrade ke Paket Pro (10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.',
       });
       return;
     }
@@ -422,9 +427,11 @@ export default function KaryawanPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF1FF] px-3 py-1 text-xs font-bold text-[#013EFB]">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                isPro ? 'bg-emerald-100 text-emerald-800' : 'bg-[#EBF1FF] text-[#013EFB]'
+              }`}>
                 <Crown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Paket {packageInfo.nama_paket}
+                {isPro ? 'Akun Premium • Pro Aktif' : 'Paket Gratis • Belum Berlangganan'}
               </span>
               <span className="text-sm font-bold text-[#0B1536]">
                 Kuota Pengguna: {packageInfo.pengguna_terpakai} / {packageInfo.batas_pengguna} terpakai (termasuk Pemilik)
@@ -440,25 +447,27 @@ export default function KaryawanPage() {
               <div
                 style={{ width: `${quotaPct}%` }}
                 className={`h-full rounded-full transition-all duration-500 ${
-                  isQuotaFull ? 'bg-amber-500' : 'bg-[#013EFB]'
+                  isQuotaFull ? 'bg-amber-500' : isPro ? 'bg-emerald-600' : 'bg-[#013EFB]'
                 }`}
               />
             </div>
 
             <p className="text-xs text-[#526082]">
               {isQuotaFull
-                ? `Batas paket ${packageInfo.nama_paket} (${packageInfo.batas_pengguna} pengguna, termasuk Pemilik) sudah penuh. Hubungi admin Nuvora untuk upgrade ke Pro (kapasitas 10 pengguna).`
-                : `Tersisa ${packageInfo.batas_pengguna - packageInfo.pengguna_terpakai} slot pengguna pada paket ${packageInfo.nama_paket} (termasuk akun Pemilik).`}
+                ? isPro
+                  ? 'Batas Akun Premium (10 pengguna, termasuk Pemilik) sudah penuh. Nonaktifkan karyawan yang tidak terpakai untuk menambah slot.'
+                  : 'Batas Paket Gratis (5 pengguna, termasuk Pemilik) sudah penuh. Hubungi admin Nuvora untuk upgrade ke Pro (10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.'
+                : `Tersisa ${packageInfo.batas_pengguna - packageInfo.pengguna_terpakai} slot pengguna pada ${isPro ? 'Akun Premium (Paket Pro)' : 'Paket Gratis'} (termasuk akun Pemilik).`}
             </p>
           </div>
 
-          {packageInfo.nama_paket !== 'Pro' && (
+          {!isPro && (
             <button
               type="button"
               onClick={() => setUpgradeOpen(true)}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#013EFB] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[#0032CC] transition-all cursor-pointer shrink-0"
             >
-              Lihat Paket Pro (10 Pengguna)
+              Lihat Fitur Paket Pro
               <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
             </button>
           )}
@@ -503,8 +512,15 @@ export default function KaryawanPage() {
                   strokeWidth={1.75}
                 />
                 <input
-                  type="text"
+                  type="search"
+                  name="search_employee"
+                  inputMode="search"
+                  enterKeyHint="search"
+                  spellCheck={false}
                   value={search}
+                  maxLength={100}
+                  autoComplete="off"
+                  aria-label="Cari nama atau email karyawan"
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama atau email karyawan..."
                   className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none"

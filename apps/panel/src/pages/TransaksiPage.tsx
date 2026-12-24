@@ -103,6 +103,12 @@ export default function TransaksiPage() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Cari transaksi berdasarkan invoice atau pelanggan"
+              maxLength={80}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari invoice atau pelanggan…"

@@ -4,7 +4,7 @@ import { BarChart3, Download, Lock } from 'lucide-react';
 import supabase from '../lib/supabase';
 import { apiFetch, ApiRequestError } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { formatIDR } from '../lib/format';
+import { formatIDR, isProPlan } from '../lib/format';
 import ErrorBanner from '../components/ErrorBanner';
 import UpgradeModal from '../components/UpgradeModal';
 import type { AppError, FinanceOverview, FinanceSummary } from '../types/merchant';
@@ -31,12 +31,27 @@ interface Trx {
   created_at: string | null;
 }
 
-type Period = 'today' | '7' | '14';
+type Period = 'today' | 'yesterday' | '7' | '14';
 
-const PERIOD_LABEL: Record<Period, string> = { today: 'Hari Ini', '7': '7 Hari', '14': '14 Hari' };
+const PERIOD_LABEL: Record<Period, string> = {
+  today: 'Hari Ini',
+  yesterday: 'Kemarin',
+  '7': '7 Hari',
+  '14': '14 Hari',
+};
 
 function wibDate(offsetDays = 0): string {
   return new Date(Date.now() + 7 * 3600 * 1000 - offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
+function periodRange(period: Period): { from: string; to: string } {
+  const today = wibDate(0);
+  if (period === 'today') return { from: today, to: today };
+  if (period === 'yesterday') {
+    const yesterday = wibDate(1);
+    return { from: yesterday, to: yesterday };
+  }
+  return { from: wibDate(period === '7' ? 6 : 13), to: today };
 }
 
 function csvCell(value: string | number | null | undefined): string {
@@ -55,12 +70,11 @@ export default function LaporanPage() {
   const [financeLoading, setFinanceLoading] = useState(true);
   const [financeError, setFinanceError] = useState<AppError | null>(null);
 
-  const isPro = tenant?.plan_name === 'Pro';
+  const isPro = isProPlan(tenant?.plan_name);
 
   const loadFinance = useCallback(async () => {
     setFinanceLoading(true);
-    const from = period === 'today' ? wibDate(0) : wibDate(period === '7' ? 6 : 13);
-    const to = wibDate(0);
+    const { from, to } = periodRange(period);
     try {
       const res = await apiFetch<FinanceOverview>(
         `/api/v2/panel/finance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
@@ -116,8 +130,8 @@ export default function LaporanPage() {
   }, [load]);
 
   const filtered = useMemo(() => {
-    const start = period === 'today' ? wibDate(0) : wibDate(period === '7' ? 6 : 13);
-    return transactions.filter((t) => (t.trx_date || '') >= start);
+    const { from, to } = periodRange(period);
+    return transactions.filter((t) => (t.trx_date || '') >= from && (t.trx_date || '') <= to);
   }, [transactions, period]);
 
   const summary = useMemo(() => {
@@ -170,8 +184,9 @@ export default function LaporanPage() {
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
+    const { from, to } = periodRange(period);
     link.href = url;
-    link.download = `laporan-nuvora-${period}-${wibDate(0)}.csv`;
+    link.download = `laporan-nuvora-${period}-${from}_${to}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };

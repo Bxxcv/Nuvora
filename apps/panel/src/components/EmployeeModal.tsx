@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Mail, KeyRound, ShieldCheck, UserPlus, Save, Receipt } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ErrorBanner from './ErrorBanner';
+import { cleanText, isValidEmail, normalizeEmail } from '../lib/validation';
 import type { AppError, Employee } from '../types/merchant';
 
 interface EmployeeModalProps {
@@ -50,21 +51,38 @@ export default function EmployeeModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
-    if (!nama.trim() || !email.trim()) {
-      setLocalError('Nama lengkap dan email karyawan wajib diisi.');
+    const cleanName = cleanText(nama);
+    const cleanEmail = normalizeEmail(email);
+
+    if (!cleanName) {
+      setLocalError('Nama lengkap wajib diisi. Lengkapi kolom Nama Lengkap lalu simpan.');
       return;
     }
-    if (!editingEmployee && accessMode === 'password' && initialPassword.length < 6) {
-      setLocalError('Kata sandi awal minimal 6 karakter.');
+    if (!cleanEmail) {
+      setLocalError('Email karyawan wajib diisi. Lengkapi alamat email lalu simpan.');
       return;
+    }
+    if (!isValidEmail(cleanEmail)) {
+      setLocalError('Format email belum valid. Gunakan format nama@domain.com lalu simpan.');
+      return;
+    }
+    if (!editingEmployee && accessMode === 'password') {
+      if (initialPassword.length < 6) {
+        setLocalError('Kata sandi awal minimal 6 karakter. Perpanjang kata sandi lalu simpan.');
+        return;
+      }
+      if (initialPassword.length > 128) {
+        setLocalError('Kata sandi awal maksimal 128 karakter. Pendekkan kata sandi lalu simpan.');
+        return;
+      }
     }
 
     onSubmit({
       id: editingEmployee?.id,
-      nama: nama.trim(),
-      email: email.trim(),
+      nama: cleanName,
+      email: cleanEmail,
       access_mode: accessMode,
-      initial_password: initialPassword,
+      initial_password: accessMode === 'password' ? initialPassword : undefined,
       supervisor_absensi: supervisorAbsensi,
       status_aktif: statusAktif,
       kasir_access: kasirAccess,
@@ -111,28 +129,34 @@ export default function EmployeeModal({
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="Tutup formulir karyawan"
                 className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" strokeWidth={1.75} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
               {error && <ErrorBanner error={error} onUpgrade={onUpgradeClick} />}
 
               {localError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                   {localError}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                <label htmlFor="employee-name" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                   Nama Lengkap
                 </label>
                 <input
+                  id="employee-name"
+                  name="nama"
                   type="text"
                   value={nama}
+                  required
+                  maxLength={100}
+                  autoComplete="name"
                   onChange={(e) => setNama(e.target.value)}
                   placeholder="Contoh: Raka Pratama"
                   className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
@@ -140,12 +164,20 @@ export default function EmployeeModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                <label htmlFor="employee-email" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                   Alamat Email Karyawan
                 </label>
                 <input
+                  id="employee-email"
+                  name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
                   value={email}
+                  required
                   disabled={Boolean(editingEmployee)}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="raka@usahaku.id"
@@ -160,12 +192,14 @@ export default function EmployeeModal({
 
               {!editingEmployee && (
                 <div className="space-y-2.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                  <div className="space-y-2.5">
+                  <p id="access-mode-label" className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                     Metode Pemberian Akses
-                  </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  </p>
+                  <div role="group" aria-labelledby="access-mode-label" className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
+                      aria-pressed={accessMode === 'invite'}
                       onClick={() => setAccessMode('invite')}
                       className={`flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all cursor-pointer ${
                         accessMode === 'invite'
@@ -178,6 +212,7 @@ export default function EmployeeModal({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={accessMode === 'password'}
                       onClick={() => setAccessMode('password')}
                       className={`flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all cursor-pointer ${
                         accessMode === 'password'
@@ -192,15 +227,28 @@ export default function EmployeeModal({
 
                   {accessMode === 'password' && (
                     <div className="pt-1">
+                      <label htmlFor="employee-password" className="sr-only">
+                        Kata Sandi Awal
+                      </label>
                       <input
+                        id="employee-password"
+                        name="initial_password"
                         type="password"
+                        autoComplete="new-password"
+                        minLength={6}
+                        maxLength={128}
                         value={initialPassword}
                         onChange={(e) => setInitialPassword(e.target.value)}
                         placeholder="Minimal 6 karakter kata sandi awal"
+                        aria-describedby="employee-password-help"
                         className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 transition-all"
                       />
+                      <p id="employee-password-help" className="mt-1.5 text-[11px] text-[#526082]">
+                        6–128 karakter. Minta karyawan mengganti kata sandi setelah login pertama.
+                      </p>
                     </div>
                   )}
+                  </div>
                 </div>
               )}
 

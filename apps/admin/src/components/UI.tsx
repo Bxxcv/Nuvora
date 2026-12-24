@@ -385,30 +385,40 @@ export function ConfirmModal({
         {extraContent}
         {requireReason && (
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor="admin-action-reason" className="block text-xs font-semibold text-slate-700 mb-1.5">
               {reasonLabel} <span className="text-rose-500">*</span>
             </label>
             <textarea
+              id="admin-action-reason"
+              name="reason"
+              required
+              minLength={5}
+              maxLength={500}
+              autoComplete="off"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => { setReason(e.target.value); if (err) setErr(''); }}
               rows={3}
               placeholder={reasonPlaceholder}
+              aria-invalid={Boolean(err)}
+              aria-describedby={err ? 'admin-action-error' : undefined}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/30 focus:border-[#0047FF]"
             />
+            <p className="mt-1 text-[11px] text-slate-500">Tuliskan alasan yang jelas; tercatat di audit log.</p>
           </div>
         )}
         {requireCheck && (
           <label className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer">
             <input
+              name="confirm_check"
               type="checkbox"
               checked={checked}
-              onChange={(e) => setChecked(e.target.checked)}
+              onChange={(e) => { setChecked(e.target.checked); if (err) setErr(''); }}
               className="mt-0.5 rounded border-slate-300 accent-[#0047FF]"
             />
             <span>{checkLabel}</span>
           </label>
         )}
-        {err && <div className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{err}</div>}
+        {err && <div id="admin-action-error" role="alert" className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{err}</div>}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button
             type="button"

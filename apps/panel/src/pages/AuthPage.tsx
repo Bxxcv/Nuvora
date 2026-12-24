@@ -183,6 +183,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
+                  aria-pressed={mode === 'login'}
                   className={`rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer ${
                     mode === 'login'
                       ? 'bg-white text-[#013EFB] shadow-xs'
@@ -194,6 +195,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
+                  aria-pressed={mode === 'register'}
                   className={`rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer ${
                     mode === 'register'
                       ? 'bg-white text-[#013EFB] shadow-xs'
@@ -221,7 +223,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
             {mode === 'login' && (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                  <label htmlFor="panel-login-email" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Email Pemilik
                   </label>
                   <div className="relative">
@@ -230,8 +232,16 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-login-email"
+                      name="email"
                       type="email"
+                      inputMode="email"
+                      enterKeyHint="next"
                       autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                      maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="pemilik@usahaku.id"
@@ -242,7 +252,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                    <label htmlFor="panel-login-password" className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                       Kata Sandi
                     </label>
                     <button
@@ -259,8 +269,17 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-login-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      required
+                      minLength={6}
+                      maxLength={72}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Masukkan kata sandi"
@@ -292,7 +311,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
             {mode === 'register' && (
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                  <label htmlFor="panel-register-business" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Nama Usaha / Brand
                   </label>
                   <div className="relative">
@@ -301,7 +320,14 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-register-business"
+                      name="business_name"
                       type="text"
+                      autoComplete="organization"
+                      autoCapitalize="words"
+                      enterKeyHint="next"
+                      required
+                      maxLength={80}
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
                       placeholder="Contoh: Kedai Kopi Senja"
@@ -311,7 +337,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                  <label htmlFor="panel-register-owner" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Nama Pemilik (Opsional)
                   </label>
                   <div className="relative">
@@ -320,7 +346,13 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-register-owner"
+                      name="owner_name"
                       type="text"
+                      autoComplete="name"
+                      autoCapitalize="words"
+                      enterKeyHint="next"
+                      maxLength={80}
                       value={ownerName}
                       onChange={(e) => setOwnerName(e.target.value)}
                       placeholder="Nama Anda sebagai Pemilik"
@@ -330,7 +362,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                  <label htmlFor="panel-register-email" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Email Pemilik
                   </label>
                   <div className="relative">
@@ -339,7 +371,16 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-register-email"
+                      name="email"
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      required
+                      maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="owner@usahaku.id"
@@ -349,7 +390,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                  <label htmlFor="panel-register-password" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                     Kata Sandi
                   </label>
                   <div className="relative">
@@ -358,8 +399,17 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       strokeWidth={1.75}
                     />
                     <input
+                      id="panel-register-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      required
+                      minLength={6}
+                      maxLength={72}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
@@ -369,6 +419,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      aria-pressed={showPassword}
                       className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="h-4.5 w-4.5" strokeWidth={1.75} /> : <Eye className="h-4.5 w-4.5" strokeWidth={1.75} />}
@@ -426,7 +477,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                 ) : (
                   <form onSubmit={handleResetSubmit} className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
+                      <label htmlFor="panel-reset-email" className="block text-xs font-semibold uppercase tracking-wide text-[#526082] mb-1.5">
                         Email Terdaftar
                       </label>
                       <div className="relative">
@@ -435,7 +486,16 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
                           strokeWidth={1.75}
                         />
                         <input
+                          id="panel-reset-email"
+                          name="email"
                           type="email"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          enterKeyHint="send"
+                          required
+                          maxLength={254}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="pemilik@usahaku.id"

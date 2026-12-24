@@ -19,6 +19,12 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const updateForm = (patch: Partial<PlatformSettings>) => {
+    setForm((current) => (current ? { ...current, ...patch } : current));
+    setFormError('');
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -40,10 +46,45 @@ export default function SettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form) return;
+    if (!form || saving) return;
+    let message = '';
+    const platformName = form.platform_name.trim();
+    const tagline = form.tagline.trim();
+    const supportEmail = form.support_email.trim();
+    const announcementTemplate = form.announcement_template.trim();
+    if (platformName.length < 2 || platformName.length > 100) {
+      message = 'Nama platform wajib diisi 2–100 karakter. Perbaiki lalu simpan kembali.';
+    } else if (tagline.length > 200) {
+      message = 'Tagline maksimal 200 karakter. Persingkat lalu simpan kembali.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) || supportEmail.length > 254) {
+      message = 'Email support harus berformat email yang valid, maksimal 254 karakter. Perbaiki lalu simpan kembali.';
+    } else if (!Number.isInteger(form.free_plan_price) || form.free_plan_price < 0 || form.free_plan_price > 99999999999999) {
+      message = 'Harga paket Gratis harus bilangan bulat rupiah 0 atau lebih. Perbaiki nominal lalu simpan kembali.';
+    } else if (!Number.isInteger(form.pro_plan_price) || form.pro_plan_price < 0 || form.pro_plan_price > 99999999999999) {
+      message = 'Harga paket Pro harus bilangan bulat rupiah 0 atau lebih. Perbaiki nominal lalu simpan kembali.';
+    } else if (announcementTemplate.length > 2000) {
+      message = 'Template pengumuman maksimal 2.000 karakter. Persingkat lalu simpan kembali.';
+    } else if (!Number.isInteger(form.max_login_attempts) || form.max_login_attempts < 3 || form.max_login_attempts > 10) {
+      message = 'Maksimal percobaan login gagal harus bilangan bulat 3–10. Perbaiki lalu simpan kembali.';
+    } else if (!Number.isInteger(form.lockout_minutes) || form.lockout_minutes < 5 || form.lockout_minutes > 120) {
+      message = 'Durasi kunci sementara harus bilangan bulat 5–120 menit. Perbaiki lalu simpan kembali.';
+    } else if (!Number.isInteger(form.session_timeout_minutes) || form.session_timeout_minutes < 15 || form.session_timeout_minutes > 480) {
+      message = 'Batas waktu sesi harus bilangan bulat 15–480 menit. Perbaiki lalu simpan kembali.';
+    }
+    if (message) {
+      setFormError(message);
+      return;
+    }
+    setFormError('');
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = { ...form };
+      const payload: Record<string, unknown> = {
+        ...form,
+        platform_name: platformName,
+        tagline,
+        support_email: supportEmail,
+        announcement_template: announcementTemplate,
+      };
       delete payload.default_ppn_rate;
       const updated = await apiRequest<PlatformSettings>('/api/admin-ops', {
         method: 'PUT',
@@ -68,7 +109,7 @@ export default function SettingsPage() {
     const next = (form.accepted_payment_methods || []).map((m) =>
       m.key === key ? { ...m, enabled: !m.enabled } : m
     );
-    setForm({ ...form, accepted_payment_methods: next });
+    updateForm({ accepted_payment_methods: next });
   };
 
   return (
@@ -91,7 +132,12 @@ export default function SettingsPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={loadData} />
       ) : form ? (
-        <form onSubmit={handleSave} className="space-y-5">
+        <form onSubmit={handleSave} noValidate className="space-y-5">
+          {formError && (
+            <div id="settings-form-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+              {formError}
+            </div>
+          )}
           {/* Brand Profile */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900">Profil & Identitas Platform</h2>
@@ -100,27 +146,55 @@ export default function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Platform</label>
+                <label htmlFor="settings-platform-name" className="block text-xs font-semibold text-slate-700 mb-1">Nama Platform</label>
                 <input
+                  id="settings-platform-name"
+                  name="platform_name"
+                  type="text"
+                  required
+                  maxLength={100}
+                  autoComplete="organization"
+                  enterKeyHint="next"
                   value={form.platform_name}
-                  onChange={(e) => setForm({ ...form, platform_name: e.target.value })}
+                  onChange={(e) => updateForm({ platform_name: e.target.value })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tagline</label>
+                <label htmlFor="settings-tagline" className="block text-xs font-semibold text-slate-700 mb-1">Tagline</label>
                 <input
+                  id="settings-tagline"
+                  name="tagline"
+                  type="text"
+                  maxLength={200}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.tagline}
-                  onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                  onChange={(e) => updateForm({ tagline: e.target.value })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Support</label>
+                <label htmlFor="settings-support-email" className="block text-xs font-semibold text-slate-700 mb-1">Email Support</label>
                 <input
+                  id="settings-support-email"
+                  name="support_email"
                   type="email"
+                  inputMode="email"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   value={form.support_email}
-                  onChange={(e) => setForm({ ...form, support_email: e.target.value })}
+                  onChange={(e) => updateForm({ support_email: e.target.value })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
@@ -132,20 +206,40 @@ export default function SettingsPage() {
             <h2 className="text-sm font-bold text-slate-900">Harga Paket</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Harga Paket Gratis (Rp / bln)</label>
+                <label htmlFor="settings-free-price" className="block text-xs font-semibold text-slate-700 mb-1">Harga Paket Gratis (Rp / bln)</label>
                 <input
+                  id="settings-free-price"
+                  name="free_plan_price"
                   type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={99999999999999}
+                  step={1}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.free_plan_price}
-                  onChange={(e) => setForm({ ...form, free_plan_price: Number(e.target.value) })}
+                  onChange={(e) => updateForm({ free_plan_price: Number(e.target.value) })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Harga Paket Pro (Rp / bln)</label>
+                <label htmlFor="settings-pro-price" className="block text-xs font-semibold text-slate-700 mb-1">Harga Paket Pro (Rp / bln)</label>
                 <input
+                  id="settings-pro-price"
+                  name="pro_plan_price"
                   type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={99999999999999}
+                  step={1}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.pro_plan_price}
-                  onChange={(e) => setForm({ ...form, pro_plan_price: Number(e.target.value) })}
+                  onChange={(e) => updateForm({ pro_plan_price: Number(e.target.value) })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
@@ -163,6 +257,8 @@ export default function SettingsPage() {
                 <button
                   key={m.key}
                   type="button"
+                  aria-pressed={m.enabled}
+                  aria-label={`Metode pembayaran ${m.label}: ${m.enabled ? 'aktif' : 'nonaktif'}. Klik untuk ${m.enabled ? 'menonaktifkan' : 'mengaktifkan'}.`}
                   onClick={() => toggleMethod(m.key)}
                   className={`rounded-2xl border p-4 text-left transition-all ${m.enabled ? 'border-[#0047FF] bg-[#EEF3FF]' : 'border-slate-200 bg-slate-50 opacity-70'}`}
                 >
@@ -184,10 +280,18 @@ export default function SettingsPage() {
               <Megaphone className="h-4 w-4 text-[#0047FF]" />
               <h2 className="text-sm font-bold text-slate-900">Template Pengumuman Standar</h2>
             </div>
+            <label htmlFor="settings-announcement-template" className="block text-xs font-semibold text-slate-700">Isi Template Pengumuman Standar</label>
             <textarea
+              id="settings-announcement-template"
+              name="announcement_template"
               rows={3}
+              maxLength={2000}
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-invalid={Boolean(formError)}
+              aria-describedby={formError ? 'settings-form-error' : undefined}
               value={form.announcement_template}
-              onChange={(e) => setForm({ ...form, announcement_template: e.target.value })}
+              onChange={(e) => updateForm({ announcement_template: e.target.value })}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
             />
           </div>
@@ -200,46 +304,72 @@ export default function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Maks. Percobaan Login Gagal</label>
+                <label htmlFor="settings-max-login-attempts" className="block text-xs font-semibold text-slate-700 mb-1">Maks. Percobaan Login Gagal</label>
                 <input
+                  id="settings-max-login-attempts"
+                  name="max_login_attempts"
                   type="number"
+                  inputMode="numeric"
                   min={3}
                   max={10}
+                  step={1}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.max_login_attempts}
-                  onChange={(e) => setForm({ ...form, max_login_attempts: Number(e.target.value) })}
+                  onChange={(e) => updateForm({ max_login_attempts: Number(e.target.value) })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Durasi Kunci Sementara (Menit)</label>
+                <label htmlFor="settings-lockout-minutes" className="block text-xs font-semibold text-slate-700 mb-1">Durasi Kunci Sementara (Menit)</label>
                 <input
+                  id="settings-lockout-minutes"
+                  name="lockout_minutes"
                   type="number"
+                  inputMode="numeric"
                   min={5}
                   max={120}
+                  step={1}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.lockout_minutes}
-                  onChange={(e) => setForm({ ...form, lockout_minutes: Number(e.target.value) })}
+                  onChange={(e) => updateForm({ lockout_minutes: Number(e.target.value) })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Batas Waktu Sesi (Menit)</label>
+                <label htmlFor="settings-session-timeout" className="block text-xs font-semibold text-slate-700 mb-1">Batas Waktu Sesi (Menit)</label>
                 <input
+                  id="settings-session-timeout"
+                  name="session_timeout_minutes"
                   type="number"
+                  inputMode="numeric"
                   min={15}
                   max={480}
+                  step={1}
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={form.session_timeout_minutes}
-                  onChange={(e) => setForm({ ...form, session_timeout_minutes: Number(e.target.value) })}
+                  onChange={(e) => updateForm({ session_timeout_minutes: Number(e.target.value) })}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'settings-form-error' : undefined}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer text-xs">
+              <label htmlFor="settings-require-reason" className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer text-xs">
                 <input
+                  id="settings-require-reason"
+                  name="require_reason_for_tenant_access"
                   type="checkbox"
                   checked={form.require_reason_for_tenant_access}
-                  onChange={(e) => setForm({ ...form, require_reason_for_tenant_access: e.target.checked })}
+                  onChange={(e) => updateForm({ require_reason_for_tenant_access: e.target.checked })}
                   className="mt-0.5 accent-[#0047FF]"
                 />
                 <span>

@@ -144,8 +144,9 @@ export default function AbsensiPage() {
   const save = async () => {
     if (saving) return;
     if (!form.employeeId) return setFormError('Pilih karyawan terlebih dahulu.');
-    if (!form.date) return setFormError('Tanggal shift wajib diisi.');
-    if (form.end <= form.start) return setFormError('Jam selesai harus setelah jam mulai.');
+    if (!form.date) return setFormError('Tanggal shift wajib diisi. Pilih tanggal lalu simpan kembali.');
+    if (!form.start || !form.end) return setFormError('Jam mulai dan jam selesai wajib diisi. Lengkapi jam shift lalu simpan kembali.');
+    if (form.end <= form.start) return setFormError('Jam selesai harus setelah jam mulai. Perbaiki jam shift lalu simpan kembali.');
     setSaving(true);
     setFormError(null);
     const { error: rpcError } = await supabase.rpc('absensi_jadwal_simpan', {
@@ -230,6 +231,12 @@ export default function AbsensiPage() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Cari nama karyawan di jadwal"
+              maxLength={80}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama karyawan…"
@@ -320,12 +327,25 @@ export default function AbsensiPage() {
               </button>
             </div>
 
-            {formError && <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
+            {formError && <div id="schedule-form-error" role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
 
-            <div className="mt-4 space-y-3">
+            <form
+              id="schedule-form"
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); void save(); }}
+              className="mt-4 space-y-3"
+            >
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                 Karyawan
-                <select value={form.employeeId} onChange={(e) => setForm((f) => ({ ...f, employeeId: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none">
+                <select
+                  name="employee_id"
+                  required
+                  value={form.employeeId}
+                  onChange={(e) => { setForm((f) => ({ ...f, employeeId: e.target.value })); setFormError(null); }}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'schedule-form-error' : undefined}
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none"
+                >
                   <option value="">Pilih karyawan</option>
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>{e.nama}</option>
@@ -335,28 +355,28 @@ export default function AbsensiPage() {
               <div className="grid grid-cols-3 gap-3">
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Tanggal
-                  <input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="work_date" type="date" required value={form.date} onChange={(e) => { setForm((f) => ({ ...f, date: e.target.value })); setFormError(null); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Mulai
-                  <input type="time" value={form.start} onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="start_time" type="time" required value={form.start} onChange={(e) => { setForm((f) => ({ ...f, start: e.target.value })); setFormError(null); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Selesai
-                  <input type="time" value={form.end} onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="end_time" type="time" required value={form.end} onChange={(e) => { setForm((f) => ({ ...f, end: e.target.value })); setFormError(null); }} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-2 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
               </div>
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                 Catatan (opsional)
-                <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                <textarea name="notes" autoComplete="off" enterKeyHint="done" rows={2} value={form.notes} onChange={(e) => { setForm((f) => ({ ...f, notes: e.target.value })); setFormError(null); }} maxLength={500} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
               </label>
-            </div>
+            </form>
 
             <div className="mt-5 flex gap-2">
-              <button type="button" onClick={() => setFormOpen(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 cursor-pointer">
+              <button type="button" onClick={() => setFormOpen(false)} disabled={saving} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer">
                 Batal
               </button>
-              <button type="button" onClick={() => void save()} disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
+              <button type="submit" form="schedule-form" disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
                 {saving ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Buat Jadwal'}
               </button>
             </div>

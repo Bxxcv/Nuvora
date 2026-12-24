@@ -16,6 +16,7 @@ interface StockProduct {
 type StockFilter = 'all' | 'low' | 'out' | 'safe';
 
 const LOW_STOCK = 10;
+const MAX_STOCK = 1_000_000_000;
 
 export default function StokPage() {
   const [products, setProducts] = useState<StockProduct[]>([]);
@@ -86,8 +87,12 @@ export default function StokPage() {
   const submitRestock = async () => {
     if (!target || saving) return;
     const amount = Number(qty);
-    if (!Number.isInteger(amount) || amount <= 0) {
-      setFormError('Jumlah harus bilangan bulat lebih dari 0.');
+    if (qty === '' || !Number.isInteger(amount) || amount <= 0) {
+      setFormError('Jumlah stok harus bilangan bulat lebih dari 0. Perbaiki angka lalu simpan kembali.');
+      return;
+    }
+    if (target.stock + amount > MAX_STOCK) {
+      setFormError('Total stok melebihi batas maksimum. Kurangi jumlah penambahan lalu simpan kembali.');
       return;
     }
     setSaving(true);
@@ -153,6 +158,11 @@ export default function StokPage() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              aria-label="Cari produk di stok"
+              maxLength={80}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama atau SKU…"
@@ -237,25 +247,48 @@ export default function StokPage() {
               </button>
             </div>
 
-            {formError && <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
+            {formError && <div id="restock-error" role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
 
-            <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-[#526082]">
-              Jumlah Penambahan ({target.unit})
-              <input type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
-            </label>
-            <div className="mt-2 flex gap-1.5">
-              {[5, 10, 20, 50].map((v) => (
-                <button key={v} type="button" onClick={() => setQty(String(v))} className="rounded-lg bg-[#F3F7FF] px-2.5 py-1 text-[11px] font-semibold text-[#526082] transition hover:text-[#013EFB] cursor-pointer">
-                  +{v}
-                </button>
-              ))}
-            </div>
+            <form
+              id="panel-restock-form"
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); void submitRestock(); }}
+            >
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                Jumlah Penambahan ({target.unit})
+                <input
+                  name="restock_qty"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_STOCK}
+                  step={1}
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  required
+                  value={qty}
+                  onChange={(e) => { setQty(e.target.value); setFormError(null); }}
+                  aria-invalid={Boolean(formError)}
+                  aria-describedby={formError ? 'restock-error' : 'restock-help'}
+                  className={`mt-1.5 w-full rounded-xl border bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:bg-white focus:outline-none ${formError ? 'border-rose-300' : 'border-slate-200 focus:border-[#013EFB]'}`}
+                  autoFocus
+                />
+              </label>
+              <p id="restock-help" className="mt-1 text-[11px] text-[#526082]">Masukkan bilangan bulat positif. Stok bertambah lewat ledger dan tidak bisa diedit langsung.</p>
+              <div className="mt-2 flex gap-1.5">
+                {[5, 10, 20, 50].map((v) => (
+                  <button key={v} type="button" onClick={() => { setQty(String(v)); setFormError(null); }} className="rounded-lg bg-[#F3F7FF] px-2.5 py-1 text-[11px] font-semibold text-[#526082] transition hover:text-[#013EFB] cursor-pointer">
+                    +{v}
+                  </button>
+                ))}
+              </div>
+            </form>
 
             <div className="mt-5 flex gap-2">
-              <button type="button" onClick={() => setTarget(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 cursor-pointer">
+              <button type="button" onClick={() => setTarget(null)} disabled={saving} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer">
                 Batal
               </button>
-              <button type="button" onClick={() => void submitRestock()} disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
+              <button type="submit" form="panel-restock-form" disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
                 {saving ? 'Menyimpan…' : 'Tambah Stok'}
               </button>
             </div>

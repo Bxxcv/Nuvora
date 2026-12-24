@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, Lock, Print
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV, supabase } from '../lib/api';
-import { angka, diskonLabel, formatTanggal, isProPlan, itemNetTotal, makeIdempotencyKey, rupiah, todayISO } from '../lib/format';
+import { angka, diskonLabel, formatTanggal, isProPlan, isoDateOffset, itemNetTotal, makeIdempotencyKey, rupiah, todayISO } from '../lib/format';
 import type { Transaction } from '../lib/types';
 import Modal from '../components/Modal';
 import ReceiptModal from '../components/ReceiptModal';
@@ -13,7 +13,7 @@ export default function Transaksi() {
   const { transactions, settings, profile, refresh, showToast, showError, access, verifyQrisPayment } = usePos();
   const isPro = isProPlan(access?.tenant?.plan);
   const [search, setSearch] = useState('');
-  const [period, setPeriod] = useState<'semua' | 'hari_ini' | 'bulan_ini' | 'custom'>('semua');
+  const [period, setPeriod] = useState<'semua' | 'hari_ini' | 'kemarin' | 'bulan_ini' | 'custom'>('semua');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [detail, setDetail] = useState<Transaction | null>(null);
@@ -26,16 +26,18 @@ export default function Transaksi() {
   const verifyKeyRef = useRef<string | null>(null);
 
   const today = todayISO();
+  const customRangeInvalid = period === 'custom' && (!startDate || !endDate || startDate > endDate);
   const periodInRange = useCallback((t: Transaction) => {
     if (period === 'semua') return true;
-    if (period === 'hari_ini') return t.trx_date >= today;
+    if (period === 'hari_ini') return t.trx_date === today;
+    if (period === 'kemarin') return t.trx_date === isoDateOffset(1);
     if (period === 'bulan_ini') {
-      const now = new Date();
-      const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-      return t.trx_date >= firstOfMonth;
+      const now = new Date(`${today}T12:00:00+07:00`);
+      const firstOfMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
+      return t.trx_date >= firstOfMonth && t.trx_date <= today;
     }
     if (period === 'custom') {
-      if (!startDate || !endDate) return true;
+      if (!startDate || !endDate || startDate > endDate) return false;
       return t.trx_date >= startDate && t.trx_date <= endDate;
     }
     return true;
@@ -168,45 +170,80 @@ export default function Transaksi() {
                 inputMode="search"
                 enterKeyHint="search"
                 autoComplete="off"
+                aria-label="Cari transaksi"
+                maxLength={100}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nomor struk, nama pelanggan, atau produk..."
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <select
                 value={period}
-                onChange={(e) => setPeriod(e.target.value as typeof period)}
+                onChange={(e) => {
+                  const next = e.target.value as typeof period;
+                  setPeriod(next);
+                  if (next === 'custom' && (!startDate || !endDate)) {
+                    setStartDate(isoDateOffset(6));
+                    setEndDate(today);
+                  }
+                }}
                 aria-label="Filter periode transaksi"
-                className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 sm:w-auto"
               >
                 <option value="semua">Semua</option>
                 <option value="hari_ini">Hari Ini</option>
+                <option value="kemarin">Kemarin</option>
                 <option value="bulan_ini">Bulan Ini</option>
                 <option value="custom">Rentang Tanggal</option>
               </select>
               {period === 'custom' && (
-                <>
-                  <input
-                    type="date"
-                    aria-label="Tanggal mulai transaksi"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800"
-                  />
-                  <input
-                    type="date"
-                    aria-label="Tanggal akhir transaksi"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800"
-                  />
-                </>
+                <div className="grid w-full grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:flex sm:w-auto sm:items-center">
+                  <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Dari
+                    <input
+                      type="date"
+                      aria-label="Tanggal mulai transaksi"
+                      value={startDate}
+                      max={endDate || today}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (!value) return;
+                        setStartDate(value);
+                        if (endDate && value > endDate) setEndDate(value);
+                      }}
+                      className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800 outline-none focus:border-blue-500"
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Sampai
+                    <input
+                      type="date"
+                      aria-label="Tanggal akhir transaksi"
+                      value={endDate}
+                      min={startDate || undefined}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (!value) return;
+                        setEndDate(value);
+                        if (startDate && value < startDate) setStartDate(value);
+                      }}
+                      className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800 outline-none focus:border-blue-500"
+                    />
+                  </label>
+                </div>
               )}
             </div>
             <span className="ml-auto shrink-0 text-[11px] text-slate-400">Menampilkan <b className="text-slate-800">{filtered.length}</b> transaksi</span>
           </div>
+
+          {customRangeInvalid && (
+            <div role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[11.5px] font-medium text-rose-700">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              Tanggal mulai melebihi tanggal akhir. Pilih ulang rentang tanggal agar transaksi tampil.
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-xs">
@@ -395,7 +432,7 @@ export default function Transaksi() {
         <div className="flex gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200"><Lock size={19} /></span>
           <div className="text-xs leading-relaxed text-slate-600">
-            <p>Usaha Anda masih menggunakan <b className="text-slate-900">Paket Gratis</b>. Ekspor riwayat transaksi ke CSV tersedia di Paket Pro.</p>
+            <p>Akun Anda belum berlangganan (<b className="text-slate-900">Paket Gratis</b>). Ekspor riwayat transaksi ke CSV tersedia di Akun Premium (Paket Pro).</p>
             <p className="mt-2">Hubungi admin Nuvora untuk mengaktifkan Paket Pro di usaha Anda.</p>
           </div>
         </div>

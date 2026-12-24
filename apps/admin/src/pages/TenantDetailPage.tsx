@@ -76,6 +76,7 @@ export default function TenantDetailPage() {
   const [nextPlan, setNextPlan] = useState<'Gratis' | 'Pro'>('Pro');
   const [noteContent, setNoteContent] = useState('');
   const [noteType, setNoteType] = useState<'support' | 'tindakan' | 'keuangan'>('support');
+  const [noteError, setNoteError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const loadDetail = useCallback(async () => {
@@ -236,7 +237,21 @@ export default function TenantDetailPage() {
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!noteContent.trim()) return;
+    if (busy) return;
+    const content = noteContent.trim();
+    if (content.length < 2) {
+      setNoteError('Tulis catatan internal minimal 2 karakter sebelum menyimpan.');
+      return;
+    }
+    if (content.length > 2000) {
+      setNoteError('Catatan internal maksimal 2.000 karakter. Persingkat catatan lalu simpan kembali.');
+      return;
+    }
+    if (!(['support', 'tindakan', 'keuangan'] as const).includes(noteType)) {
+      setNoteError('Jenis catatan tidak dikenal. Pilih Support, Tindakan, atau Keuangan lalu simpan kembali.');
+      return;
+    }
+    setNoteError('');
     setBusy(true);
     try {
       await apiRequest('/api/tenants', {
@@ -245,12 +260,13 @@ export default function TenantDetailPage() {
           action: 'add_note',
           tenant_id: tenant.id,
           tenant_name: tenant.name,
-          content: noteContent.trim(),
+          content,
           note_type: noteType,
           actor: actorPayload(),
         }),
       });
       setNoteContent('');
+      setNoteError('');
       toast('Catatan internal ditambahkan.', 'success');
       loadDetail();
     } catch (err) {
@@ -285,6 +301,7 @@ export default function TenantDetailPage() {
   return (
     <div className="space-y-5">
       <button
+        type="button"
         onClick={() => navigate('/usaha')}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
       >
@@ -302,7 +319,7 @@ export default function TenantDetailPage() {
         }
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <button onClick={handleExportTenant} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <button type="button" onClick={handleExportTenant} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               <Download className="h-3.5 w-3.5" /> Export Data
             </button>
             <button onClick={() => setPlanModal(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
@@ -548,23 +565,41 @@ export default function TenantDetailPage() {
 
       {tab === 'catatan' && (
         <div className="space-y-4">
-          <form onSubmit={handleAddNote} className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+          <form onSubmit={handleAddNote} noValidate className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900">Tambah Catatan Internal</h3>
-              <select
-                value={noteType}
-                onChange={(e) => setNoteType(e.target.value as 'support' | 'tindakan' | 'keuangan')}
-                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs bg-white"
-              >
-                <option value="support">Support</option>
-                <option value="tindakan">Tindakan</option>
-                <option value="keuangan">Keuangan</option>
-              </select>
+              <div>
+                <label htmlFor="tenant-note-type" className="sr-only">Jenis catatan internal</label>
+                <select
+                  id="tenant-note-type"
+                  name="note_type"
+                  value={noteType}
+                  onChange={(e) => { setNoteType(e.target.value as 'support' | 'tindakan' | 'keuangan'); setNoteError(''); }}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs bg-white"
+                >
+                  <option value="support">Support</option>
+                  <option value="tindakan">Tindakan</option>
+                  <option value="keuangan">Keuangan</option>
+                </select>
+              </div>
             </div>
+            {noteError && (
+              <div id="tenant-note-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {noteError}
+              </div>
+            )}
+            <label htmlFor="tenant-note-content" className="sr-only">Isi catatan internal</label>
             <textarea
+              id="tenant-note-content"
+              name="note_content"
               rows={2}
+              maxLength={2000}
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-invalid={Boolean(noteError)}
+              aria-describedby={noteError ? 'tenant-note-error' : undefined}
               value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
+              onChange={(e) => { setNoteContent(e.target.value); setNoteError(''); }}
               placeholder="Catat hasil panggilan support, tindak lanjut, atau informasi penting..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#0047FF]/25 focus:border-[#0047FF]"
             />
@@ -654,6 +689,7 @@ export default function TenantDetailPage() {
               <button
                 key={p}
                 type="button"
+                aria-pressed={nextPlan === p}
                 onClick={() => setNextPlan(p)}
                 className={`rounded-2xl border p-4 text-left transition-all ${
                   nextPlan === p ? 'border-[#0047FF] bg-[#EEF3FF]' : 'border-slate-200 hover:bg-slate-50'
@@ -665,8 +701,8 @@ export default function TenantDetailPage() {
             ))}
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={() => setPlanModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>
-            <button onClick={handleChangePlan} disabled={busy} className="rounded-xl bg-[#0047FF] text-white px-4 py-2 text-xs font-semibold">Simpan Paket</button>
+            <button type="button" onClick={() => setPlanModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>
+            <button type="button" onClick={handleChangePlan} disabled={busy} className="rounded-xl bg-[#0047FF] text-white px-4 py-2 text-xs font-semibold disabled:opacity-60">{busy ? 'Menyimpan...' : 'Simpan Paket'}</button>
           </div>
         </div>
       </Modal>

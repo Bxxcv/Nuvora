@@ -99,6 +99,7 @@ export default function SupportChatPage() {
   const [threadError, setThreadError] = useState('');
 
   const [reply, setReply] = useState('');
+  const [replyError, setReplyError] = useState('');
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [sending, setSending] = useState(false);
   const [userTyping, setUserTyping] = useState(false);
@@ -228,6 +229,7 @@ export default function SupportChatPage() {
     setDetail(null);
     setThreadError('');
     setReply('');
+    setReplyError('');
     setUserTyping(false);
     if (typingHideRef.current) {
       window.clearTimeout(typingHideRef.current);
@@ -272,7 +274,16 @@ export default function SupportChatPage() {
   };
 
   const handleReply = async () => {
-    if (!selected || (!reply.trim() && pendingFiles.length === 0) || sending) return;
+    if (sending) return;
+    if (!selected) {
+      setReplyError('Pilih percakapan terlebih dahulu sebelum mengirim balasan. Klik salah satu percakapan di daftar kiri.');
+      return;
+    }
+    if (!reply.trim() && pendingFiles.length === 0) {
+      setReplyError('Tulis isi balasan atau tambahkan minimal satu lampiran sebelum mengirim.');
+      return;
+    }
+    setReplyError('');
     const target = selected;
     const files = pendingFiles;
     setSending(true);
@@ -304,6 +315,7 @@ export default function SupportChatPage() {
         }),
       });
       setReply('');
+      setReplyError('');
       for (const pending of files) {
         if (pending.previewUrl) URL.revokeObjectURL(pending.previewUrl);
       }
@@ -316,7 +328,9 @@ export default function SupportChatPage() {
       if (uploaded.length > 0) {
         void supabase.storage.from('support-attachments').remove(uploaded.map((u) => u.storage_path));
       }
-      toast((err as Error).message || 'Balasan gagal dikirim. Periksa koneksi lalu coba lagi.', 'error');
+      const failureMessage = (err as Error).message || 'Balasan gagal dikirim. Periksa koneksi lalu coba lagi.';
+      setReplyError(`${failureMessage} Tulis ulang balasan lalu coba kirim lagi.`);
+      toast(failureMessage, 'error');
     } finally {
       setSending(false);
     }
@@ -353,6 +367,11 @@ export default function SupportChatPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
+                name="support_search"
+                maxLength={80}
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari pengguna, usaha, atau pesan..."
@@ -523,12 +542,18 @@ export default function SupportChatPage() {
 
               <form
                 onSubmit={(e) => { e.preventDefault(); void handleReply(); }}
+                noValidate
                 className="border-t border-slate-100 bg-white px-4 py-3.5 sm:px-5"
               >
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="support-reply" className="text-[11px] font-bold text-slate-700">Balas sebagai Support Nuvora</label>
                   <span className="text-[10px] text-slate-400">Lampiran: gambar/PDF, maks. 5 MB, 3 file</span>
                 </div>
+                {replyError && (
+                  <div id="support-reply-error" role="alert" className="mb-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700">
+                    {replyError}
+                  </div>
+                )}
                 {pendingFiles.length > 0 && (
                   <div className="mb-2.5 grid gap-1.5 sm:grid-cols-2">
                     {pendingFiles.map((pending) => (
@@ -559,10 +584,12 @@ export default function SupportChatPage() {
                   <input
                     ref={fileInputRef}
                     type="file"
+                    name="support_attachments"
                     accept={FILE_ACCEPT}
                     multiple
+                    aria-label="Pilih lampiran balasan"
                     className="hidden"
-                    onChange={(e) => handleFiles(e.target.files)}
+                    onChange={(e) => { handleFiles(e.target.files); setReplyError(''); }}
                   />
                   <button
                     type="button"
@@ -576,11 +603,17 @@ export default function SupportChatPage() {
                   </button>
                   <textarea
                     id="support-reply"
+                    name="reply"
                     rows={3}
                     maxLength={2000}
+                    autoComplete="off"
+                    enterKeyHint="send"
+                    aria-invalid={Boolean(replyError)}
+                    aria-describedby={replyError ? 'support-reply-error' : undefined}
                     value={reply}
                     onChange={(e) => {
                       setReply(e.target.value);
+                      setReplyError('');
                       if (e.target.value.trim() && !sending) sendTyping(true);
                     }}
                     onKeyDown={(e) => {

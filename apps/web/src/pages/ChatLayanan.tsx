@@ -436,6 +436,7 @@ export default function ChatLayanan() {
                   type="file"
                   accept={FILE_ACCEPT}
                   multiple
+                  aria-label="Pilih lampiran chat"
                   className="hidden"
                   onChange={(e) => handleFiles(e.target.files)}
                 />
@@ -450,6 +451,8 @@ export default function ChatLayanan() {
                   <Paperclip className="h-4 w-4" />
                 </button>
                 <textarea
+                  name="message"
+                  autoComplete="off"
                   autoCapitalize="sentences"
                   enterKeyHint="send"
                   value={text}

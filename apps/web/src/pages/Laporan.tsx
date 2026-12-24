@@ -3,7 +3,7 @@ import { BarChart3, CalendarDays, Check, Download, Lock, Percent, QrCode, Trendi
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV } from '../lib/api';
-import { angka, isProPlan, itemNetTotal, rupiah, todayISO } from '../lib/format';
+import { angka, isProPlan, isoDateOffset, itemNetTotal, rupiah, todayISO } from '../lib/format';
 import AnimatedCounter from '../components/AnimatedCounter';
 
 const METHOD_META: Record<string, { color: string; iconBg: string; Icon: typeof Wallet }> = {
@@ -18,16 +18,42 @@ export default function Laporan() {
   const isPro = isProPlan(access?.tenant?.plan);
   const [startDate, setStartDate] = useState(todayISO);
   const [endDate, setEndDate] = useState(todayISO);
+  const today = todayISO();
+  const yesterday = isoDateOffset(1);
+  const weekStart = isoDateOffset(6);
+  const dateRangeInvalid = !startDate || !endDate || startDate > endDate;
+
+  const applyPreset = (preset: 'today' | 'yesterday' | '7') => {
+    if (preset === 'today') {
+      setStartDate(today);
+      setEndDate(today);
+    } else if (preset === 'yesterday') {
+      setStartDate(yesterday);
+      setEndDate(yesterday);
+    } else {
+      setStartDate(weekStart);
+      setEndDate(today);
+    }
+  };
+
+  const activePreset =
+    startDate === today && endDate === today
+      ? 'today'
+      : startDate === yesterday && endDate === yesterday
+      ? 'yesterday'
+      : startDate === weekStart && endDate === today
+      ? '7'
+      : null;
 
   const filtered = useMemo(() => {
-    if (!startDate || !endDate || startDate > endDate) return [];
+    if (dateRangeInvalid) return [];
     return transactions.filter((t) => t.payment_status !== 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate);
-  }, [transactions, startDate, endDate]);
+  }, [transactions, startDate, endDate, dateRangeInvalid]);
 
   const pendingCount = useMemo(() => {
-    if (!startDate || !endDate || startDate > endDate) return 0;
+    if (dateRangeInvalid) return 0;
     return transactions.filter((t) => t.payment_status === 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate).length;
-  }, [transactions, startDate, endDate]);
+  }, [transactions, startDate, endDate, dateRangeInvalid]);
 
   const stats = useMemo(() => {
     const grossSales = filtered.reduce((s, t) => s + t.subtotal, 0);
@@ -72,9 +98,9 @@ export default function Laporan() {
         <div className="mx-auto flex min-h-full max-w-[620px] items-center justify-center py-6">
           <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-xs sm:p-8">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-200"><Lock className="h-6 w-6" /></span>
-            <span className="mt-4 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Paket Gratis</span>
+            <span className="mt-4 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">Paket Gratis • Belum Berlangganan</span>
             <h2 className="mt-3 text-xl font-extrabold tracking-[-0.02em] text-slate-900">Laporan lengkap & ekspor CSV tersedia di Paket Pro</h2>
-            <p className="mx-auto mt-2 max-w-[430px] text-xs leading-relaxed text-slate-500">Paket Gratis tetap bisa mencatat transaksi dan melihat riwayat. Analitik penjualan lengkap serta unduhan laporan masuk ke Paket Pro.</p>
+            <p className="mx-auto mt-2 max-w-[430px] text-xs leading-relaxed text-slate-500">Akun Anda belum berlangganan. Paket Gratis tetap bisa mencatat transaksi dan melihat riwayat. Analitik penjualan lengkap serta unduhan laporan masuk ke Akun Premium (Paket Pro).</p>
             <div className="mx-auto mt-5 max-w-[360px] space-y-2 text-left">
               {['Rekap omzet, diskon, kategori, dan produk terlaris', 'Komposisi metode pembayaran Tunai & QRIS', 'Ekspor laporan penjualan ke CSV'].map((item) => (
                 <div key={item} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11.5px] font-medium text-slate-700"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />{item}</div>
@@ -93,9 +119,29 @@ export default function Laporan() {
         <div className="animate-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">Laporan & Analitik Penjualan</h2>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2"><p className="text-xs text-slate-500">Rekapitulasi omzet, metode pembayaran, serta kontribusi setiap kategori produk UMKM.</p><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">Paket Pro</span></div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2"><p className="text-xs text-slate-500">Rekapitulasi omzet, metode pembayaran, serta kontribusi setiap kategori produk UMKM.</p><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">Akun Premium • Paket Pro</span></div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                ['today', 'Hari Ini'],
+                ['yesterday', 'Kemarin'],
+                ['7', '7 Hari'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => applyPreset(key)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                    activePreset === key
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
               <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
               <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">

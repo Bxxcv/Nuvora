@@ -41,6 +41,7 @@ export default function UsersPage() {
 
   const [detailUser, setDetailUser] = useState<TenantUser | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [confirmAction, setConfirmAction] = useState<{
     user: TenantUser;
     kind: 'suspend' | 'ban' | 'activate' | 'reset' | 'logout';
@@ -101,15 +102,22 @@ export default function UsersPage() {
     }
   };
 
-  const handleSaveNote = async () => {
-    if (!detailUser) return;
+  const handleSaveNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detailUser || busy) return;
+    if (noteDraft.trim().length > 2000) {
+      setNoteError('Catatan admin maksimal 2.000 karakter. Persingkat catatan lalu simpan kembali.');
+      return;
+    }
+    setNoteError('');
     setBusy(true);
     try {
       const updated = await apiRequest<TenantUser>('/api/users', {
         method: 'PUT',
-        body: JSON.stringify({ id: detailUser.id, admin_notes: noteDraft, actor: actorPayload() }),
+        body: JSON.stringify({ id: detailUser.id, admin_notes: noteDraft.trim(), actor: actorPayload() }),
       });
       setDetailUser(updated);
+      setNoteDraft(updated.admin_notes || '');
       toast('Catatan admin berhasil disimpan.', 'success');
       loadUsers();
     } catch (err) {
@@ -138,7 +146,13 @@ export default function UsersPage() {
         <div className="md:col-span-6 relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
+            name="user_search"
+            maxLength={80}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            aria-label="Cari pengguna lintas tenant"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, email tersamar, atau nama tenant..."
@@ -146,14 +160,16 @@ export default function UsersPage() {
           />
         </div>
         <div className="md:col-span-3">
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+          <label htmlFor="users-filter-role" className="sr-only">Filter role pengguna</label>
+          <select id="users-filter-role" name="role_filter" value={role} onChange={(e) => setRole(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
             <option value="semua">Semua Role</option>
             <option value="Pemilik">Pemilik</option>
             <option value="Karyawan">Karyawan</option>
           </select>
         </div>
         <div className="md:col-span-3">
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+          <label htmlFor="users-filter-status" className="sr-only">Filter status pengguna</label>
+          <select id="users-filter-status" name="status_filter" value={status} onChange={(e) => setStatus(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
             <option value="semua">Semua Status</option>
             <option value="aktif">Aktif</option>
             <option value="suspended">Suspended</option>
@@ -202,7 +218,8 @@ export default function UsersPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => { setDetailUser(u); setNoteDraft(u.admin_notes || ''); }}
+                          type="button"
+                          onClick={() => { setDetailUser(u); setNoteDraft(u.admin_notes || ''); setNoteError(''); }}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#EEF3FF] text-[#0047FF] px-2.5 py-1.5 font-semibold"
                         >
                           <Eye className="h-3.5 w-3.5" /> Detail
@@ -210,6 +227,8 @@ export default function UsersPage() {
                         {u.status === 'aktif' ? (
                           <>
                             <button
+                              type="button"
+                              aria-label={`Suspend ${u.name}`}
                               onClick={() => setConfirmAction({ user: u, kind: 'suspend' })}
                               className="rounded-lg border border-amber-200 bg-amber-50 p-1.5 text-amber-700"
                               title="Suspend"
@@ -217,6 +236,8 @@ export default function UsersPage() {
                               <PauseCircle className="h-3.5 w-3.5" />
                             </button>
                             <button
+                              type="button"
+                              aria-label={`Ban ${u.name}`}
                               onClick={() => setConfirmAction({ user: u, kind: 'ban' })}
                               className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700"
                               title="Ban"
@@ -226,6 +247,8 @@ export default function UsersPage() {
                           </>
                         ) : (
                           <button
+                            type="button"
+                            aria-label={`Aktifkan kembali ${u.name}`}
                             onClick={() => setConfirmAction({ user: u, kind: 'activate' })}
                             className="rounded-lg border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700"
                             title="Aktifkan kembali"
@@ -295,40 +318,52 @@ export default function UsersPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-900 mb-1.5">Catatan Admin</label>
+            <form onSubmit={handleSaveNote} noValidate>
+              <label htmlFor="user-admin-note" className="block text-xs font-bold text-slate-900 mb-1.5">Catatan Admin</label>
+              {noteError && (
+                <div id="user-admin-note-error" role="alert" className="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {noteError}
+                </div>
+              )}
               <textarea
+                id="user-admin-note"
+                name="admin_notes"
                 rows={2}
+                maxLength={2000}
+                autoComplete="off"
+                enterKeyHint="done"
+                aria-invalid={Boolean(noteError)}
+                aria-describedby={noteError ? 'user-admin-note-error' : undefined}
                 value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
+                onChange={(e) => { setNoteDraft(e.target.value); setNoteError(''); }}
                 placeholder="Catatan internal tentang pengguna ini..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
               />
               <button
-                onClick={handleSaveNote}
+                type="submit"
                 disabled={busy}
-                className="mt-2 rounded-lg bg-slate-900 text-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-800"
+                className="mt-2 rounded-lg bg-slate-900 text-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-800 disabled:opacity-60"
               >
-                Simpan Catatan
+                {busy ? 'Menyimpan...' : 'Simpan Catatan'}
               </button>
-            </div>
+            </form>
 
             <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
-              <button onClick={() => setConfirmAction({ user: detailUser, kind: 'reset' })} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+              <button type="button" onClick={() => setConfirmAction({ user: detailUser, kind: 'reset' })} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
                 <KeyRound className="h-3.5 w-3.5" /> Reset Password
               </button>
-              <button onClick={() => setConfirmAction({ user: detailUser, kind: 'logout' })} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <button type="button" onClick={() => setConfirmAction({ user: detailUser, kind: 'logout' })} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
                 <LogOut className="h-3.5 w-3.5" /> Paksa Logout
               </button>
-              <button onClick={() => navigate(`/audit-log?tenant=${encodeURIComponent(detailUser.tenant_name)}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <button type="button" onClick={() => navigate(`/audit-log?tenant=${encodeURIComponent(detailUser.tenant_name)}`)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
                 <ScrollText className="h-3.5 w-3.5" /> Lihat Audit
               </button>
               {detailUser.status === 'aktif' ? (
-                <button onClick={() => setConfirmAction({ user: detailUser, kind: 'ban' })} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 text-white px-3 py-2 text-xs font-semibold ml-auto">
+                <button type="button" onClick={() => setConfirmAction({ user: detailUser, kind: 'ban' })} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 text-white px-3 py-2 text-xs font-semibold ml-auto">
                   <Ban className="h-3.5 w-3.5" /> Ban
                 </button>
               ) : (
-                <button onClick={() => setConfirmAction({ user: detailUser, kind: 'activate' })} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 text-white px-3 py-2 text-xs font-semibold ml-auto">
+                <button type="button" onClick={() => setConfirmAction({ user: detailUser, kind: 'activate' })} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 text-white px-3 py-2 text-xs font-semibold ml-auto">
                   <PlayCircle className="h-3.5 w-3.5" /> Aktifkan
                 </button>
               )}

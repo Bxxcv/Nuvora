@@ -54,6 +54,11 @@ export default function ProdukPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const updateForm = (patch: Partial<ProductForm>) => {
+    setForm((current) => ({ ...current, ...patch }));
+    setFormError(null);
+  };
+
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -120,14 +125,18 @@ export default function ProdukPage() {
     const isNominal = form.discountType === 'nominal';
     const discountNominal = parseRibuan(discountRaw);
     const discountPercent = discountRaw === '' ? 0 : Number(discountRaw.replace(',', '.'));
-    if (!name) return setFormError('Nama produk wajib diisi.');
-    if (!Number.isFinite(price) || price <= 0) return setFormError('Harga harus lebih dari 0.');
-    if (!editing && (form.stock === '' || Number(form.stock) < 0)) return setFormError('Stok awal tidak boleh negatif.');
+    const stock = Number(form.stock);
+    if (!name) return setFormError('Nama produk wajib diisi. Lengkapi nama produk lalu simpan kembali.');
+    if (name.length > 80) return setFormError('Nama produk maksimal 80 karakter. Pendekkan nama lalu simpan kembali.');
+    if (form.sku.trim().length > 40) return setFormError('SKU maksimal 40 karakter. Pendekkan kode lalu simpan kembali.');
+    if (!Number.isFinite(price) || !Number.isInteger(price) || price <= 0) return setFormError('Harga jual harus bilangan bulat rupiah lebih dari 0. Perbaiki harga lalu simpan kembali.');
+    if (form.unit.trim().length > 20) return setFormError('Satuan maksimal 20 karakter. Pendekkan satuan lalu simpan kembali.');
+    if (!editing && (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0)) return setFormError('Stok awal harus bilangan bulat 0 atau lebih. Perbaiki jumlah stok lalu simpan kembali.');
     if (isNominal) {
-      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) return setFormError('Diskon nominal hanya boleh angka.');
-      if (discountNominal > price) return setFormError('Diskon tidak boleh melebihi harga jual.');
+      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) return setFormError('Diskon nominal hanya boleh angka bulat. Perbaiki diskon lalu simpan kembali.');
+      if (discountNominal > price) return setFormError('Diskon tidak boleh melebihi harga jual. Turunkan diskon atau naikkan harga.');
     } else if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
-      return setFormError('Diskon harus antara 0 sampai 100%.');
+      return setFormError('Diskon persen harus antara 0 sampai 100. Perbaiki diskon lalu simpan kembali.');
     }
 
     setSaving(true);
@@ -197,6 +206,11 @@ export default function ProdukPage() {
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            aria-label="Cari produk di katalog"
+            maxLength={80}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama atau SKU produk…"
@@ -274,21 +288,26 @@ export default function ProdukPage() {
               </button>
             </div>
 
-            {formError && <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
+            {formError && <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</div>}
 
-            <div className="mt-4 space-y-3">
+            <form
+              id="panel-product-form"
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); void submit(); }}
+              className="mt-4 space-y-3"
+            >
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                 Nama Produk
-                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Contoh: Kopi Susu Gula Aren" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12" />
+                <input name="name" type="text" required autoComplete="off" enterKeyHint="next" maxLength={80} value={form.name} onChange={(e) => updateForm({ name: e.target.value })} placeholder="Contoh: Kopi Susu Gula Aren" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12" />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   SKU
-                  <input value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} placeholder="OPSIONAL" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="sku" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next" maxLength={40} value={form.sku} onChange={(e) => updateForm({ sku: e.target.value })} placeholder="OPSIONAL" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Kategori
-                  <select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none">
+                  <select name="category_id" value={form.categoryId} onChange={(e) => updateForm({ categoryId: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none">
                     <option value="">Tanpa kategori</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -299,15 +318,15 @@ export default function ProdukPage() {
               <div className="grid grid-cols-3 gap-3">
                 <label className="col-span-1 block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Harga
-                  <input type="number" min="0" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} placeholder="0" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="price" type="text" inputMode="numeric" enterKeyHint="next" autoComplete="off" maxLength={20} value={formatRibuan(form.price)} onChange={(e) => updateForm({ price: digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') })} placeholder="0" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Satuan
-                  <input value={form.unit} onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))} placeholder="pcs" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                  <input name="unit" type="text" autoComplete="off" autoCapitalize="none" enterKeyHint="next" maxLength={20} value={form.unit} onChange={(e) => updateForm({ unit: e.target.value })} placeholder="pcs" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Stok Awal
-                  <input type="number" min="0" disabled={Boolean(editing)} value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none disabled:opacity-50" />
+                  <input name="stock" type="number" inputMode="numeric" min={0} max={1000000000} step={1} enterKeyHint="next" autoComplete="off" disabled={Boolean(editing)} value={form.stock} onChange={(e) => updateForm({ stock: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none disabled:opacity-50" />
                 </label>
               </div>
               <div>
@@ -317,7 +336,7 @@ export default function ProdukPage() {
                     <button
                       type="button"
                       aria-pressed={form.discountType === 'percent'}
-                      onClick={() => setForm((f) => ({ ...f, discountType: 'percent', discount: '0' }))}
+                      onClick={() => updateForm({ discountType: 'percent', discount: '0' })}
                       className={`rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${form.discountType === 'percent' ? 'bg-white text-[#013EFB] shadow-xs' : 'text-[#526082]'}`}
                     >
                       Persen
@@ -325,7 +344,7 @@ export default function ProdukPage() {
                     <button
                       type="button"
                       aria-pressed={form.discountType === 'nominal'}
-                      onClick={() => setForm((f) => ({ ...f, discountType: 'nominal', discount: '0' }))}
+                      onClick={() => updateForm({ discountType: 'nominal', discount: '0' })}
                       className={`rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${form.discountType === 'nominal' ? 'bg-white text-[#013EFB] shadow-xs' : 'text-[#526082]'}`}
                     >
                       Rupiah
@@ -336,13 +355,19 @@ export default function ProdukPage() {
                     <input
                       type="text"
                       inputMode={form.discountType === 'nominal' ? 'numeric' : 'decimal'}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      maxLength={20}
                       value={form.discountType === 'nominal' ? formatRibuan(form.discount) : form.discount}
-                      onChange={(e) => setForm((f) => ({
-                        ...f,
-                        discount: form.discountType === 'nominal'
-                          ? digitsOnly(e.target.value).replace(/^0+(?=\d)/, '')
-                          : e.target.value,
-                      }))}
+                      onChange={(e) => {
+                        if (form.discountType === 'nominal') {
+                          updateForm({ discount: digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') });
+                          return;
+                        }
+                        const cleaned = e.target.value.replace(',', '.').replace(/[^\d.]/g, '');
+                        const [whole, ...decimals] = cleaned.split('.');
+                        updateForm({ discount: decimals.length ? `${whole}.${decimals.join('').slice(0, 2)}` : whole });
+                      }}
                       placeholder="0"
                       aria-label={form.discountType === 'nominal' ? 'Diskon produk dalam rupiah per unit' : 'Diskon produk dalam persen'}
                       className={`w-full rounded-xl border border-slate-200 bg-[#F8FAFF] py-2.5 pr-3.5 text-sm font-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none ${form.discountType === 'nominal' ? 'pl-9' : 'pl-3.5'}`}
@@ -352,13 +377,13 @@ export default function ProdukPage() {
                 </div>
                 <p className="mt-1 text-[11px] text-[#526082]">0 = tanpa diskon. Diskon {form.discountType === 'nominal' ? 'rupiah per unit' : 'persen'} berlaku saat produk dipilih di Kasir.</p>
               </div>
-            </div>
+            </form>
 
             <div className="mt-5 flex gap-2">
               <button type="button" onClick={() => setModalOpen(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 cursor-pointer">
                 Batal
               </button>
-              <button type="button" onClick={() => void submit()} disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
+              <button type="submit" form="panel-product-form" disabled={saving} className="flex-1 rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0032CC] disabled:opacity-60 cursor-pointer">
                 {saving ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Tambah Produk'}
               </button>
             </div>

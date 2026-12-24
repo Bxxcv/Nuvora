@@ -37,6 +37,7 @@ export default function AdminsPage() {
   const [role, setRole] = useState<AdminUser['role']>('Operator Support');
   const [perms, setPerms] = useState<string[]>(['ringkasan', 'usaha', 'pengguna']);
   const [busy, setBusy] = useState(false);
+  const [inviteError, setInviteError] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -60,23 +61,41 @@ export default function AdminsPage() {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const validRoles: AdminUser['role'][] = ['Operator Support', 'Operator Keuangan', 'Auditor', 'Super Admin'];
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setInviteError('Nama lengkap wajib diisi 2–100 karakter. Perbaiki nama lalu kirim undangan kembali.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+      setInviteError('Email resmi harus berformat email yang valid, maksimal 254 karakter. Perbaiki email lalu kirim undangan kembali.');
+      return;
+    }
+    if (!validRoles.includes(role)) {
+      setInviteError('Role admin tidak dikenal. Pilih role dari daftar lalu kirim undangan kembali.');
+      return;
+    }
+    setInviteError('');
     setBusy(true);
     try {
       await apiRequest('/api/admin-ops', {
         method: 'POST',
         body: JSON.stringify({
           action: 'invite_operator',
-          name,
-          email,
+          name: cleanName,
+          email: cleanEmail,
           role,
           permissions: perms,
           actor: actorPayload(),
         }),
       });
-      toast(`Undangan operator dikirim ke ${email}.`, 'success');
+      toast(`Undangan operator dikirim ke ${cleanEmail}.`, 'success');
       setInviteOpen(false);
       setName('');
       setEmail('');
+      setInviteError('');
       loadData();
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -132,6 +151,7 @@ export default function AdminsPage() {
 
   const togglePerm = (p: string) => {
     setPerms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
+    setInviteError('');
   };
 
   return (
@@ -141,10 +161,10 @@ export default function AdminsPage() {
         subtitle="Kelola tim internal Nuvora, hak akses, dan riwayat login/sesi aktif. Tanpa pendaftaran mandiri."
         actions={
           <>
-            <button onClick={handleForceLogoutOthers} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-3.5 py-2 text-xs font-semibold">
+            <button type="button" onClick={handleForceLogoutOthers} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-3.5 py-2 text-xs font-semibold">
               <LogOut className="h-4 w-4" /> Paksa Logout Sesi Lain
             </button>
-            <button onClick={() => setInviteOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold">
+            <button type="button" onClick={() => { setInviteOpen(true); setInviteError(''); }} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0047FF] hover:bg-[#0038CC] text-white px-4 py-2 text-xs font-semibold">
               <UserPlus className="h-4 w-4" /> Undang Operator
             </button>
           </>
@@ -277,18 +297,59 @@ export default function AdminsPage() {
         title="Undang Operator Baru"
         subtitle="Akses panel hanya diberikan melalui undangan resmi Super Admin (tanpa registrasi mandiri)."
       >
-        <form onSubmit={handleInvite} className="space-y-4">
+        <form onSubmit={handleInvite} noValidate className="space-y-4">
+          {inviteError && (
+            <div id="admin-invite-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {inviteError}
+            </div>
+          )}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
-            <input required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <label htmlFor="admin-invite-name" className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input
+              id="admin-invite-name"
+              name="name"
+              type="text"
+              required
+              maxLength={100}
+              autoComplete="name"
+              enterKeyHint="next"
+              aria-invalid={Boolean(inviteError)}
+              aria-describedby={inviteError ? 'admin-invite-error' : undefined}
+              value={name}
+              onChange={(e) => { setName(e.target.value); setInviteError(''); }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Resmi *</label>
-            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="operator@nuvora.id" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <label htmlFor="admin-invite-email" className="block text-xs font-semibold text-slate-700 mb-1">Email Resmi *</label>
+            <input
+              id="admin-invite-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
+              aria-invalid={Boolean(inviteError)}
+              aria-describedby={inviteError ? 'admin-invite-error' : undefined}
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setInviteError(''); }}
+              placeholder="operator@nuvora.id"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
-            <select value={role} onChange={(e) => setRole(e.target.value as AdminUser['role'])} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+            <label htmlFor="admin-invite-role" className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+            <select
+              id="admin-invite-role"
+              name="role"
+              value={role}
+              onChange={(e) => { setRole(e.target.value as AdminUser['role']); setInviteError(''); }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
+            >
               <option value="Operator Support">Operator Support</option>
               <option value="Operator Keuangan">Operator Keuangan</option>
               <option value="Auditor">Auditor (Baca Saja)</option>
@@ -297,11 +358,12 @@ export default function AdminsPage() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">Izin Modul</label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Izin modul admin">
               {ALL_PERMS.map((p) => (
                 <button
                   key={p}
                   type="button"
+                  aria-pressed={perms.includes(p)}
                   onClick={() => togglePerm(p)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${perms.includes(p) ? 'bg-[#EEF3FF] border-[#0047FF] text-[#0047FF]' : 'bg-white border-slate-200 text-slate-500'}`}
                 >
@@ -312,7 +374,7 @@ export default function AdminsPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setInviteOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Batal</button>
-            <button type="submit" disabled={busy} className="rounded-xl bg-[#0047FF] text-white px-4 py-2 text-xs font-semibold">Kirim Undangan</button>
+            <button type="submit" disabled={busy} className="rounded-xl bg-[#0047FF] text-white px-4 py-2 text-xs font-semibold disabled:opacity-60">{busy ? 'Mengirim...' : 'Kirim Undangan'}</button>
           </div>
         </form>
       </Modal>

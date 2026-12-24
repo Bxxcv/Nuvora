@@ -68,8 +68,10 @@ export function DemoModal({
         <span className="demo-label">LIVE DEMO</span>Eksplorasi dengan data
         ilustrasi. Tidak ada pembayaran nyata.
       </div>
-      <div className="demo-tabs">
+      <div className="demo-tabs" role="group" aria-label="Pilih tampilan demo">
         <button
+          type="button"
+          aria-pressed={tab === "owner"}
           className={tab === "owner" ? "active" : ""}
           onClick={() => setTab("owner")}
         >
@@ -77,6 +79,8 @@ export function DemoModal({
           Panel owner
         </button>
         <button
+          type="button"
+          aria-pressed={tab === "pos"}
           className={tab === "pos" ? "active" : ""}
           onClick={() => setTab("pos")}
         >
@@ -84,6 +88,8 @@ export function DemoModal({
           Point of Sale
         </button>
         <button
+          type="button"
+          aria-pressed={tab === "attendance"}
           className={tab === "attendance" ? "active" : ""}
           onClick={() => setTab("attendance")}
         >
@@ -156,12 +162,14 @@ export function DemoModal({
                     <h3>Menu {data.pos.business}</h3>
                     <span>{data.pos.products.length} produk</span>
                   </div>
-                  <div className="catalog-filters">
+                  <div className="catalog-filters" role="group" aria-label="Filter kategori produk demo">
                     {[
                       "Semua",
                       ...new Set(data.pos.products.map((p) => p.category)),
                     ].map((c) => (
                       <button
+                        type="button"
+                        aria-pressed={filter === c}
                         className={filter === c ? "active" : ""}
                         key={c}
                         onClick={() => setFilter(c)}
@@ -177,6 +185,7 @@ export function DemoModal({
                       )
                       .map((p) => (
                         <button
+                          type="button"
                           key={p.id}
                           onClick={() => {
                             changeQuantity(p.id, 1);
@@ -202,6 +211,7 @@ export function DemoModal({
                     </h3>
                     {Object.keys(cart).length > 0 && (
                       <button
+                        type="button"
                         className="icon-button"
                         onClick={() => setCart({})}
                         aria-label="Kosongkan keranjang"
@@ -219,6 +229,7 @@ export function DemoModal({
                       <p>{order.reference}</p>
                       <strong>{rupiah(order.total)}</strong>
                       <button
+                        type="button"
                         className="text-button"
                         onClick={() => setOrder(null)}
                       >
@@ -247,6 +258,7 @@ export function DemoModal({
                         </div>
                         <div className="quantity-control">
                           <button
+                            type="button"
                             onClick={() => changeQuantity(id, -1)}
                             aria-label={`Kurangi ${p.name}`}
                           >
@@ -254,6 +266,7 @@ export function DemoModal({
                           </button>
                           <span>{quantity}</span>
                           <button
+                            type="button"
                             onClick={() => changeQuantity(id, 1)}
                             aria-label={`Tambah ${p.name}`}
                           >
@@ -269,6 +282,7 @@ export function DemoModal({
                       <strong>{rupiah(total)}</strong>
                     </div>
                     <button
+                      type="button"
                       className="button primary"
                       disabled={!total || paying}
                       onClick={pay}
@@ -288,7 +302,7 @@ export function DemoModal({
       </div>
       <div className="demo-modal-footer">
         <span>Suka cara kerjanya? Jadikan ini bagian dari bisnis Anda.</span>
-        <button className="button primary small" onClick={onStart}>
+        <button type="button" className="button primary small" onClick={onStart}>
           Mulai gratis <ArrowRight size={14} />
         </button>
       </div>

@@ -59,6 +59,8 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
             inputMode="search"
             enterKeyHint="search"
             autoComplete="off"
+            spellCheck={false}
+            maxLength={80}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari produk atau SKU…"
