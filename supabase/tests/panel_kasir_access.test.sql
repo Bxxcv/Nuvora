@@ -15,7 +15,11 @@ on conflict (id) do nothing;
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
 select public.create_tenant('Usaha Kasir Access') as tenant_a;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'dddddddd-dddd-dddd-dddd-dddddddddddd', false);
 select public.create_tenant('Usaha Lain') as tenant_b;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
 select public.panel_employee_add('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'password') as emp_nokasir;
 select public.panel_employee_add('cccccccc-cccc-cccc-cccc-cccccccccccc', 'password') as emp_kasir;
 select public.panel_employee_set_kasir_access('cccccccc-cccc-cccc-cccc-cccccccccccc', true) as emp_kasir_granted;
@@ -54,6 +58,7 @@ select set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-cccccccccccc
 select 1 / (case when (select count(*) from public.transactions) = 1 then 1 else 0 end) as assert_kasir_access_can_read_transactions;
 
 -- Karyawan tanpa izin: create_sale ditolak dengan AKSES_KASIR_DITOLAK.
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', false);
 do $$
 begin
   begin
@@ -68,6 +73,7 @@ end
 $$;
 
 -- Karyawan dengan izin: create_sale berhasil.
+select set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-cccccccccccc', false);
 select public.create_sale('kasir-key-emp-kasir', jsonb_build_object(
   'items', jsonb_build_array(jsonb_build_object('product_id', (select id from public.products limit 1), 'qty', 1)),
   'payment_method', 'Tunai',
@@ -95,6 +101,6 @@ select 1 / (case when (select count(*) from public.transactions) = 2 then 1 else
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
-select 1 / (case when (select count(*) from jsonb_array_elements(public.panel_employees_list() -> 'employees') e where e.kasir_access is not null) = 2 then 1 else 0 end) as assert_employee_list_has_kasir_access;
+select 1 / (case when (select count(*) from jsonb_array_elements(public.panel_employees_list() -> 'employees') e where (e ->> 'kasir_access') is not null) = 2 then 1 else 0 end) as assert_employee_list_has_kasir_access;
 
 rollback;
