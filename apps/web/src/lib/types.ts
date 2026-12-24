@@ -13,7 +13,9 @@ export type Product = {
   category: string;
   category_id?: number | null;
   price: number;
+  discount_type: 'percent' | 'nominal';
   discount_percent: number;
+  discount_nominal: number;
   stock: number;
   image: string;
   unit: string;
@@ -29,7 +31,9 @@ export type TxItem = {
   qty: number;
   image: string;
   category: string;
+  discount_type?: 'percent' | 'nominal';
   discount_percent?: number;
+  discount_nominal?: number;
   discount?: number;
   total?: number;
 };
@@ -54,6 +58,20 @@ export type Transaction = {
   idempotency_key?: string;
   verified_at?: string | null;
   verified_by?: string | null;
+  created_at?: string;
+};
+
+export type HeldOrder = {
+  id: number;
+  customer_name: string;
+  items: TxItem[];
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+  payment_method: string;
+  status: 'ditahan';
+  idempotency_key?: string;
   created_at?: string;
 };
 

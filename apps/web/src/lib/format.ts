@@ -1,4 +1,4 @@
-import type { CartItem, Product, TxItem } from './types';
+import type { CartItem, TxItem } from './types';
 
 const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 
@@ -62,11 +62,38 @@ export function persen(value: number) {
   return `${clampPercent(value).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
 }
 
-export function hitungItem(product: Pick<Product, 'price' | 'discount_percent'>, qty: number) {
-  const gross = product.price * qty;
-  const unitDiscount = Math.round((product.price * clampPercent(product.discount_percent)) / 100);
+export type DiscountInfo = {
+  price: number;
+  discount_type?: 'percent' | 'nominal' | null;
+  discount_percent?: number | null;
+  discount_nominal?: number | null;
+};
+
+export function hitungDiskonUnit(item: DiscountInfo) {
+  const price = Math.max(0, Number(item.price) || 0);
+  if (item.discount_type === 'nominal') {
+    return Math.min(price, Math.max(0, Math.round(Number(item.discount_nominal) || 0)));
+  }
+  return Math.round((price * clampPercent(Number(item.discount_percent) || 0)) / 100);
+}
+
+export function diskonLabel(item: DiscountInfo & { discount?: number | null }) {
+  const unitDiscount = hitungDiskonUnit(item);
+  if (unitDiscount > 0) {
+    return item.discount_type === 'nominal'
+      ? `-${rupiah(unitDiscount)}`
+      : `-${persen(Number(item.discount_percent) || 0)}`;
+  }
+  const fallback = Math.max(0, Number(item.discount) || 0);
+  return fallback > 0 ? `-${rupiah(fallback)}` : '';
+}
+
+export function hitungItem(product: DiscountInfo, qty: number) {
+  const price = Math.max(0, Number(product.price) || 0);
+  const gross = price * qty;
+  const unitDiscount = hitungDiskonUnit(product);
   const discount = unitDiscount * qty;
-  return { gross, discount, total: gross - discount };
+  return { gross, discount, total: gross - discount, unitDiscount, unitNet: price - unitDiscount };
 }
 
 export function itemNetTotal(item: TxItem) {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Edit3, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import supabase from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import { formatIDR } from '../lib/format';
+import { digitsOnly, formatIDR, formatRibuan, parseRibuan } from '../lib/format';
 import ErrorBanner from '../components/ErrorBanner';
 import SuccessBanner from '../components/SuccessBanner';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -16,7 +16,9 @@ interface Product {
   stock: number;
   unit: string;
   category_id: number | null;
+  discount_type: 'percent' | 'nominal' | null;
   discount_percent: number | null;
+  discount_nominal: number | null;
 }
 
 interface Category {
@@ -31,9 +33,11 @@ interface ProductForm {
   price: string;
   unit: string;
   stock: string;
+  discountType: 'percent' | 'nominal';
+  discount: string;
 }
 
-const emptyForm: ProductForm = { name: '', sku: '', categoryId: '', price: '', unit: 'pcs', stock: '0' };
+const emptyForm: ProductForm = { name: '', sku: '', categoryId: '', price: '', unit: 'pcs', stock: '0', discountType: 'percent', discount: '0' };
 
 export default function ProdukPage() {
   const { tenant } = useAuth();
@@ -56,7 +60,7 @@ export default function ProdukPage() {
   const load = useCallback(async () => {
     setLoading(true);
     const [prodRes, catRes] = await Promise.all([
-      supabase.from('products').select('id,name,sku,price,stock,unit,category_id,discount_percent').order('name'),
+      supabase.from('products').select('id,name,sku,price,stock,unit,category_id,discount_type,discount_percent,discount_nominal').order('name'),
       supabase.from('categories').select('id,name').order('name'),
     ]);
     if (prodRes.error || catRes.error) {
@@ -101,6 +105,8 @@ export default function ProdukPage() {
       price: String(product.price),
       unit: product.unit || 'pcs',
       stock: String(product.stock),
+      discountType: product.discount_type === 'nominal' ? 'nominal' : 'percent',
+      discount: product.discount_type === 'nominal' ? String(product.discount_nominal || 0) : String(product.discount_percent || 0),
     });
     setFormError(null);
     setModalOpen(true);
@@ -110,9 +116,19 @@ export default function ProdukPage() {
     if (saving) return;
     const name = form.name.trim();
     const price = Number(form.price);
+    const discountRaw = form.discount.trim();
+    const isNominal = form.discountType === 'nominal';
+    const discountNominal = parseRibuan(discountRaw);
+    const discountPercent = discountRaw === '' ? 0 : Number(discountRaw.replace(',', '.'));
     if (!name) return setFormError('Nama produk wajib diisi.');
     if (!Number.isFinite(price) || price <= 0) return setFormError('Harga harus lebih dari 0.');
     if (!editing && (form.stock === '' || Number(form.stock) < 0)) return setFormError('Stok awal tidak boleh negatif.');
+    if (isNominal) {
+      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) return setFormError('Diskon nominal hanya boleh angka.');
+      if (discountNominal > price) return setFormError('Diskon tidak boleh melebihi harga jual.');
+    } else if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+      return setFormError('Diskon harus antara 0 sampai 100%.');
+    }
 
     setSaving(true);
     setFormError(null);
@@ -122,6 +138,9 @@ export default function ProdukPage() {
       category_id: form.categoryId ? Number(form.categoryId) : null,
       price,
       unit: form.unit.trim() || 'pcs',
+      discount_type: form.discountType,
+      discount_percent: isNominal ? 0 : Math.round(discountPercent * 100) / 100,
+      discount_nominal: isNominal ? discountNominal : 0,
     };
     const res = editing
       ? await supabase.from('products').update(payload).eq('id', editing.id)
@@ -202,17 +221,25 @@ export default function ProdukPage() {
                   <th className="py-2 pr-3 font-semibold">SKU</th>
                   <th className="py-2 pr-3 font-semibold">Kategori</th>
                   <th className="py-2 pr-3 text-right font-semibold">Harga</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Diskon</th>
                   <th className="py-2 pr-3 text-right font-semibold">Stok</th>
                   <th className="py-2 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((product) => (
+                {filtered.map((product) => {
+                  const discount = product.discount_type === 'nominal'
+                    ? Math.min(product.price, Math.max(0, product.discount_nominal || 0))
+                    : Math.round(product.price * Math.max(0, Math.min(100, product.discount_percent || 0)) / 100);
+                  return (
                   <tr key={product.id} className="border-b border-slate-50 last:border-0">
                     <td className="py-2.5 pr-3 font-semibold text-[#0B1536]">{product.name}</td>
                     <td className="py-2.5 pr-3 text-slate-500">{product.sku || '-'}</td>
                     <td className="py-2.5 pr-3 text-slate-500">{categories.find((c) => c.id === product.category_id)?.name || '-'}</td>
                     <td className="py-2.5 pr-3 text-right font-mono text-[13px]">{formatIDR(product.price)}</td>
+                    <td className="py-2.5 pr-3 text-right font-mono text-[12px] text-rose-600">
+                      {discount > 0 ? (product.discount_type === 'nominal' ? `-${formatIDR(discount)}` : `-${product.discount_percent}%`) : '-'}
+                    </td>
                     <td className={`py-2.5 pr-3 text-right font-semibold ${product.stock <= 0 ? 'text-rose-600' : product.stock <= 10 ? 'text-amber-600' : 'text-emerald-700'}`}>
                       {product.stock} {product.unit}
                     </td>
@@ -225,7 +252,8 @@ export default function ProdukPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -281,6 +309,48 @@ export default function ProdukPage() {
                   Stok Awal
                   <input type="number" min="0" disabled={Boolean(editing)} value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none disabled:opacity-50" />
                 </label>
+              </div>
+              <div>
+                <span className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">Diskon Produk</span>
+                <div className="mt-1.5 flex items-stretch gap-1.5">
+                  <div className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-[#F8FAFF] p-0.5" role="group" aria-label="Tipe diskon produk">
+                    <button
+                      type="button"
+                      aria-pressed={form.discountType === 'percent'}
+                      onClick={() => setForm((f) => ({ ...f, discountType: 'percent', discount: '0' }))}
+                      className={`rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${form.discountType === 'percent' ? 'bg-white text-[#013EFB] shadow-xs' : 'text-[#526082]'}`}
+                    >
+                      Persen
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={form.discountType === 'nominal'}
+                      onClick={() => setForm((f) => ({ ...f, discountType: 'nominal', discount: '0' }))}
+                      className={`rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${form.discountType === 'nominal' ? 'bg-white text-[#013EFB] shadow-xs' : 'text-[#526082]'}`}
+                    >
+                      Rupiah
+                    </button>
+                  </div>
+                  <div className="relative min-w-0 flex-1">
+                    {form.discountType === 'nominal' && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>}
+                    <input
+                      type="text"
+                      inputMode={form.discountType === 'nominal' ? 'numeric' : 'decimal'}
+                      value={form.discountType === 'nominal' ? formatRibuan(form.discount) : form.discount}
+                      onChange={(e) => setForm((f) => ({
+                        ...f,
+                        discount: form.discountType === 'nominal'
+                          ? digitsOnly(e.target.value).replace(/^0+(?=\d)/, '')
+                          : e.target.value,
+                      }))}
+                      placeholder="0"
+                      aria-label={form.discountType === 'nominal' ? 'Diskon produk dalam rupiah per unit' : 'Diskon produk dalam persen'}
+                      className={`w-full rounded-xl border border-slate-200 bg-[#F8FAFF] py-2.5 pr-3.5 text-sm font-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none ${form.discountType === 'nominal' ? 'pl-9' : 'pl-3.5'}`}
+                    />
+                    {form.discountType === 'percent' && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>}
+                  </div>
+                </div>
+                <p className="mt-1 text-[11px] text-[#526082]">0 = tanpa diskon. Diskon {form.discountType === 'nominal' ? 'rupiah per unit' : 'persen'} berlaku saat produk dipilih di Kasir.</p>
               </div>
             </div>
 

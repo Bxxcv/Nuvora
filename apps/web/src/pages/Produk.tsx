@@ -4,13 +4,13 @@ import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { AppError, supabase } from '../lib/api';
-import { LOW_STOCK_THRESHOLD, digitsOnly, formatRibuan, isProPlan, parseRibuan, persen, rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, digitsOnly, diskonLabel, formatRibuan, hitungItem, isProPlan, parseRibuan, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 import ProductImage from '../components/ProductImage';
 
-type Form = { name: string; sku: string; category: string; price: string; discount: string; stock: string; image: string; unit: string };
-const emptyForm: Form = { name: '', sku: '', category: '', price: '', discount: '0', stock: '', image: '', unit: 'pcs' };
+type Form = { name: string; sku: string; category: string; price: string; discountType: 'percent' | 'nominal'; discount: string; stock: string; image: string; unit: string };
+const emptyForm: Form = { name: '', sku: '', category: '', price: '', discountType: 'percent', discount: '0', stock: '', image: '', unit: 'pcs' };
 const MAX_PRICE = 999_999_999_999;
 const MAX_STOCK = 1_000_000_000;
 const PRODUK_LIMIT_GRATIS = 1000;
@@ -38,6 +38,7 @@ export default function Produk() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = profile?.role === 'owner';
+  const priceLocked = profile?.role === 'employee' && !!editing;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,7 +71,17 @@ export default function Produk() {
   const openEdit = (p: Product) => {
     setEditing(p);
     setUploadedPath(null);
-    setForm({ name: p.name, sku: p.sku, category: p.category, price: String(p.price), discount: String(p.discount_percent || 0), stock: String(p.stock), image: p.image, unit: p.unit });
+    setForm({
+      name: p.name,
+      sku: p.sku,
+      category: p.category,
+      price: String(p.price),
+      discountType: p.discount_type === 'nominal' ? 'nominal' : 'percent',
+      discount: p.discount_type === 'nominal' ? String(p.discount_nominal || 0) : String(p.discount_percent || 0),
+      stock: String(p.stock),
+      image: p.image,
+      unit: p.unit,
+    });
     setErrors({});
     setAddingCategory(false);
     setNewCategory('');
@@ -89,7 +100,10 @@ export default function Produk() {
     const e: Record<string, string> = {};
     const name = form.name.trim();
     const price = Number(form.price);
-    const discount = form.discount.trim() === '' ? 0 : Number(form.discount.replace(',', '.'));
+    const discountRaw = form.discount.trim();
+    const discount = form.discountType === 'nominal'
+      ? parseRibuan(discountRaw)
+      : discountRaw === '' ? 0 : Number(discountRaw.replace(',', '.'));
     const stock = Number(form.stock);
     if (!name) e.name = 'Nama produk wajib diisi';
     else if (name.length > 80) e.name = 'Nama produk maksimal 80 karakter';
@@ -97,7 +111,14 @@ export default function Produk() {
     if (!form.category || !categories.some((c) => c.name === form.category)) e.category = 'Pilih kategori yang tersedia';
     if (!form.price || !Number.isFinite(price) || price <= 0) e.price = 'Harga harus lebih dari 0';
     else if (price > MAX_PRICE) e.price = 'Harga terlalu besar';
-    if (!Number.isFinite(discount) || discount < 0 || discount > 100) e.discount = 'Diskon harus antara 0 sampai 100%';
+    if (form.discountType === 'nominal') {
+      if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) e.discount = 'Diskon nominal hanya boleh angka';
+      else if (!Number.isFinite(discount) || discount < 0) e.discount = 'Diskon nominal tidak boleh negatif';
+      else if (discount > MAX_PRICE) e.discount = 'Diskon terlalu besar';
+      else if (Number.isFinite(price) && price > 0 && discount > price) e.discount = 'Diskon tidak boleh melebihi harga jual';
+    } else if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+      e.discount = 'Diskon harus antara 0 sampai 100%';
+    }
     if (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) e.stock = 'Stok harus bilangan bulat 0 atau lebih';
     else if (stock > MAX_STOCK) e.stock = 'Stok terlalu besar';
     if (form.unit.trim().length > 20) e.unit = 'Satuan maksimal 20 karakter';
@@ -115,12 +136,16 @@ export default function Produk() {
     try {
       const category = categories.find((c) => c.name === form.category);
       if (!category) throw new Error('KATEGORI_TIDAK_DITEMUKAN');
+      const discountRaw = form.discount.trim();
+      const isNominal = form.discountType === 'nominal';
       const basePayload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
         category_id: category.id,
         price: Number(form.price),
-        discount_percent: form.discount.trim() === '' ? 0 : Math.round(Number(form.discount.replace(',', '.')) * 100) / 100,
+        discount_type: form.discountType,
+        discount_percent: isNominal ? 0 : discountRaw === '' ? 0 : Math.round(Number(discountRaw.replace(',', '.')) * 100) / 100,
+        discount_nominal: isNominal ? parseRibuan(discountRaw) : 0,
         stock: Number(form.stock),
         image: form.image,
         unit: form.unit.trim() || 'pcs',
@@ -220,7 +245,7 @@ export default function Produk() {
     finally { setSavingCategory(false); }
   };
 
-  const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const categoryOptions = categories.map((c) => c.name);
 
   return (
@@ -284,6 +309,7 @@ export default function Produk() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((product) => {
                   const isEditing = editingPriceId === product.id;
+                  const discountLine = hitungItem(product, 1);
                   return (
                     <tr key={product.id} className="transition hover:bg-slate-50/80">
                       <td className="py-3 pr-4">
@@ -339,8 +365,8 @@ export default function Produk() {
                         )}
                       </td>
                       <td className="py-3 pr-4 text-center">
-                        {product.discount_percent > 0 ? (
-                          <span className="font-mono-num inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">{persen(product.discount_percent)}</span>
+                        {discountLine.discount > 0 ? (
+                          <span className="font-mono-num inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">{diskonLabel(product)}</span>
                         ) : (
                           <span className="text-slate-300">-</span>
                         )}
@@ -459,37 +485,58 @@ export default function Produk() {
                   autoComplete="off"
                   value={formatRibuan(form.price)}
                   onChange={(e) => set('price', digitsOnly(e.target.value).replace(/^0+(?=\d)/, ''))}
-                  disabled={profile?.role === 'employee' && !!editing}
-                  title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
+                  disabled={priceLocked}
+                  title={priceLocked ? 'Hanya pemilik yang dapat mengubah harga produk' : undefined}
                   placeholder="18.000"
                   aria-label="Harga jual rupiah"
                   className={`input input-prefix font-mono-num disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.price ? 'border-rose-300' : ''}`}
                 />
               </div>
               {errors.price && <p className="form-error">{errors.price}</p>}
-              {profile?.role === 'employee' && editing && <p className="mt-1 text-[10.5px] text-slate-400">Harga hanya dapat diubah oleh pemilik.</p>}
+              {priceLocked && <p className="mt-1 text-[10.5px] text-slate-400">Harga dan diskon hanya dapat diubah oleh pemilik.</p>}
             </div>
             <div>
-              <label className="form-label" htmlFor="product-discount">Diskon Produk (%)</label>
-              <div className="relative">
-                <input
-                  id="product-discount"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  enterKeyHint="next"
-                  autoComplete="off"
-                  value={form.discount}
-                  onChange={(e) => set('discount', e.target.value)}
-                  placeholder="0"
-                  aria-label="Diskon produk dalam persen"
-                  className={`input font-mono-num pr-8 ${errors.discount ? 'border-rose-300' : ''}`}
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              <label className="form-label" htmlFor="product-discount">Diskon Produk</label>
+              <div className="flex items-stretch gap-1.5">
+                <div className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Tipe diskon produk">
+                  <button
+                    type="button"
+                    disabled={priceLocked}
+                    aria-pressed={form.discountType === 'percent'}
+                    onClick={() => { setForm((f) => ({ ...f, discountType: 'percent', discount: '0' })); setErrors((e) => ({ ...e, discount: '' })); }}
+                    className={`rounded-lg px-2.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${form.discountType === 'percent' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    Persen
+                  </button>
+                  <button
+                    type="button"
+                    disabled={priceLocked}
+                    aria-pressed={form.discountType === 'nominal'}
+                    onClick={() => { setForm((f) => ({ ...f, discountType: 'nominal', discount: '0' })); setErrors((e) => ({ ...e, discount: '' })); }}
+                    className={`rounded-lg px-2.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${form.discountType === 'nominal' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    Rupiah
+                  </button>
+                </div>
+                <div className="relative min-w-0 flex-1">
+                  {form.discountType === 'nominal' && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>}
+                  <input
+                    id="product-discount"
+                    type="text"
+                    inputMode={form.discountType === 'nominal' ? 'numeric' : 'decimal'}
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    value={form.discountType === 'nominal' ? formatRibuan(form.discount) : form.discount}
+                    onChange={(e) => set('discount', form.discountType === 'nominal' ? digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') : e.target.value)}
+                    disabled={priceLocked}
+                    placeholder="0"
+                    aria-label={form.discountType === 'nominal' ? 'Diskon produk dalam rupiah per unit' : 'Diskon produk dalam persen'}
+                    className={`input font-mono-num ${form.discountType === 'nominal' ? 'input-prefix' : 'pr-8'} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.discount ? 'border-rose-300' : ''}`}
+                  />
+                  {form.discountType === 'percent' && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>}
+                </div>
               </div>
-              {errors.discount ? <p className="form-error">{errors.discount}</p> : <p className="mt-1 text-[10.5px] text-slate-400">0 = tanpa diskon. Diskon otomatis diterapkan saat produk dipilih di Kasir.</p>}
+              {errors.discount ? <p className="form-error">{errors.discount}</p> : <p className="mt-1 text-[10.5px] text-slate-400">0 = tanpa diskon. Diskon {form.discountType === 'nominal' ? 'rupiah per unit' : 'persen'} otomatis diterapkan saat produk dipilih di Kasir.</p>}
             </div>
             <div>
               <label className="form-label" htmlFor="product-stock">Stok <span className="text-rose-500">*</span></label>

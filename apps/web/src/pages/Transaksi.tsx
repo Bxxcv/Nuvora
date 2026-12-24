@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, Lock, Print
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV, supabase } from '../lib/api';
-import { angka, clampPercent, formatTanggal, isProPlan, itemNetTotal, makeIdempotencyKey, persen, rupiah, todayISO } from '../lib/format';
+import { angka, diskonLabel, formatTanggal, isProPlan, itemNetTotal, makeIdempotencyKey, rupiah, todayISO } from '../lib/format';
 import type { Transaction } from '../lib/types';
 import Modal from '../components/Modal';
 import ReceiptModal from '../components/ReceiptModal';
@@ -304,18 +304,26 @@ export default function Transaksi() {
             <div className="mt-4 text-xs font-bold text-slate-900">Rincian Item</div>
             <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
               {detail.items.map((it, i) => {
-                const pct = clampPercent(it.discount_percent ?? 0);
                 const net = itemNetTotal(it);
                 const saved = Math.max(0, it.qty * it.price - net);
+                const unitNet = it.qty > 0 ? net / it.qty : it.price;
+                const label = diskonLabel(it);
                 return (
                   <div key={i} className="flex items-center gap-3 p-2.5">
                     <ProductImage src={it.image} alt={it.name} category={it.category} className="h-9 w-9 rounded-lg" iconClassName="text-[15px]" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-[11.5px] font-semibold text-slate-900">{it.name}</span>
-                        {pct > 0 && <span className="shrink-0 rounded bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-600">-{persen(pct)}</span>}
+                        {saved > 0 && label && <span className="shrink-0 rounded bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-600">{label}</span>}
                       </div>
-                      <div className="text-[10px] text-slate-400">{it.qty} x {rupiah(it.price)}{saved > 0 ? ` · hemat ${rupiah(saved)}` : ''}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {it.qty} x {saved > 0 ? (
+                          <>
+                            <span className="line-through">{rupiah(it.price)}</span>{' '}
+                            <span className="font-semibold text-rose-600">{rupiah(unitNet)}</span>
+                          </>
+                        ) : rupiah(it.price)}{saved > 0 ? ` · hemat ${rupiah(saved)}` : ''}
+                      </div>
                     </div>
                     <span className="font-mono-num text-[11.5px] font-bold text-slate-900">{rupiah(net)}</span>
                   </div>

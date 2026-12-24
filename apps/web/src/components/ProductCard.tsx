@@ -1,14 +1,14 @@
 import { Plus } from 'lucide-react';
 import ProductImage from './ProductImage';
-import { LOW_STOCK_THRESHOLD, clampPercent, persen, rupiah } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, diskonLabel, hitungItem, rupiah } from '../lib/format';
 import type { Product } from '../lib/types';
 
 export default function ProductCard({ product, index, inCart, onAdd }: { product: Product; index: number; inCart: number; onAdd: (p: Product) => boolean | void }) {
   const soldOut = product.stock <= 0;
   const low = product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD;
   const remainingStock = Math.max(0, product.stock - inCart);
-  const discountPct = clampPercent(product.discount_percent);
-  const finalPrice = product.price - Math.round((product.price * discountPct) / 100);
+  const line = hitungItem(product, 1);
+  const hasDiscount = line.discount > 0;
 
   return (
     <button
@@ -33,9 +33,9 @@ export default function ProductCard({ product, index, inCart, onAdd }: { product
           iconClassName="text-3xl"
         />
 
-        {discountPct > 0 && (
+        {hasDiscount && (
           <span className="absolute left-2 top-2 rounded-lg bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-            -{persen(discountPct)}
+            {diskonLabel(product)}
           </span>
         )}
 
@@ -62,9 +62,9 @@ export default function ProductCard({ product, index, inCart, onAdd }: { product
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-1 pt-1">
-          {discountPct > 0 ? (
+          {hasDiscount ? (
             <span className="min-w-0 leading-tight">
-              <span className="font-mono-num block truncate text-sm font-extrabold text-rose-600">{rupiah(finalPrice)}</span>
+              <span className="font-mono-num block truncate text-sm font-extrabold text-rose-600">{rupiah(line.unitNet)}</span>
               <span className="font-mono-num block truncate text-[10px] text-slate-400 line-through">{rupiah(product.price)}</span>
             </span>
           ) : (

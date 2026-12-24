@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Clock, MessageCircle, Printer, ReceiptText, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
-import { clampPercent, formatTanggal, itemNetTotal, persen, rupiah } from '../lib/format';
+import { diskonLabel, formatTanggal, itemNetTotal, rupiah } from '../lib/format';
 import type { Settings, Transaction } from '../lib/types';
 import { NuvoraLogo } from './NuvoraLogo';
 
@@ -16,14 +16,18 @@ function receiptText(transaction: Transaction, settings: Settings): string {
   if (settings.receipt_show_customer) lines.push(`Pelanggan: ${transaction.customer_name}`);
   lines.push('--------------------------------');
   for (const it of transaction.items || []) {
-    const pct = clampPercent(it.discount_percent ?? 0);
     const net = itemNetTotal(it);
     const gross = it.price * it.qty;
+    const saved = Math.max(0, gross - net);
+    const unitNet = it.qty > 0 ? net / it.qty : it.price;
+    const label = diskonLabel(it).replace(/^-/, '');
     lines.push(it.name);
-    lines.push(pct > 0
-      ? `${it.qty} x ${rupiah(it.price)} - diskon ${persen(pct)} = ${rupiah(net)}`
-      : `${it.qty} x ${rupiah(it.price)} = ${rupiah(net)}`);
-    if (pct > 0 || gross - net > 0) lines.push(`  Hemat: ${rupiah(Math.max(0, gross - net))}`);
+    if (saved > 0) {
+      lines.push(`${it.qty} x ${rupiah(unitNet)} = ${rupiah(net)} (harga normal ${rupiah(it.price)} dicoret${label ? `, diskon ${label}` : ''})`);
+      lines.push(`  Hemat: ${rupiah(saved)}`);
+    } else {
+      lines.push(`${it.qty} x ${rupiah(it.price)} = ${rupiah(net)}`);
+    }
   }
   lines.push('--------------------------------');
   lines.push(`Subtotal: ${rupiah(transaction.subtotal)}`);
@@ -139,18 +143,26 @@ export default function ReceiptModal({ open, onClose, transaction }: { open: boo
 
             <div className="space-y-2.5 text-xs">
               {(t.items || []).map((item, i) => {
-                const pct = clampPercent(item.discount_percent ?? 0);
                 const net = itemNetTotal(item);
                 const gross = item.price * item.qty;
                 const saved = Math.max(0, gross - net);
+                const unitNet = item.qty > 0 ? net / item.qty : item.price;
+                const label = diskonLabel(item);
                 return (
                   <div key={`${item.product_id}-${i}`} className="space-y-0.5">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-slate-900">{item.name}</p>
-                      {pct > 0 && <span className="shrink-0 rounded-md bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-600">-{persen(pct)}</span>}
+                      {saved > 0 && label && <span className="shrink-0 rounded-md bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-600">{label}</span>}
                     </div>
                     <div className="flex justify-between gap-2 text-[11px] text-slate-600">
-                      <span className="tabular-nums">{item.qty} x {rupiah(item.price)}</span>
+                      <span className="tabular-nums">
+                        {item.qty} x {saved > 0 ? (
+                          <>
+                            <span className="font-semibold text-rose-600">{rupiah(unitNet)}</span>{' '}
+                            <span className="line-through">{rupiah(item.price)}</span>
+                          </>
+                        ) : rupiah(item.price)}
+                      </span>
                       <span className="font-mono-num font-semibold text-slate-900">{rupiah(net)}</span>
                     </div>
                     {saved > 0 && <div className="font-mono-num text-right text-[10px] font-semibold text-emerald-700">Hemat {rupiah(saved)}</div>}

@@ -5,7 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { AppError, configurationError, isSupabaseConfigured, supabase, toUserError } from '../lib/api';
 import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
-import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
+import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
 
 export type ToastItem = {
   id: number;
@@ -24,6 +24,8 @@ export type SalePayload = {
   payment_method: PaymentMethod;
   cash_received: number;
 };
+
+export type HeldOrderPayload = Omit<SalePayload, 'cash_received'>;
 
 const DEFAULT_SETTINGS: Settings = {
   id: 1,
@@ -77,7 +79,9 @@ type DbProductRow = {
   name?: string | null;
   sku?: string | null;
   price?: number | string | null;
+  discount_type?: string | null;
   discount_percent?: number | string | null;
+  discount_nominal?: number | string | null;
   stock?: number | string | null;
   image?: string | null;
   unit?: string | null;
@@ -134,9 +138,9 @@ type DbTransactionRow = {
   created_at?: string | null;
 };
 
-function mapTransaction(row: DbTransactionRow): Transaction {
-  const rawItems = Array.isArray(row.items) ? row.items : [];
-  const items: TxItem[] = rawItems.map((raw) => {
+function mapTxItems(rawItems: unknown): TxItem[] {
+  const items = Array.isArray(rawItems) ? rawItems : [];
+  return items.map((raw) => {
     const it = raw as Partial<TxItem>;
     return {
       product_id: Number(it.product_id ?? 0),
@@ -145,11 +149,17 @@ function mapTransaction(row: DbTransactionRow): Transaction {
       qty: Number(it.qty ?? 0),
       image: String(it.image ?? ''),
       category: String(it.category ?? 'Lainnya'),
+      discount_type: it.discount_type === 'nominal' || it.discount_type === 'percent' ? it.discount_type : undefined,
       discount_percent: Number(it.discount_percent ?? 0),
+      discount_nominal: it.discount_nominal == null ? undefined : Number(it.discount_nominal),
       discount: Number(it.discount ?? 0),
       total: Number(it.total ?? Number(it.price ?? 0) * Number(it.qty ?? 0) - Number(it.discount ?? 0)),
     };
   });
+}
+
+function mapTransaction(row: DbTransactionRow): Transaction {
+  const items = mapTxItems(row.items);
   return {
     id: Number(row.id),
     invoice: String(row.invoice ?? ''),
@@ -170,6 +180,22 @@ function mapTransaction(row: DbTransactionRow): Transaction {
     idempotency_key: row.idempotency_key ?? undefined,
     verified_at: row.verified_at ?? null,
     verified_by: row.verified_by ?? null,
+    created_at: row.created_at ?? undefined,
+  };
+}
+
+function mapHeldOrder(row: DbTransactionRow): HeldOrder {
+  return {
+    id: Number(row.id),
+    customer_name: String(row.customer_name ?? 'Pelanggan Umum'),
+    items: mapTxItems(row.items),
+    subtotal: Number(row.subtotal ?? 0),
+    discount: Number(row.discount ?? 0),
+    tax: Number(row.tax ?? 0),
+    total: Number(row.total ?? 0),
+    payment_method: String(row.payment_method ?? 'Tunai'),
+    status: 'ditahan',
+    idempotency_key: row.idempotency_key ?? undefined,
     created_at: row.created_at ?? undefined,
   };
 }
@@ -235,6 +261,7 @@ type PosValue = {
   categories: Category[];
   transactions: Transaction[];
   customers: Customer[];
+  heldOrders: HeldOrder[];
   settings: Settings;
   dailySales: DailySale[];
   loading: boolean;
@@ -246,6 +273,7 @@ type PosValue = {
   addToCart: (p: Product) => boolean;
   setQty: (id: number, qty: number) => void;
   removeFromCart: (id: number) => void;
+  replaceCart: (items: CartItem[]) => void;
   clearCart: () => void;
   cashReceived: number;
   setCashReceived: (n: number) => void;
@@ -256,6 +284,8 @@ type PosValue = {
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
   createSale: (idempotencyKey: string, payload: SalePayload) => Promise<Transaction>;
   verifyQrisPayment: (transactionId: number, idempotencyKey: string) => Promise<Transaction>;
+  holdOrder: (idempotencyKey: string, payload: HeldOrderPayload) => Promise<HeldOrder>;
+  deleteHeldOrder: (orderId: number) => Promise<void>;
   lastTransaction: Transaction | null;
   setLastTransaction: Dispatch<SetStateAction<Transaction | null>>;
 };
@@ -274,6 +304,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -488,6 +519,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     setProducts([]);
     setCategories([]);
     setTransactions([]);
+    setHeldOrders([]);
     setCustomers([]);
     setSettings(DEFAULT_SETTINGS);
     setLastTransaction(null);
@@ -500,14 +532,15 @@ export function PosProvider({ children }: { children: ReactNode }) {
     if (!profile) return;
     if (!silent) setLoading(true);
     try {
-      const [catRes, prodRes, txRes, custRes, setRes] = await Promise.all([
+      const [catRes, prodRes, txRes, custRes, setRes, heldRes] = await Promise.all([
         supabase.from('categories').select('id,name,color,icon').order('name'),
-        supabase.from('products').select('id,name,sku,price,discount_percent,stock,image,unit,category_id').order('name'),
+        supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').order('name'),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }),
         supabase.from('customers').select('id,name,phone,email,points,total_spent,tier,joined_at').order('name'),
         supabase.from('settings').select('*').limit(1).maybeSingle(),
+        supabase.from('held_orders').select('*').eq('status', 'ditahan').order('created_at', { ascending: false }),
       ]);
-      const firstError = catRes.error || prodRes.error || txRes.error || custRes.error || setRes.error;
+      const firstError = catRes.error || prodRes.error || txRes.error || custRes.error || setRes.error || heldRes.error;
       if (firstError) throw firstError;
 
       const categories = ((catRes.data ?? []) as DbCategoryRow[]).map((c) => ({
@@ -528,7 +561,9 @@ export function PosProvider({ children }: { children: ReactNode }) {
           category: (categoryId == null ? undefined : categoryNames.get(categoryId)) ?? 'Lainnya',
           category_id: categoryId,
           price: Number(p.price ?? 0),
+          discount_type: p.discount_type === 'nominal' ? 'nominal' : 'percent',
           discount_percent: Number(p.discount_percent ?? 0),
+          discount_nominal: Number(p.discount_nominal ?? 0),
           stock: Number(p.stock ?? 0),
           image: String(p.image ?? ''),
           unit: String(p.unit ?? 'pcs'),
@@ -537,6 +572,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       }));
 
       setTransactions(((txRes.data ?? []) as DbTransactionRow[]).map(mapTransaction));
+      setHeldOrders(((heldRes.data ?? []) as DbTransactionRow[]).map(mapHeldOrder));
       setCustomers(((custRes.data ?? []) as DbCustomerRow[]).map((c) => ({
         id: Number(c.id),
         name: String(c.name ?? ''),
@@ -626,6 +662,11 @@ export function PosProvider({ children }: { children: ReactNode }) {
     setCart((prev) => prev.filter((i) => i.product.id !== id));
   }, []);
 
+  const replaceCart = useCallback((items: CartItem[]) => {
+    setCart(items);
+    setCashReceived(0);
+  }, []);
+
   const clearCart = useCallback(() => {
     setCart([]);
     setCashReceived(0);
@@ -677,6 +718,33 @@ export function PosProvider({ children }: { children: ReactNode }) {
     return verified;
   }, [profile, refresh]);
 
+  const holdOrder = useCallback(async (idempotencyKey: string, payload: HeldOrderPayload) => {
+    if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
+    if (!isSupabaseConfigured) {
+      throw new AppError(configurationError('Pesanan gagal disimpan'));
+    }
+    const { data, error: rpcError } = await supabase.rpc('save_held_order', {
+      idempotency_key: idempotencyKey,
+      payload,
+    });
+    if (rpcError) throw new AppError(toUserError(rpcError, 'Pesanan gagal disimpan'));
+    const held = mapHeldOrder(data as DbTransactionRow);
+    await refresh(true);
+    return held;
+  }, [profile, refresh]);
+
+  const deleteHeldOrder = useCallback(async (orderId: number) => {
+    if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
+    if (!isSupabaseConfigured) {
+      throw new AppError(configurationError('Pesanan gagal dihapus'));
+    }
+    const { error: rpcError } = await supabase.rpc('delete_held_order', {
+      order_id: orderId,
+    });
+    if (rpcError) throw new AppError(toUserError(rpcError, 'Pesanan gagal dihapus'));
+    await refresh(true);
+  }, [profile, refresh]);
+
   const dailySales = useMemo(() => buildDailySales(transactions), [transactions]);
 
   const clearAuthError = useCallback(() => {
@@ -686,13 +754,13 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const value: PosValue = {
     session, profile, access, flags: access?.flags || {}, announcements: access?.announcements || [],
     authLoading, profileLoading, authError, clearAuthError, signIn, signOut,
-    products, categories, transactions, customers, settings, dailySales,
+    products, categories, transactions, customers, heldOrders, settings, dailySales,
     loading, error, refresh, createCategory,
     connection,
-    cart, addToCart, setQty, removeFromCart, clearCart,
+    cart, addToCart, setQty, removeFromCart, replaceCart, clearCart,
     cashReceived, setCashReceived,
     toasts, showToast, showError, dismissToast, saveSettings,
-    createSale, verifyQrisPayment,
+    createSale, verifyQrisPayment, holdOrder, deleteHeldOrder,
     lastTransaction, setLastTransaction,
   };
 
