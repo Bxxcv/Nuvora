@@ -125,9 +125,7 @@ export default function Produk() {
         image: form.image,
         unit: form.unit.trim() || 'pcs',
       };
-      const payload = editing && !isOwner
-        ? { name: basePayload.name, sku: basePayload.sku, category_id: basePayload.category_id, stock: basePayload.stock, image: basePayload.image, unit: basePayload.unit, discount_percent: editing.discount_percent }
-        : basePayload;
+      const payload = basePayload;
       const { error: saveError } = editing
         ? await supabase.from('products').update(payload).eq('id', editing.id)
         : await supabase.from('products').insert({ ...payload, tenant_id: profile.tenant_id });
@@ -485,11 +483,9 @@ export default function Produk() {
                   autoComplete="off"
                   value={form.discount}
                   onChange={(e) => set('discount', e.target.value)}
-                  disabled={profile?.role === 'employee' && !!editing}
-                  title={profile?.role === 'employee' && editing ? 'Hanya pemilik yang dapat mengubah diskon produk' : undefined}
                   placeholder="0"
                   aria-label="Diskon produk dalam persen"
-                  className={`input font-mono-num pr-8 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${errors.discount ? 'border-rose-300' : ''}`}
+                  className={`input font-mono-num pr-8 ${errors.discount ? 'border-rose-300' : ''}`}
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
               </div>
