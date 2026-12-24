@@ -70,7 +70,7 @@ export default function Dashboard() {
       delay: '60ms',
     },
     {
-      label: 'Jumlah Transaksi',
+      label: 'Jumlah Transaksi Hari Ini',
       value: <AnimatedCounter value={metrics.totalCount} format={(n) => `${angka(n)} Struk`} />,
       note: `${angka(metrics.totalItemsSold)} item terjual hari ini`,
       tone: 'text-blue-600',
@@ -78,17 +78,17 @@ export default function Dashboard() {
       delay: '120ms',
     },
     {
-      label: 'Rata-rata Transaksi',
+      label: 'Rata-rata Transaksi Hari Ini',
       value: <AnimatedCounter value={metrics.avgTicket} format={rupiah} />,
-      note: 'nilai keranjang rata-rata',
+      note: 'nilai keranjang rata-rata hari ini',
       tone: 'text-slate-400',
       icon: <ArrowRight className="h-3.5 w-3.5" />,
       delay: '180ms',
     },
     {
-      label: 'Omzet 14 Hari',
+      label: 'Omzet 14 Hari Terakhir',
       value: <AnimatedCounter value={period14.revenue} format={rupiah} />,
-      note: period14.count > 0 ? `${angka(period14.count)} transaksi dalam 14 hari terakhir` : 'Belum ada transaksi dalam 14 hari terakhir',
+      note: period14.count > 0 ? `${angka(period14.count)} transaksi · jendela bergerak 14 hari (WIB)` : 'Belum ada transaksi dalam 14 hari terakhir',
       tone: 'text-emerald-600',
       icon: <CalendarDays className="h-3.5 w-3.5" />,
       delay: '240ms',
@@ -139,6 +139,11 @@ export default function Dashboard() {
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">Tren Penjualan 14 Hari</h3>
                 <p className="mt-0.5 text-xs text-slate-500">Omzet harian, 14 hari terakhir (WIB)</p>
+                <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+                  <span>Sedikit</span>
+                  <span className="h-1.5 w-20 rounded-full" style={{ background: 'linear-gradient(90deg, #FEF3C7 0%, #FCD34D 55%, #013EFB 100%)' }} />
+                  <span>Banyak</span>
+                </div>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">
                 Total <strong className="text-blue-700">{rupiah(period14.revenue)}</strong>
