@@ -136,6 +136,9 @@ function mapError(err, fallbackTitle, fallbackAction) {
   if (raw.includes('AKSES_KHUSUS_PEMILIK')) {
     return new PanelError(403, 'LOGIN-03', 'Akses Ditolak — Khusus Pemilik', 'Akun Karyawan tidak diizinkan mengakses Panel Merchant Nuvora. Panel ini hanya untuk Pemilik usaha.', 'Keluar dari sesi ini dan masuk kembali menggunakan akun Pemilik usaha Anda.');
   }
+  if (raw.includes('AKSES_KASIR_DITOLAK')) {
+    return new PanelError(403, 'LOGIN-03', 'Akses Ditolak — Kasir Tidak Diizinkan', 'Akun Anda tidak memiliki izin akses Kasir. Transaksi dan penjualan hanya dapat diakses oleh Pemilik atau karyawan dengan izin Akses Kasir.', 'Buka halaman Karyawan, pilih karyawan, lalu nyalakan toggle Akses Kasir.');
+  }
   if (raw.includes('PROFIL_TIDAK_DITEMUKAN')) {
     return new PanelError(403, 'LOGIN-03', 'Akun Belum Terhubung ke Usaha', 'Akun ini belum terdaftar sebagai Pemilik atau Karyawan usaha mana pun.', 'Daftarkan usaha melalui halaman Daftar Usaha atau hubungi Pemilik usaha.');
   }
@@ -498,6 +501,15 @@ async function handleEmployees(req, res, env) {
       employee = data;
     }
 
+    if (body.kasir_access !== undefined) {
+      const setResult = await client.rpc('panel_employee_set_kasir_access', {
+        p_user_id: createdUser.id,
+        p_kasir_access: Boolean(body.kasir_access),
+      });
+      if (setResult.error) throw setResult.error;
+      employee = setResult.data;
+    }
+
     let emailSent = true;
     if (accessMode === 'invite') {
       const emailResult = await trySendResetEmail(env, cleanEmail, getResetRedirect(req));
@@ -552,6 +564,14 @@ async function handleEmployees(req, res, env) {
     }
     if (body.status_aktif !== undefined) {
       rpcPayload.p_is_active = Boolean(body.status_aktif);
+    }
+
+    if (body.kasir_access !== undefined) {
+      const setResult = await client.rpc('panel_employee_set_kasir_access', {
+        p_user_id: id,
+        p_kasir_access: Boolean(body.kasir_access),
+      });
+      if (setResult.error) throw setResult.error;
     }
 
     const { data, error } = await client.rpc('panel_employee_update', rpcPayload);

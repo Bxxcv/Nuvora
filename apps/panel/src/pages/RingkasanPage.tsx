@@ -77,6 +77,7 @@ export default function RingkasanPage() {
     initial_password?: string;
     supervisor_absensi: boolean;
     status_aktif: boolean;
+    kasir_access: boolean;
   }) => {
     setEmpSaving(true);
     setEmpError(null);

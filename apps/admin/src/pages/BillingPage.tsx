@@ -44,7 +44,8 @@ export default function BillingPage() {
   const [payModal, setPayModal] = useState(false);
   const [selectedSubId, setSelectedSubId] = useState<string>('');
   const [method, setMethod] = useState<'transfer' | 'qris_statis' | 'cash_offline'>('transfer');
-  const [amount, setAmount] = useState('149000');
+  const [amount, setAmount] = useState('');
+  const [planPrices, setPlanPrices] = useState<Record<string, number>>({});
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
   const [periodLabel, setPeriodLabel] = useState('1 Bulan Pro');
   const [extendDays, setExtendDays] = useState('30');
@@ -61,6 +62,12 @@ export default function BillingPage() {
       setPayments(res.payments || []);
       if (!selectedSubId && res.subscriptions?.length) {
         setSelectedSubId(String(res.subscriptions[0].id));
+      }
+      try {
+        const pol = await apiRequest('/api/admin-ops?resource=settings');
+        if (pol) setPlanPrices({ Gratis: pol.free_plan_price ?? 0, Pro: pol.pro_plan_price ?? 0 });
+      } catch {
+        // Harga paket hanya memengaruhi default nominal pembayaran manual.
       }
     } catch (err) {
       setError((err as Error).message);
@@ -298,7 +305,7 @@ export default function BillingPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => { setSelectedSubId(String(s.id)); setAmount(String(s.amount_due || 149000)); setPayModal(true); }}
+                              onClick={() => { setSelectedSubId(String(s.id)); setAmount(String(s.amount_due || planPrices[s.plan] || 0)); setPayModal(true); }}
                               className="rounded-lg bg-[#EEF3FF] text-[#0047FF] px-2.5 py-1.5 font-semibold"
                             >
                               Bayar

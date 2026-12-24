@@ -12,7 +12,7 @@ import {
   useToast,
 } from '../components/UI';
 import { useAuth } from '../contexts/AuthContext';
-import type { FeatureFlag, Announcement, AuditLog } from '../types';
+import type { FeatureFlag, Announcement, AuditLog, SystemHealthItem } from '../types';
 
 export default function FlagsAnnouncementsPage() {
   const { toast } = useToast();
@@ -22,6 +22,7 @@ export default function FlagsAnnouncementsPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [allTenants, setAllTenants] = useState<{ id: string; name: string }[]>([]);
   const [audits, setAudits] = useState<AuditLog[]>([]);
+  const [versionOptions, setVersionOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -48,6 +49,7 @@ export default function FlagsAnnouncementsPage() {
       setAnnouncements(res.announcements || []);
       setAllTenants(res.allTenants || []);
       setAudits(res.flagAudits || []);
+      setVersionOptions([...new Set(((res.health || []) as SystemHealthItem[]).filter((h) => h.category === 'version').map((h) => h.metric_value).filter(Boolean))]);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -233,14 +235,16 @@ export default function FlagsAnnouncementsPage() {
                       <div className="flex items-center gap-1.5 text-xs">
                         <span className="text-slate-400">Min. Versi:</span>
                         <select
-                          value={f.min_app_version || '2.4.0'}
+                          value={f.min_app_version || versionOptions[0] || ''}
                           onChange={(e) => handleMinVersion(f, e.target.value)}
                           className="rounded-lg border border-slate-200 px-2 py-1 font-mono text-xs bg-white"
                         >
-                          <option value="2.2.0">2.2.0</option>
-                          <option value="2.4.0">2.4.0</option>
-                          <option value="2.5.0">2.5.0</option>
-                          <option value="2.6.0">2.6.0</option>
+                          {versionOptions.map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                          {f.min_app_version && !versionOptions.includes(f.min_app_version) && (
+                            <option value={f.min_app_version}>{f.min_app_version}</option>
+                          )}
                         </select>
                       </div>
 

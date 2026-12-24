@@ -11,6 +11,7 @@ import {
   Crown,
   Users,
   ArrowUpRight,
+  Receipt,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { apiFetch, ApiRequestError } from '../lib/api';
@@ -36,6 +37,15 @@ type ConfirmState =
         email: string;
         status_aktif: boolean;
         supervisor_absensi: boolean;
+      };
+    }
+  | {
+      kind: 'revoke_kasir';
+      payload: {
+        id: string;
+        nama: string;
+        email: string;
+        status_aktif: boolean;
       };
     }
   | null;
@@ -128,6 +138,7 @@ export default function KaryawanPage() {
     initial_password?: string;
     supervisor_absensi: boolean;
     status_aktif: boolean;
+    kasir_access: boolean;
   }) => {
     setSaving(true);
     setModalError(null);
@@ -171,7 +182,22 @@ export default function KaryawanPage() {
     initial_password?: string;
     supervisor_absensi: boolean;
     status_aktif: boolean;
+    kasir_access: boolean;
   }) => {
+    // Confirm before revoking Akses Kasir permission!
+    if (editingEmployee && editingEmployee.kasir_access === true && payload.kasir_access === false) {
+      setConfirmState({
+        kind: 'revoke_kasir',
+        payload: {
+          id: editingEmployee.id,
+          nama: payload.nama,
+          email: payload.email,
+          status_aktif: payload.status_aktif,
+        },
+      });
+      return;
+    }
+
     // Confirm before revoking Supervisor Absensi permission!
     if (
       editingEmployee &&
@@ -284,6 +310,18 @@ export default function KaryawanPage() {
           title: 'Izin Supervisor Dicabut',
           message: res.message,
         });
+      } else if (confirmState.kind === 'revoke_kasir') {
+        const res = await apiFetch<{ message: string }>('/api/v2/panel/employees', {
+          method: 'PUT',
+          body: JSON.stringify({ id: confirmState.payload.id, kasir_access: false }),
+        });
+        setModalOpen(false);
+        setConfirmState(null);
+        await fetchEmployees();
+        setSuccessMsg({
+          title: 'Izin Akses Kasir Dicabut',
+          message: res.message,
+        });
       }
     } catch (err) {
       if (err instanceof ApiRequestError) setError(err.appError);
@@ -330,7 +368,7 @@ export default function KaryawanPage() {
             Karyawan & Izin Akses
           </h1>
           <p className="mt-1 text-sm text-[#526082]">
-            Kelola akun tim, status aktif, undangan ulang, dan izin Supervisor Absensi.
+            Kelola akun tim, status aktif, undangan ulang, dan izin Supervisor Absensi & Akses Kasir.
           </p>
         </div>
 
@@ -542,6 +580,12 @@ export default function KaryawanPage() {
                               Supervisor Absensi
                             </span>
                           )}
+                          {emp.kasir_access && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#013EFB]">
+                              <Receipt className="h-3 w-3" />
+                              Akses Kasir
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 text-xs text-[#526082] truncate">
                           {emp.email} • {emp.invite_status} ({formatRelativeDate(emp.last_invited_at)})
@@ -619,11 +663,15 @@ export default function KaryawanPage() {
         title={
           confirmState?.kind === 'deactivate'
             ? `Nonaktifkan ${confirmState.employee.nama}?`
+            : confirmState?.kind === 'revoke_kasir'
+            ? `Cabut Izin Akses Kasir?`
             : `Cabut Izin Supervisor Absensi?`
         }
         description={
           confirmState?.kind === 'deactivate'
             ? `Setelah dinonaktifkan, ${confirmState.employee.nama} tidak lagi dapat mengakses sistem operasional maupun absensi outlet sampai diaktifkan kembali.`
+            : confirmState?.kind === 'revoke_kasir'
+            ? `Apakah Anda yakin ingin mencabut izin Akses Kasir dari ${confirmState.payload.nama}? Karyawan ini tidak lagi bisa membuka Kasir (transaksi & penjualan) di aplikasi operasional.`
             : `Apakah Anda yakin ingin mencabut status Supervisor Absensi dari ${confirmState?.payload.nama}? Karyawan ini tidak lagi bisa memantau absensi tim.`
         }
         confirmLabel={

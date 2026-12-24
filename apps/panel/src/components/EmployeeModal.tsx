@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Mail, KeyRound, ShieldCheck, UserPlus, Save } from 'lucide-react';
+import { X, Mail, KeyRound, ShieldCheck, UserPlus, Save, Receipt } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ErrorBanner from './ErrorBanner';
 import type { AppError, Employee } from '../types/merchant';
@@ -18,6 +18,7 @@ interface EmployeeModalProps {
     initial_password?: string;
     supervisor_absensi: boolean;
     status_aktif: boolean;
+    kasir_access: boolean;
   }) => void;
   onUpgradeClick?: () => void;
 }
@@ -39,6 +40,9 @@ export default function EmployeeModal({
   const [initialPassword, setInitialPassword] = useState('');
   const [supervisorAbsensi, setSupervisorAbsensi] = useState(
     editingEmployee?.supervisor_absensi ?? false
+  );
+  const [kasirAccess, setKasirAccess] = useState(
+    editingEmployee?.kasir_access ?? false
   );
   const [statusAktif, setStatusAktif] = useState(editingEmployee?.status_aktif ?? true);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export default function EmployeeModal({
       initial_password: initialPassword,
       supervisor_absensi: supervisorAbsensi,
       status_aktif: statusAktif,
+      kasir_access: kasirAccess,
     });
   };
 
@@ -98,7 +103,7 @@ export default function EmployeeModal({
                   </h3>
                   <p className="text-xs text-[#526082]">
                     {editingEmployee
-                      ? 'Perbarui identitas, status aktif, atau izin Supervisor Absensi.'
+                      ? 'Perbarui identitas, status aktif, atau izin Supervisor Absensi & Akses Kasir.'
                       : 'Undang kasir atau staf baru ke outlet Anda.'}
                   </p>
                 </div>
@@ -222,6 +227,33 @@ export default function EmployeeModal({
                     <span
                       className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
                         supervisorAbsensi ? 'translate-x-5.5' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Receipt className="h-5 w-5 text-[#013EFB] mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-[#0B1536]">Akses Kasir</p>
+                      <p className="text-xs text-[#526082]">
+                        Izinkan karyawan membuka Kasir (transaksi & penjualan) di aplikasi operasional.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={kasirAccess}
+                    onClick={() => setKasirAccess((v) => !v)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      kasirAccess ? 'bg-[#013EFB]' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                        kasirAccess ? 'translate-x-5.5' : 'translate-x-1'
                       }`}
                     />
                   </button>

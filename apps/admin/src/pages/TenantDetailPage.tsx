@@ -63,6 +63,7 @@ export default function TenantDetailPage() {
 
   const [tab, setTab] = useState<Tab>('ringkasan');
   const [data, setData] = useState<DetailPayload | null>(null);
+  const [planPrices, setPlanPrices] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -85,6 +86,12 @@ export default function TenantDetailPage() {
       const res = await apiRequest<DetailPayload>(`/api/tenants?id=${id}`);
       setData(res);
       setNextPlan(res.tenant.plan);
+      try {
+        const pol = await apiRequest<{ free_plan_price?: number; pro_plan_price?: number }>('/api/admin-ops?resource=settings');
+        if (pol) setPlanPrices({ Gratis: pol.free_plan_price ?? 0, Pro: pol.pro_plan_price ?? 0 });
+      } catch {
+        // Harga paket hanya memengaruhi pilihan paket di modal.
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -653,7 +660,7 @@ export default function TenantDetailPage() {
                 }`}
               >
                 <div className="font-bold text-slate-900">{p}</div>
-                <div className="text-xs text-slate-500 mt-1">{p === 'Pro' ? 'Rp 149.000 / bulan' : 'Rp 0 / bulan'}</div>
+                <div className="text-xs text-slate-500 mt-1">{p === 'Pro' ? `Rp ${planPrices.Pro ?? 0} / bulan` : `Rp ${planPrices.Gratis ?? 0} / bulan`}</div>
               </button>
             ))}
           </div>

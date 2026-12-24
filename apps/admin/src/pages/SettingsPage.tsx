@@ -50,7 +50,7 @@ export default function SettingsPage() {
         body: JSON.stringify({
           type: 'settings',
           ...payload,
-          require_2fa_for_admins: false,
+          require_2fa_for_admins: form.require_2fa_for_admins,
           actor: actorPayload(),
         }),
       });
