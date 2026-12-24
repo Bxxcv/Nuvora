@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, Lock, Printer, ReceiptText, Search, ShieldCheck, ShoppingBag, Trash2, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
@@ -13,6 +13,9 @@ export default function Transaksi() {
   const { transactions, settings, profile, refresh, showToast, showError, access, verifyQrisPayment } = usePos();
   const isPro = isProPlan(access?.tenant?.plan);
   const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState<'semua' | 'hari_ini' | 'bulan_ini' | 'custom'>('semua');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [detail, setDetail] = useState<Transaction | null>(null);
   const [receipt, setReceipt] = useState<Transaction | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
@@ -23,12 +26,27 @@ export default function Transaksi() {
   const verifyKeyRef = useRef<string | null>(null);
 
   const today = todayISO();
+  const periodInRange = useCallback((t: Transaction) => {
+    if (period === 'semua') return true;
+    if (period === 'hari_ini') return t.trx_date >= today;
+    if (period === 'bulan_ini') {
+      const now = new Date();
+      const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      return t.trx_date >= firstOfMonth;
+    }
+    if (period === 'custom') {
+      if (!startDate || !endDate) return true;
+      return t.trx_date >= startDate && t.trx_date <= endDate;
+    }
+    return true;
+  }, [period, today, startDate, endDate]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return transactions.filter((t) => {
+      if (!periodInRange(t)) return false;
       return !q || t.invoice.toLowerCase().includes(q) || t.customer_name.toLowerCase().includes(q) || t.items.some((i) => i.name.toLowerCase().includes(q));
     });
-  }, [transactions, search]);
+  }, [transactions, search, periodInRange]);
 
   const counts = useMemo(() => {
     const paid = transactions.filter((t) => t.payment_status !== 'menunggu');
@@ -155,6 +173,37 @@ export default function Transaksi() {
                 placeholder="Cari nomor struk, nama pelanggan, atau produk..."
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white"
               />
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as typeof period)}
+                aria-label="Filter periode transaksi"
+                className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500"
+              >
+                <option value="semua">Semua</option>
+                <option value="hari_ini">Hari Ini</option>
+                <option value="bulan_ini">Bulan Ini</option>
+                <option value="custom">Rentang Tanggal</option>
+              </select>
+              {period === 'custom' && (
+                <>
+                  <input
+                    type="date"
+                    aria-label="Tanggal mulai transaksi"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800"
+                  />
+                  <input
+                    type="date"
+                    aria-label="Tanggal akhir transaksi"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-2 text-xs text-slate-800"
+                  />
+                </>
+              )}
             </div>
             <span className="ml-auto shrink-0 text-[11px] text-slate-400">Menampilkan <b className="text-slate-800">{filtered.length}</b> transaksi</span>
           </div>
