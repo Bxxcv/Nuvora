@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BarChart3, Download, Lock } from 'lucide-react';
 import supabase from '../lib/supabase';
+import { apiFetch, ApiRequestError } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { formatIDR } from '../lib/format';
 import ErrorBanner from '../components/ErrorBanner';
 import UpgradeModal from '../components/UpgradeModal';
-import type { AppError } from '../types/merchant';
+import type { AppError, FinanceOverview, FinanceSummary } from '../types/merchant';
 
 interface TrxItem {
   name: string;
@@ -49,8 +51,43 @@ export default function LaporanPage() {
   const [error, setError] = useState<AppError | null>(null);
   const [period, setPeriod] = useState<Period>('today');
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [finance, setFinance] = useState<FinanceSummary | null>(null);
+  const [financeLoading, setFinanceLoading] = useState(true);
+  const [financeError, setFinanceError] = useState<AppError | null>(null);
 
   const isPro = tenant?.plan_name === 'Pro';
+
+  const loadFinance = useCallback(async () => {
+    setFinanceLoading(true);
+    const from = period === 'today' ? wibDate(0) : wibDate(period === '7' ? 6 : 13);
+    const to = wibDate(0);
+    try {
+      const res = await apiFetch<FinanceOverview>(
+        `/api/v2/panel/finance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+      );
+      setFinance(res.summary);
+      setFinanceError(null);
+    } catch (err) {
+      setFinance(null);
+      if (err instanceof ApiRequestError) {
+        setFinanceError(err.appError);
+      } else {
+        setFinanceError({
+          code: 'SYNC-01',
+          title: 'Gagal Memuat Laba Sederhana',
+          message: 'Koneksi ke server Nuvora terputus saat mengambil ringkasan keuangan.',
+          action: 'Periksa jaringan lalu klik Coba Lagi.',
+        });
+      }
+    } finally {
+      setFinanceLoading(false);
+    }
+  }, [period]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadFinance(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadFinance]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -183,6 +220,72 @@ export default function LaporanPage() {
             <div className={`mt-1 font-display text-xl font-extrabold ${card.tone}`}>{loading ? '…' : card.value}</div>
           </div>
         ))}
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#0B1536]">Laba Sederhana</h2>
+            <p className="mt-1 text-xs text-[#526082]">
+              Penjualan lunas − pengeluaran pada periode ini. Pembelian stok tidak dihitung sebagai pengeluaran.
+            </p>
+          </div>
+          <Link
+            to="/keuangan"
+            className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#526082] transition hover:border-[#013EFB] hover:text-[#013EFB]"
+          >
+            Kelola Keuangan
+          </Link>
+        </div>
+
+        {financeError ? (
+          <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">{financeError.title}</span>
+              <span className="rounded-full bg-rose-200 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{financeError.code}</span>
+            </div>
+            <p className="mt-1 leading-relaxed">{financeError.message}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="leading-relaxed text-rose-700">{financeError.action}</span>
+              <button
+                type="button"
+                onClick={() => void loadFinance()}
+                className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Penjualan</div>
+              <div className="mt-1 font-mono text-base font-bold text-[#0B1536]">
+                {financeLoading || !finance ? '…' : formatIDR(finance.sales)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Pengeluaran</div>
+              <div className="mt-1 font-mono text-base font-bold text-rose-600">
+                {financeLoading || !finance ? '…' : formatIDR(finance.expenses)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Laba Sederhana</div>
+              <div
+                className={`mt-1 font-mono text-base font-bold ${
+                  finance && finance.profit < 0 ? 'text-rose-600' : 'text-emerald-700'
+                }`}
+              >
+                {financeLoading || !finance
+                  ? '…'
+                  : finance.profit < 0
+                  ? `Rugi ${formatIDR(Math.abs(finance.profit))}`
+                  : formatIDR(finance.profit)}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">

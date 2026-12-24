@@ -6,6 +6,15 @@ export function formatIDR(amount: number): string {
   }).format(amount || 0);
 }
 
+export const digitsOnly = (value: string) => value.replace(/\D/g, '');
+
+export function formatRibuan(value: string) {
+  const digits = digitsOnly(value).replace(/^0+(?=\d)/, '');
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export const parseRibuan = (value: string) => Number(digitsOnly(value)) || 0;
+
 export function formatRelativeDate(iso?: string): string {
   if (!iso) return 'Baru saja';
   const date = new Date(iso);

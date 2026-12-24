@@ -11,6 +11,7 @@ const ProdukPage = lazy(() => import('./pages/ProdukPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
 const AbsensiPage = lazy(() => import('./pages/AbsensiPage'));
 const LaporanPage = lazy(() => import('./pages/LaporanPage'));
+const KeuanganPage = lazy(() => import('./pages/KeuanganPage'));
 const PersetujuanPage = lazy(() => import('./pages/PersetujuanPage'));
 const TransaksiPage = lazy(() => import('./pages/TransaksiPage'));
 const PengaturanPage = lazy(() => import('./pages/PengaturanPage'));
@@ -44,6 +45,7 @@ export function App() {
               <Route path="karyawan" element={<KaryawanPage />} />
               <Route path="produk" element={<ProdukPage />} />
               <Route path="stok" element={<StokPage />} />
+              <Route path="keuangan" element={<KeuanganPage />} />
               <Route path="absensi" element={<AbsensiPage />} />
               <Route path="laporan" element={<LaporanPage />} />
               <Route path="persetujuan" element={<PersetujuanPage />} />

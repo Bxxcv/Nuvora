@@ -15,6 +15,7 @@ import {
   X,
   Crown,
   Store,
+  Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
@@ -45,6 +46,12 @@ const navItems = [
     label: 'Stok',
     icon: Boxes,
     description: 'Persediaan & restok',
+  },
+  {
+    to: '/keuangan',
+    label: 'Keuangan',
+    icon: Wallet,
+    description: 'Pengeluaran & pembelian',
   },
   {
     to: '/laporan',

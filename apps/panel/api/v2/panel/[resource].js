@@ -169,6 +169,27 @@ function mapError(err, fallbackTitle, fallbackAction) {
   if (raw.includes('KARYAWAN_TIDAK_DITEMUKAN')) {
     return new PanelError(404, 'VAL-01', 'Karyawan Tidak Ditemukan', 'Data karyawan tidak ditemukan atau bukan milik usaha Anda.', 'Muat ulang halaman Karyawan untuk menyinkronkan daftar terbaru.');
   }
+  if (raw.includes('PENGELUARAN_TIDAK_DITEMUKAN')) {
+    return new PanelError(404, 'VAL-01', 'Pengeluaran Tidak Ditemukan', 'Data pengeluaran tidak ditemukan atau bukan milik usaha Anda.', 'Muat ulang halaman Keuangan untuk menyinkronkan daftar terbaru.');
+  }
+  if (raw.includes('PRODUK_TIDAK_DITEMUKAN')) {
+    return new PanelError(404, 'VAL-01', 'Produk Tidak Ditemukan', 'Produk yang dipilih tidak ditemukan atau bukan milik usaha Anda.', 'Muat ulang halaman Keuangan lalu pilih produk kembali.');
+  }
+  if (raw.includes('KATEGORI_TIDAK_VALID')) {
+    return new PanelError(400, 'VAL-01', 'Kategori Pengeluaran Tidak Valid', 'Kategori pengeluaran tidak dikenali oleh server.', 'Pilih salah satu kategori yang tersedia lalu simpan kembali.');
+  }
+  if (raw.includes('KETERANGAN_TIDAK_VALID')) {
+    return new PanelError(400, 'VAL-01', 'Keterangan Pengeluaran Wajib Diisi', 'Keterangan pengeluaran belum diisi atau lebih dari 200 karakter.', 'Isi keterangan singkat pengeluaran lalu simpan kembali.');
+  }
+  if (raw.includes('TANGGAL_TIDAK_VALID')) {
+    return new PanelError(400, 'VAL-01', 'Tanggal Tidak Valid', 'Tanggal yang dikirim tidak dikenali oleh server.', 'Periksa kembali tanggal lalu simpan ulang.');
+  }
+  if (raw.includes('NOMINAL_TIDAK_VALID') || raw.includes('HARGA_BELI_TIDAK_VALID') || raw.includes('JUMLAH_TIDAK_VALID')) {
+    return new PanelError(400, 'VAL-01', 'Angka Keuangan Tidak Valid', 'Nominal, jumlah, atau harga beli harus berupa angka bulat lebih dari nol dan tidak terlalu besar.', 'Periksa kembali angka yang dimasukkan lalu simpan ulang.');
+  }
+  if (raw.includes('IDEMPOTENCY_CONFLICT')) {
+    return new PanelError(409, 'SYNC-02', 'Permintaan Sudah Diproses', 'Data dengan kunci permintaan ini sudah tersimpan dengan isi yang berbeda.', 'Muat ulang halaman Keuangan lalu periksa data sebelum mengirim ulang.');
+  }
   if (raw.includes('NAMA_TIDAK_VALID')) {
     return new PanelError(400, 'VAL-01', 'Nama Karyawan Tidak Valid', 'Nama karyawan wajib diisi dan maksimal 120 karakter.', 'Perbaiki nama karyawan lalu simpan kembali.');
   }
@@ -646,11 +667,109 @@ async function handleSettings(req, res, env) {
   fail(405, 'SYS-00', 'Metode Tidak Didukung', 'Endpoint pengaturan tidak mendukung metode tersebut.', 'Muat ulang halaman Pengaturan lalu coba lagi.');
 }
 
+async function handleFinance(req, res, env) {
+  if (req.method === 'GET') {
+    const from = String(req.query?.from || '').trim();
+    const to = String(req.query?.to || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      fail(400, 'VAL-01', 'Rentang Tanggal Tidak Valid', 'Tanggal mulai dan akhir laporan tidak lengkap atau formatnya salah.', 'Muat ulang halaman Keuangan lalu pilih periode kembali.');
+    }
+    if (from > to) {
+      fail(400, 'VAL-01', 'Rentang Tanggal Terbalik', 'Tanggal akhir laporan lebih awal daripada tanggal mulai.', 'Pilih periode laporan yang benar lalu muat ulang.');
+    }
+
+    const { client } = await requireOwner(req, env);
+    const { data, error } = await client.rpc('panel_finance_overview', { p_from: from, p_to: to });
+    if (error) throw error;
+    if (!data?.summary || !Array.isArray(data?.expenses) || !Array.isArray(data?.purchases)) {
+      fail(500, 'SYNC-03', 'Gagal Memuat Data Keuangan', 'Respons data keuangan dari server tidak lengkap.', 'Klik Coba Lagi untuk memuat ulang halaman Keuangan.');
+    }
+    return res.status(200).json({
+      period: data.period || { from, to },
+      summary: data.summary,
+      expenses: data.expenses,
+      purchases: data.purchases,
+      products: Array.isArray(data.products) ? data.products : [],
+    });
+  }
+
+  if (req.method === 'POST') {
+    const { client } = await requireOwner(req, env);
+    const body = getBody(req);
+    const action = String(body.action || '').trim();
+    const idempotencyKey = String(body.idempotency_key || '').trim();
+    if (!idempotencyKey || idempotencyKey.length > 200) {
+      fail(400, 'VAL-01', 'Kunci Permintaan Tidak Tersedia', 'Formulir keuangan tidak menyertakan kunci permintaan yang valid.', 'Tutup formulir lalu buka kembali sebelum menyimpan.');
+    }
+
+    if (action === 'create_expense') {
+      const payload = {
+        expense_date: String(body.expense_date || '').trim(),
+        category: String(body.category || '').trim(),
+        description: String(body.description || '').trim(),
+        paid_to: String(body.paid_to || '').trim(),
+        amount: String(body.amount ?? '').trim(),
+        note: String(body.note || '').trim(),
+      };
+      const { data, error } = await client.rpc('panel_expense_create', {
+        idempotency_key: idempotencyKey,
+        payload,
+      });
+      if (error) throw error;
+      return res.status(201).json({
+        ok: true,
+        expense: data,
+        message: 'Pengeluaran berhasil dicatat.',
+      });
+    }
+
+    if (action === 'delete_expense') {
+      const id = Number(body.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        fail(400, 'VAL-01', 'ID Pengeluaran Tidak Valid', 'Data pengeluaran yang akan dihapus tidak dikenali.', 'Muat ulang halaman Keuangan lalu coba hapus kembali.');
+      }
+      const { data, error } = await client.rpc('panel_expense_delete', { p_expense_id: id });
+      if (error) throw error;
+      return res.status(200).json({
+        ok: true,
+        result: data,
+        message: 'Pengeluaran berhasil dihapus.',
+      });
+    }
+
+    if (action === 'create_purchase') {
+      const payload = {
+        purchase_date: String(body.purchase_date || '').trim(),
+        product_id: String(body.product_id ?? '').trim(),
+        qty: String(body.qty ?? '').trim(),
+        unit_cost: String(body.unit_cost ?? '').trim(),
+        supplier: String(body.supplier || '').trim(),
+        note: String(body.note || '').trim(),
+      };
+      const { data, error } = await client.rpc('panel_purchase_create', {
+        idempotency_key: idempotencyKey,
+        payload,
+      });
+      if (error) throw error;
+      return res.status(201).json({
+        ok: true,
+        purchase: data,
+        message: 'Pembelian berhasil dicatat dan stok sudah ditambahkan.',
+      });
+    }
+
+    fail(400, 'SYS-00', 'Aksi Keuangan Tidak Dikenal', 'Permintaan keuangan tidak dikenali oleh server.', 'Muat ulang halaman Keuangan lalu coba lagi.');
+  }
+
+  fail(405, 'SYS-00', 'Metode Tidak Didukung', 'Endpoint keuangan tidak mendukung metode tersebut.', 'Muat ulang halaman Keuangan lalu coba lagi.');
+}
+
 const RESOURCE_FALLBACKS = {
   auth: ['Gagal Memproses Akun', 'Periksa koneksi internet lalu coba beberapa saat lagi.'],
   dashboard: ['Gagal Memuat Data Ringkasan', 'Periksa koneksi internet Anda lalu klik Muat Ulang.'],
   employees: ['Gagal Menyinkronkan Data Karyawan', 'Periksa koneksi internet Anda lalu coba lagi.'],
   settings: ['Gagal Menyimpan Pengaturan', 'Pastikan koneksi internet aktif lalu tekan Simpan Pengaturan kembali.'],
+  finance: ['Gagal Memuat Data Keuangan', 'Periksa koneksi internet Anda lalu klik Coba Lagi.'],
 };
 
 export default async function handler(req, res) {
@@ -671,6 +790,7 @@ export default async function handler(req, res) {
     if (resource === 'dashboard') return await handleDashboard(req, res, env);
     if (resource === 'employees') return await handleEmployees(req, res, env);
     if (resource === 'settings') return await handleSettings(req, res, env);
+    if (resource === 'finance') return await handleFinance(req, res, env);
 
     fail(404, 'SYS-00', 'Endpoint Tidak Dikenal', 'Alamat API Panel Merchant tidak dikenali.', 'Muat ulang halaman lalu coba lagi.');
   } catch (err) {

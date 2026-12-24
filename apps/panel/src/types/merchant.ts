@@ -67,3 +67,51 @@ export interface Employee {
   last_invited_at?: string;
   created_at?: string;
 }
+
+export type ExpenseCategory = 'gaji_lembur' | 'servis_alat' | 'sewa' | 'lain';
+
+export interface Expense {
+  id: number;
+  expense_date: string;
+  category: ExpenseCategory;
+  description: string;
+  paid_to: string;
+  amount: number;
+  note: string;
+  created_at: string;
+}
+
+export interface Purchase {
+  id: number;
+  purchase_date: string;
+  product_id: number;
+  product_name: string;
+  qty: number;
+  unit_cost: number;
+  total: number;
+  supplier: string;
+  note: string;
+  created_at: string;
+}
+
+export interface FinanceProduct {
+  id: number;
+  name: string;
+  stock: number;
+  unit: string;
+}
+
+export interface FinanceSummary {
+  sales: number;
+  expenses: number;
+  purchases: number;
+  profit: number;
+}
+
+export interface FinanceOverview {
+  period: { from: string; to: string };
+  summary: FinanceSummary;
+  expenses: Expense[];
+  purchases: Purchase[];
+  products: FinanceProduct[];
+}
