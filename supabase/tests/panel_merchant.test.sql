@@ -128,12 +128,26 @@ reset role;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select 1 / (case when has_column_privilege('public.settings', 'receipt_header', 'UPDATE') then 1 else 0 end) as assert_receipt_header_update_grant;
+select 1 / (case when has_column_privilege('public.settings', 'receipt_logo_url', 'UPDATE') then 1 else 0 end) as assert_receipt_logo_update_grant;
+select 1 / (case when has_column_privilege('public.settings', 'receipt_show_logo', 'UPDATE') then 1 else 0 end) as assert_receipt_toggle_update_grant;
+select 1 / (case when not has_column_privilege('public.settings', 'tax_rate', 'UPDATE') then 1 else 0 end) as assert_tax_rate_update_denied;
 do $$
 begin
   begin
     perform public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Footer custom gratis');
     raise exception 'Custom struk Free tidak ditolak';
   exception when others then
+    if sqlerrm not like '%FITUR_PRO_SAJA%' then
+      raise;
+    end if;
+  end;
+  begin
+    update public.settings
+    set receipt_header = 'Header gratis'
+    where tenant_id = public.current_tenant_id();
+    raise exception 'Custom struk Free via settings tidak ditolak';
+  exception when insufficient_privilege then
     if sqlerrm not like '%FITUR_PRO_SAJA%' then
       raise;
     end if;
@@ -156,4 +170,28 @@ select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_ter
 
 select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih Pro') as pro_settings_ctx \gset
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'receipt_info') = 'Terima kasih Pro' then 1 else 0 end) as assert_pro_receipt_saved;
+
+do $$
+declare
+  v_row public.settings%rowtype;
+begin
+  update public.settings
+  set receipt_header = 'Header Pro',
+      receipt_logo_url = 'https://example.test/logo.png',
+      receipt_show_logo = false,
+      receipt_show_address = false,
+      receipt_show_phone = false,
+      receipt_show_cashier = false,
+      receipt_show_customer = false,
+      receipt_show_footer = false,
+      receipt_show_powered_by = false
+  where tenant_id = public.current_tenant_id()
+  returning * into v_row;
+  if not found or v_row.receipt_header <> 'Header Pro' or v_row.receipt_logo_url <> 'https://example.test/logo.png' then
+    raise exception 'Simpan kolom struk Pro gagal';
+  end if;
+  if v_row.receipt_show_logo or v_row.receipt_show_address or v_row.receipt_show_phone or v_row.receipt_show_cashier or v_row.receipt_show_customer or v_row.receipt_show_footer or v_row.receipt_show_powered_by then
+    raise exception 'Toggle struk Pro tidak tersimpan';
+  end if;
+end $$;
 reset role;

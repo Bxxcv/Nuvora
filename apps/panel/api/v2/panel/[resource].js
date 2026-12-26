@@ -732,7 +732,10 @@ async function handleFinance(req, res, env) {
       if (!Number.isInteger(id) || id <= 0) {
         fail(400, 'VAL-01', 'ID Pengeluaran Tidak Valid', 'Data pengeluaran yang akan dihapus tidak dikenali.', 'Muat ulang halaman Keuangan lalu coba hapus kembali.');
       }
-      const { data, error } = await client.rpc('panel_expense_delete', { p_expense_id: id });
+      const { data, error } = await client.rpc('panel_expense_delete', {
+        idempotency_key: idempotencyKey,
+        p_expense_id: id,
+      });
       if (error) throw error;
       return res.status(200).json({
         ok: true,

@@ -156,7 +156,7 @@ begin
   if v_count <> 0 then raise exception 'Tenant B melihat pengeluaran A: %', v_count; end if;
 
   begin
-    perform public.panel_expense_delete(current_setting('test.expense_id')::bigint);
+    perform public.panel_expense_delete('e4-exp-del-b', current_setting('test.expense_id')::bigint);
   exception when raise_exception then
     v_blocked := true;
   end;
@@ -350,7 +350,7 @@ begin
   if v_overview->'purchases'->0->>'supplier' <> 'CV Sumber' then raise exception 'Supplier pembelian pada overview salah'; end if;
   if v_overview->'products'->0->>'name' <> 'Produk E4' then raise exception 'Daftar produk untuk pembelian salah'; end if;
 
-  v_result := public.panel_expense_delete(current_setting('test.expense_id')::bigint);
+  v_result := public.panel_expense_delete('e4-exp-del-1', current_setting('test.expense_id')::bigint);
   if (v_result->>'id')::bigint <> current_setting('test.expense_id')::bigint then raise exception 'Delete pengeluaran salah'; end if;
   v_overview := public.panel_finance_overview(current_date - 7, current_date);
   if (v_overview->'summary'->>'expenses')::numeric <> 0 or (v_overview->'summary'->>'profit')::numeric <> 30000 then
@@ -358,9 +358,22 @@ begin
   end if;
   if jsonb_array_length(v_overview->'expenses') <> 0 then raise exception 'Pengeluaran masih ada setelah delete'; end if;
 
+  v_result := public.panel_expense_delete('e4-exp-del-1', current_setting('test.expense_id')::bigint);
+  if (v_result->>'id')::bigint <> current_setting('test.expense_id')::bigint then raise exception 'Replay delete pengeluaran salah'; end if;
+
   begin
-    perform public.panel_expense_delete(999999999);
+    perform public.panel_expense_delete('e4-exp-del-1', current_setting('test.expense_id')::bigint + 1);
   exception when raise_exception then
+    if sqlerrm <> 'IDEMPOTENCY_CONFLICT' then raise; end if;
+    v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Konflik idempotency delete pengeluaran diterima'; end if;
+  v_blocked := false;
+
+  begin
+    perform public.panel_expense_delete('e4-exp-del-missing', 999999999);
+  exception when raise_exception then
+    if sqlerrm <> 'PENGELUARAN_TIDAK_DITEMUKAN' then raise; end if;
     v_blocked := true;
   end;
   if not v_blocked then raise exception 'Delete pengeluaran tidak ada seharusnya gagal'; end if;

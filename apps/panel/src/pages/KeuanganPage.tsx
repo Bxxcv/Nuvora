@@ -135,6 +135,7 @@ export default function KeuanganPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const deleteKeyRef = useRef<{ id: number; key: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!isPro) {
@@ -411,11 +412,21 @@ export default function KeuanganPage() {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
     setError(null);
+    const key =
+      deleteKeyRef.current?.id === deleteTarget.id
+        ? deleteKeyRef.current.key
+        : crypto.randomUUID();
+    deleteKeyRef.current = { id: deleteTarget.id, key };
     try {
       await apiFetch('/api/v2/panel/finance', {
         method: 'POST',
-        body: JSON.stringify({ action: 'delete_expense', id: deleteTarget.id }),
+        body: JSON.stringify({
+          action: 'delete_expense',
+          idempotency_key: key,
+          id: deleteTarget.id,
+        }),
       });
+      deleteKeyRef.current = null;
       setSuccess(`Pengeluaran "${deleteTarget.description}" berhasil dihapus.`);
       setDeleteTarget(null);
       await load();
