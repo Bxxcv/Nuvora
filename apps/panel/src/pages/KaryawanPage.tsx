@@ -57,7 +57,7 @@ export default function KaryawanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 5,
+    batas_pengguna: 3,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);
@@ -106,8 +106,11 @@ export default function KaryawanPage() {
     return () => window.clearTimeout(timer);
   }, [fetchEmployees]);
 
-  const isQuotaFull = packageInfo.pengguna_terpakai >= packageInfo.batas_pengguna;
   const isPro = isProPlan(packageInfo.nama_paket);
+  const isQuotaFull =
+    !isPro &&
+    packageInfo.batas_pengguna != null &&
+    packageInfo.pengguna_terpakai >= packageInfo.batas_pengguna;
 
   const openAddModal = () => {
     setError(null);
@@ -116,12 +119,9 @@ export default function KaryawanPage() {
       setError({
         code: 'QUOTA-01',
         title: 'Kuota Pengguna Paket Penuh',
-        message: isPro
-          ? `Akun Premium Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`
-          : `Paket Gratis Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`,
-        action: isPro
-          ? 'Nonaktifkan karyawan yang tidak terpakai untuk membuka slot pengguna baru.'
-          : 'Hubungi admin Nuvora untuk upgrade ke Paket Pro (10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.',
+        message: `Paket Gratis Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`,
+        action:
+          'Hubungi admin Nuvora untuk upgrade ke Paket Pro (tanpa batas pengguna) atau nonaktifkan karyawan yang tidak terpakai.',
       });
       return;
     }
@@ -355,10 +355,15 @@ export default function KaryawanPage() {
     );
   }
 
-  const quotaPct = Math.min(
-    100,
-    Math.round((packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100)
-  );
+  const quotaPct =
+    packageInfo.batas_pengguna == null
+      ? 0
+      : Math.min(
+          100,
+          Math.round(
+            (packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100
+          )
+        );
 
   return (
     <div className="space-y-6">
@@ -434,7 +439,11 @@ export default function KaryawanPage() {
                 {isPro ? 'Akun Premium • Pro Aktif' : 'Paket Gratis • Belum Berlangganan'}
               </span>
               <span className="text-sm font-bold text-[#0B1536]">
-                Kuota Pengguna: {packageInfo.pengguna_terpakai} / {packageInfo.batas_pengguna} terpakai (termasuk Pemilik)
+                Kuota Pengguna:{' '}
+                {packageInfo.batas_pengguna == null
+                  ? `${packageInfo.pengguna_terpakai} akun terpakai (Tanpa batas)`
+                  : `${packageInfo.pengguna_terpakai} / ${packageInfo.batas_pengguna} terpakai`}{' '}
+                (termasuk Pemilik)
               </span>
               {isQuotaFull && (
                 <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
@@ -454,10 +463,12 @@ export default function KaryawanPage() {
 
             <p className="text-xs text-[#526082]">
               {isQuotaFull
-                ? isPro
-                  ? 'Batas Akun Premium (10 pengguna, termasuk Pemilik) sudah penuh. Nonaktifkan karyawan yang tidak terpakai untuk menambah slot.'
-                  : 'Batas Paket Gratis (5 pengguna, termasuk Pemilik) sudah penuh. Hubungi admin Nuvora untuk upgrade ke Pro (10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.'
-                : `Tersisa ${packageInfo.batas_pengguna - packageInfo.pengguna_terpakai} slot pengguna pada ${isPro ? 'Akun Premium (Paket Pro)' : 'Paket Gratis'} (termasuk akun Pemilik).`}
+                ? 'Batas Paket Gratis (3 pengguna, termasuk Pemilik) sudah penuh. Hubungi admin Nuvora untuk upgrade ke Pro (tanpa batas pengguna) atau nonaktifkan karyawan yang tidak terpakai.'
+                : packageInfo.batas_pengguna == null
+                ? `Akun Premium (Paket Pro) mendukung pengguna tanpa batas. Saat ini ${packageInfo.pengguna_terpakai} akun terpakai (termasuk akun Pemilik).`
+                : `Tersisa ${
+                    packageInfo.batas_pengguna - packageInfo.pengguna_terpakai
+                  } slot pengguna pada Paket Gratis (termasuk akun Pemilik).`}
             </p>
           </div>
 

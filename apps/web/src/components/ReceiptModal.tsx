@@ -1,19 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, MessageCircle, Printer, ReceiptText, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
-import { diskonLabel, formatTanggal, itemNetTotal, rupiah } from '../lib/format';
+import { diskonLabel, formatTanggal, isProPlan, itemNetTotal, rupiah } from '../lib/format';
 import type { Settings, Transaction } from '../lib/types';
 import { ReceiptPaper } from './ReceiptPaper';
 
-function receiptText(transaction: Transaction, settings: Settings): string {
+function receiptText(transaction: Transaction, settings: Settings, isPro: boolean): string {
   const lines: string[] = [];
-  if (settings.receipt_header) lines.push(settings.receipt_header);
+  if (isPro && settings.receipt_header) lines.push(settings.receipt_header);
   lines.push(settings.outlet_name);
-  if (settings.receipt_show_address && settings.address) lines.push(settings.address);
-  if (settings.receipt_show_phone && settings.phone) lines.push(settings.phone);
+  if ((!isPro || settings.receipt_show_address) && settings.address) lines.push(settings.address);
+  if ((!isPro || settings.receipt_show_phone) && settings.phone) lines.push(settings.phone);
   lines.push('', `No. Struk: ${transaction.invoice}`, `Tanggal: ${formatTanggal(transaction.trx_date)} ${transaction.trx_time}`);
-  if (settings.receipt_show_cashier) lines.push(`Kasir: ${settings.cashier_name}`);
-  if (settings.receipt_show_customer) lines.push(`Pelanggan: ${transaction.customer_name}`);
+  if (!isPro || settings.receipt_show_cashier) lines.push(`Kasir: ${settings.cashier_name}`);
+  if (!isPro || settings.receipt_show_customer) lines.push(`Pelanggan: ${transaction.customer_name}`);
   lines.push('--------------------------------');
   for (const it of transaction.items || []) {
     const net = itemNetTotal(it);
@@ -45,13 +45,21 @@ function receiptText(transaction: Transaction, settings: Settings): string {
     lines.push(`Kembalian: ${rupiah(transaction.change_amount)}`);
   }
   lines.push('');
-  if (settings.receipt_show_footer && settings.receipt_footer) lines.push(settings.receipt_footer);
-  if (settings.receipt_show_powered_by) lines.push('— Nuvora POS —');
+  if (isPro) {
+    if (settings.receipt_show_footer && settings.receipt_footer) lines.push(settings.receipt_footer);
+    if (settings.receipt_show_powered_by) lines.push('— Nuvora POS —');
+  } else {
+    lines.push('Terima kasih telah berbelanja.');
+    lines.push('');
+    lines.push('Dibuat dengan Nuvora POS • Paket Gratis');
+    lines.push('Watermark Nuvora aktif di Paket Gratis');
+  }
   return lines.join('\n');
 }
 
 export default function ReceiptModal({ open, onClose, transaction }: { open: boolean; onClose: () => void; transaction: Transaction | null }) {
-  const { settings } = usePos();
+  const { settings, access } = usePos();
+  const isPro = isProPlan(access?.tenant?.plan);
   const [printed, setPrinted] = useState(false);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -76,7 +84,7 @@ export default function ReceiptModal({ open, onClose, transaction }: { open: boo
 
   if (!open || !transaction) return null;
   const t = transaction;
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(receiptText(t, settings))}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(receiptText(t, settings, isPro))}`;
 
   const handlePrint = () => {
     setPrinted(true);

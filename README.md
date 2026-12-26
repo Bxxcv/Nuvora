@@ -36,7 +36,7 @@ flowchart LR
   G -->|"Shift kas butuh check-in"| D
 ```
 
-1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus (paket Gratis: 1 outlet, 5 pengguna).
+1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus (paket Gratis: 1 outlet, 3 pengguna).
 2. **Setup outlet dan produk** - di Panel/POS lengkapi nama outlet, alamat, telepon, lalu tambahkan produk (harga, SKU, kategori, stok awal).
 3. **Tambah karyawan** - Panel Merchant → Karyawan → Tambah Karyawan. Pemilik membuat akun karyawan; karyawan **tidak pernah mendaftar sendiri**.
 4. **Login karyawan** - buka app Absensi, masuk dengan email + sandi yang dibuat pemilik. Ikon mata menampilkan/menyembunyikan sandi.
@@ -55,7 +55,7 @@ nuvora-kit/
 │   ├── landing/   Landing publik + API leads
 │   └── absensi/   App absensi karyawan (Expo/React Native)
 ├── supabase/
-│   ├── migrations/  27 migration SQL
+│   ├── migrations/  37 migration SQL
 │   └── tests/       test SQL + runner Docker
 ├── docs/            PRD, FITUR, arsitektur, plan, superpowers/specs
 ├── reports/         hasil audit E2E + screenshot

@@ -94,6 +94,7 @@ export type Settings = {
   tax_rate: number;
   receipt_footer: string;
   receipt_header: string;
+  receipt_logo_url: string;
   receipt_show_logo: boolean;
   receipt_show_address: boolean;
   receipt_show_phone: boolean;

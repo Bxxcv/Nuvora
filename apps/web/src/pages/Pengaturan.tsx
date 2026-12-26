@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Store, ReceiptText, Palette, Save, CheckCircle2, Info } from 'lucide-react';
+import { Store, ReceiptText, Palette, Save, CheckCircle2, Info, Lock, Upload, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { cleanText, formatPhoneID, isValidPhoneID } from '../lib/validation';
+import { supabase } from '../lib/api';
+import { isProPlan } from '../lib/format';
 import type { Settings } from '../lib/types';
 
 const ACCENTS = [
@@ -14,9 +16,11 @@ const ACCENTS = [
 ];
 
 export default function Pengaturan() {
-  const { settings, saveSettings, showError } = usePos();
+  const { settings, saveSettings, showError, access, profile } = usePos();
+  const isPro = isProPlan(access?.tenant?.plan);
   const [form, setForm] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState('');
 
   const set = (k: keyof Settings, v: string | number | boolean) => setForm((f) => ({ ...f, [k]: v }));
@@ -34,11 +38,16 @@ export default function Pengaturan() {
     if (saving) return;
     setError(''); setSaving(true);
     try {
-      const patch = {
+      const basePatch = {
         outlet_name: outletName, address: form.address.trim(), phone: form.phone.trim() ? formatPhoneID(form.phone) : '',
         cashier_name: cleanText(form.cashier_name) || 'Kasir',
+        accent: form.accent,
+      };
+      const patch = isPro ? {
+        ...basePatch,
         receipt_header: form.receipt_header.trim(),
         receipt_footer: form.receipt_footer.trim(),
+        receipt_logo_url: form.receipt_logo_url,
         receipt_show_logo: form.receipt_show_logo,
         receipt_show_address: form.receipt_show_address,
         receipt_show_phone: form.receipt_show_phone,
@@ -46,8 +55,7 @@ export default function Pengaturan() {
         receipt_show_customer: form.receipt_show_customer,
         receipt_show_footer: form.receipt_show_footer,
         receipt_show_powered_by: form.receipt_show_powered_by,
-        accent: form.accent,
-      };
+      } : basePatch;
       await saveSettings(patch);
       setForm((f) => ({ ...f, ...patch }));
     } catch (e) { showError('Gagal menyimpan pengaturan', e); }
@@ -59,6 +67,59 @@ export default function Pengaturan() {
     set('accent', color);
     try { await saveSettings({ accent: color }); }
     catch (e) { set('accent', previous); showError('Gagal menyimpan warna aksen', e); }
+  };
+
+  const storagePath = (url: string) => {
+    const marker = '/receipt-logos/';
+    const idx = url.indexOf(marker);
+    return idx >= 0 ? decodeURIComponent(url.slice(idx + marker.length).split('?')[0]) : '';
+  };
+
+  const uploadLogo = async (file: File) => {
+    if (!isPro || !profile) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Logo harus berupa gambar PNG, JPG, atau WebP. Pilih file lain lalu unggah kembali.');
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError('Ukuran logo maksimal 1 MB. Pilih gambar yang lebih kecil lalu unggah kembali.');
+      return;
+    }
+    setError('');
+    setUploadingLogo(true);
+    const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+    const path = `${profile.tenant_id}/receipt-logo-${Date.now()}.${ext}`;
+    let uploaded = false;
+    try {
+      const { error: uploadError } = await supabase.storage.from('receipt-logos').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      uploaded = true;
+      const { data } = supabase.storage.from('receipt-logos').getPublicUrl(path);
+      await saveSettings({ receipt_logo_url: data.publicUrl });
+      setForm((f) => ({ ...f, receipt_logo_url: data.publicUrl }));
+      const oldPath = storagePath(form.receipt_logo_url);
+      if (oldPath && oldPath !== path) void supabase.storage.from('receipt-logos').remove([oldPath]);
+    } catch (e) {
+      if (uploaded) void supabase.storage.from('receipt-logos').remove([path]);
+      showError('Gagal mengunggah logo struk', e);
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const removeLogo = async () => {
+    if (!isPro || uploadingLogo) return;
+    setUploadingLogo(true);
+    try {
+      await saveSettings({ receipt_logo_url: '' });
+      setForm((f) => ({ ...f, receipt_logo_url: '' }));
+      const oldPath = storagePath(form.receipt_logo_url);
+      if (oldPath) void supabase.storage.from('receipt-logos').remove([oldPath]);
+    } catch (e) {
+      showError('Gagal menghapus logo struk', e);
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   return (
@@ -81,10 +142,36 @@ export default function Pengaturan() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }} className="card p-5">
-          <div className="flex items-center gap-2.5 border-b border-[#EEF1F6] pb-4"><span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-violet-50 text-violet-600"><ReceiptText size={17} /></span><div><h3 className="text-[13.5px] font-bold text-[#101C34]">Struk</h3><p className="text-[10.5px] text-slate-400">Atur teks header, kaki, dan bagian struk yang ditampilkan</p></div></div>
-          <div className="mt-4 space-y-3.5">
-            <div><label className="form-label" htmlFor="receipt-header">Header Struk</label><input id="receipt-header" name="receipt_header" type="text" placeholder="Contoh: Terima kasih telah berbelanja" value={form.receipt_header} onChange={(e) => set('receipt_header', e.target.value)} maxLength={160} className="input" /><p className="mt-1 text-[10px] text-slate-400">Teks kecil di bagian paling atas struk (opsional, maks. 160 karakter).</p></div>
-            <div><label className="form-label" htmlFor="receipt-footer">Pesan Kaki Struk</label><textarea id="receipt-footer" name="receipt_footer" rows={2} maxLength={300} autoCapitalize="sentences" value={form.receipt_footer} onChange={(e) => set('receipt_footer', e.target.value)} className="input resize-none py-2.5" /></div>
+          <div className="flex items-center gap-2.5 border-b border-[#EEF1F6] pb-4"><span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-violet-50 text-violet-600"><ReceiptText size={17} /></span><div><h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#101C34]">Struk {!isPro && <Lock size={12} className="text-amber-600" />}</h3><p className="text-[10.5px] text-slate-400">{isPro ? 'Atur logo, teks header, kaki, dan bagian struk' : 'Struk standar dengan watermark Nuvora'}</p></div></div>
+          {!isPro && (
+            <div className="mt-4 flex items-start gap-2 rounded-[12px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
+              <Lock size={14} className="mt-0.5 shrink-0" />
+              <p>Paket Gratis memakai struk standar dengan watermark Nuvora. Custom struk (logo, header, footer, pilihan bagian) tersedia di Paket Pro.</p>
+            </div>
+          )}
+          <div className={`mt-4 space-y-3.5 ${isPro ? '' : 'pointer-events-none opacity-55'}`} aria-disabled={!isPro}>
+            {isPro && (
+              <div>
+                <div className="form-label">Logo Usaha</div>
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  {form.receipt_logo_url ? (
+                    <img src={form.receipt_logo_url} alt="Logo usaha" className="h-12 w-12 rounded-lg bg-white object-contain ring-1 ring-slate-200" />
+                  ) : (
+                    <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-white text-[10px] text-slate-400 ring-1 ring-slate-200">Belum ada</span>
+                  )}
+                  <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-slate-700 transition hover:border-violet-300 ${uploadingLogo ? 'opacity-60' : ''}`}>
+                    <Upload size={14} /> {uploadingLogo ? 'Mengunggah…' : form.receipt_logo_url ? 'Ganti Logo' : 'Unggah Logo'}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingLogo} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadLogo(file); }} />
+                  </label>
+                  {form.receipt_logo_url && (
+                    <button type="button" onClick={() => void removeLogo()} disabled={uploadingLogo} className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><X size={14} /> Hapus</button>
+                  )}
+                  <p className="w-full text-[10px] text-slate-400">PNG, JPG, atau WebP maksimal 1 MB. Tampil di bagian atas struk.</p>
+                </div>
+              </div>
+            )}
+            <div><label className="form-label" htmlFor="receipt-header">Header Struk</label><input id="receipt-header" name="receipt_header" type="text" disabled={!isPro} placeholder="Contoh: Terima kasih telah berbelanja" value={form.receipt_header} onChange={(e) => set('receipt_header', e.target.value)} maxLength={160} className="input" /><p className="mt-1 text-[10px] text-slate-400">Teks kecil di bagian paling atas struk (opsional, maks. 160 karakter).</p></div>
+            <div><label className="form-label" htmlFor="receipt-footer">Pesan Kaki Struk</label><textarea id="receipt-footer" name="receipt_footer" disabled={!isPro} rows={2} maxLength={300} autoCapitalize="sentences" value={form.receipt_footer} onChange={(e) => set('receipt_footer', e.target.value)} className="input resize-none py-2.5" /></div>
             <div>
               <div className="form-label">Tampilkan di Struk</div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -101,6 +188,7 @@ export default function Pengaturan() {
                     key={key}
                     type="button"
                     role="switch"
+                    disabled={!isPro}
                     aria-checked={form[key]}
                     onClick={() => set(key, !form[key])}
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-violet-200 hover:bg-violet-50/40"

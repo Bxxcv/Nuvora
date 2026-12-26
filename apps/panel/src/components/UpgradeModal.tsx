@@ -9,16 +9,16 @@ interface UpgradeModalProps {
 }
 
 const FREE_FEATURES = [
-  'Hingga 5 pengguna dalam satu usaha',
-  'Kasir, produk, stok, struk, dan absensi',
-  'Ringkasan usaha di Panel Merchant',
+  'Hingga 3 pengguna (termasuk Pemilik)',
+  'Watermark Nuvora di struk',
+  'Laporan ringkas',
 ];
 
 const PRO_FEATURES = [
-  'Hingga 10 pengguna dalam satu usaha',
-  'Laporan penjualan lengkap dan analitik',
-  'Ekspor CSV laporan & riwayat transaksi',
-  'Tambah katalog melebihi batas 1.000 produk Gratis',
+  'Pengguna tanpa batas (termasuk Pemilik)',
+  'Custom struk & hapus watermark Nuvora',
+  'Laporan lengkap & ekspor CSV',
+  'HPP, laba & pengeluaran',
 ];
 
 export default function UpgradeModal({ open, currentPlan, onClose }: UpgradeModalProps) {

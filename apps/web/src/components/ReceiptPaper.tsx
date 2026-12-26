@@ -1,6 +1,7 @@
 import { Check, Clock } from 'lucide-react';
-import { diskonLabel, formatTanggal, itemNetTotal, rupiah } from '../lib/format';
+import { diskonLabel, formatTanggal, isProPlan, itemNetTotal, rupiah } from '../lib/format';
 import type { Settings, Transaction } from '../lib/types';
+import { usePos } from '../contexts/PosContext';
 import { NuvoraLogo } from './NuvoraLogo';
 
 export function ReceiptPaper({
@@ -12,24 +13,40 @@ export function ReceiptPaper({
   settings: Settings;
   id?: string;
 }) {
+  const { access } = usePos();
+  const isPro = isProPlan(access?.tenant?.plan);
   const t = transaction;
   const taxBase = t.subtotal - t.discount;
   const taxPct = taxBase > 0 ? (t.tax / taxBase) * 100 : 0;
+  const showLogo = !isPro || settings.receipt_show_logo;
+  const showHeader = isPro && settings.receipt_header;
+  const showAddress = !isPro || settings.receipt_show_address;
+  const showPhone = !isPro || settings.receipt_show_phone;
+  const showCashier = !isPro || settings.receipt_show_cashier;
+  const showCustomer = !isPro || settings.receipt_show_customer;
+  const showFooter = isPro && settings.receipt_show_footer;
+  const footerText = isPro ? settings.receipt_footer : 'Terima kasih telah berbelanja.';
+  const showPoweredBy = isPro && settings.receipt_show_powered_by;
+  const logoUrl = isPro && settings.receipt_logo_url ? settings.receipt_logo_url : '';
 
   return (
     <div id={id} className="mx-auto w-full max-w-[330px] rounded-2xl border border-slate-200 bg-white px-4 py-5 text-slate-800 shadow-sm sm:px-5 sm:py-6">
       <div className="flex flex-col items-center text-center">
-        {settings.receipt_header && (
+        {showHeader && (
           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{settings.receipt_header}</p>
         )}
-        {settings.receipt_show_logo && (
+        {showLogo && (
           <div className="mb-2 flex items-center gap-2">
-            <NuvoraLogo size={34} color="#0044FF" />
+            {logoUrl ? (
+              <img src={logoUrl} alt="Logo usaha" className="h-10 max-w-[140px] object-contain" />
+            ) : (
+              <NuvoraLogo size={34} color="#0044FF" />
+            )}
           </div>
         )}
         <p className="text-base font-extrabold tracking-tight text-slate-900">{settings.outlet_name}</p>
-        {settings.receipt_show_address && settings.address && <p className="mt-1 text-[11px] leading-snug text-slate-500">{settings.address}</p>}
-        {settings.receipt_show_phone && settings.phone && <p className="text-[11px] text-slate-500">Telp: {settings.phone}</p>}
+        {showAddress && settings.address && <p className="mt-1 text-[11px] leading-snug text-slate-500">{settings.address}</p>}
+        {showPhone && settings.phone && <p className="text-[11px] text-slate-500">Telp: {settings.phone}</p>}
       </div>
 
       <div className="my-3.5 border-t border-dashed border-slate-300" />
@@ -37,10 +54,10 @@ export function ReceiptPaper({
       <div className="space-y-1 text-[11px]">
         <div className="flex justify-between gap-2"><span className="text-slate-500">No. Struk</span><span className="font-mono-num font-semibold text-slate-800">{t.invoice}</span></div>
         <div className="flex justify-between gap-2"><span className="text-slate-500">Tanggal</span><span className="tabular-nums text-slate-800">{formatTanggal(t.trx_date)}, {t.trx_time}</span></div>
-        {settings.receipt_show_cashier && (
+        {showCashier && (
           <div className="flex justify-between gap-2"><span className="text-slate-500">Kasir</span><span className="text-right text-slate-800">{settings.cashier_name}</span></div>
         )}
-        {settings.receipt_show_customer && (
+        {showCustomer && (
           <div className="flex justify-between gap-2"><span className="text-slate-500">Pelanggan</span><span className="text-right font-medium text-slate-800">{t.customer_name}</span></div>
         )}
       </div>
@@ -118,8 +135,15 @@ export function ReceiptPaper({
             <Check className="h-3.5 w-3.5" /> Tersimpan di server
           </span>
         )}
-        {settings.receipt_show_footer && settings.receipt_footer && <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{settings.receipt_footer}</p>}
-        {settings.receipt_show_powered_by && <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Powered by Nuvora POS</p>}
+        {showFooter && footerText && <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{footerText}</p>}
+        {!isPro && <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{footerText}</p>}
+        {showPoweredBy && <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Powered by Nuvora POS</p>}
+        {!isPro && (
+          <div className="mt-2 w-full rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1.5">
+            <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-blue-700">Struk Gratis • Nuvora POS</p>
+            <p className="text-[9px] text-blue-600/80">Watermark Nuvora aktif di Paket Gratis</p>
+          </div>
+        )}
       </div>
     </div>
   );

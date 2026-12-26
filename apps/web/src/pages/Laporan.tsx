@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, CalendarDays, Check, Download, Lock, Percent, QrCode, TrendingUp, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Download, Lock, Percent, QrCode, TrendingUp, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV } from '../lib/api';
@@ -93,20 +93,55 @@ export default function Laporan() {
   };
 
   if (!isPro) {
+    const todayPaid = transactions.filter((t) => t.payment_status !== 'menunggu' && t.trx_date === today);
+    const todayRevenue = todayPaid.reduce((sum, t) => sum + t.total, 0);
+    const todayDiscount = todayPaid.reduce((sum, t) => sum + t.discount, 0);
+    const todayItems = todayPaid.reduce((sum, t) => sum + t.items.reduce((s, it) => s + it.qty, 0), 0);
+    const todayPending = transactions.filter((t) => t.payment_status === 'menunggu' && t.trx_date === today).length;
     return (
       <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
-        <div className="mx-auto flex min-h-full max-w-[620px] items-center justify-center py-6">
-          <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-xs sm:p-8">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-200"><Lock className="h-6 w-6" /></span>
-            <span className="mt-4 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">Paket Gratis • Belum Berlangganan</span>
-            <h2 className="mt-3 text-xl font-extrabold tracking-[-0.02em] text-slate-900">Laporan lengkap & ekspor CSV tersedia di Paket Pro</h2>
-            <p className="mx-auto mt-2 max-w-[430px] text-xs leading-relaxed text-slate-500">Akun Anda belum berlangganan. Paket Gratis tetap bisa mencatat transaksi dan melihat riwayat. Analitik penjualan lengkap serta unduhan laporan masuk ke Akun Premium (Paket Pro).</p>
-            <div className="mx-auto mt-5 max-w-[360px] space-y-2 text-left">
-              {['Rekap omzet, diskon, kategori, dan produk terlaris', 'Komposisi metode pembayaran Tunai & QRIS', 'Ekspor laporan penjualan ke CSV'].map((item) => (
-                <div key={item} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11.5px] font-medium text-slate-700"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />{item}</div>
-              ))}
+        <div className="mx-auto max-w-4xl space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Laporan Hari Ini</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Ringkasan penjualan harian Paket Gratis. Laporan lengkap tersedia di Paket Pro.</p>
             </div>
-            <p className="mt-5 text-[11px] text-slate-500">Hubungi admin Nuvora untuk mengaktifkan Paket Pro di usaha Anda.</p>
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">Paket Gratis</span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="text-xs font-semibold text-slate-500">Penjualan Hari Ini</div>
+              <p className="num mt-2 text-2xl font-extrabold text-slate-950">{rupiah(todayRevenue)}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="text-xs font-semibold text-slate-500">Transaksi Lunas</div>
+              <p className="num mt-2 text-2xl font-extrabold text-slate-950">{angka(todayPaid.length)}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="text-xs font-semibold text-slate-500">Barang Terjual</div>
+              <p className="num mt-2 text-2xl font-extrabold text-slate-950">{angka(todayItems)}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+              <div className="text-xs font-semibold text-slate-500">Total Diskon</div>
+              <p className="num mt-2 text-2xl font-extrabold text-emerald-700">{rupiah(todayDiscount)}</p>
+            </div>
+          </div>
+
+          {todayPending > 0 && (
+            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11.5px] font-medium text-amber-800">
+              <QrCode className="h-4 w-4 shrink-0" /> {todayPending} transaksi QRIS hari ini menunggu verifikasi dan belum dihitung.
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Lock className="h-4 w-4" /></span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-slate-900">Laporan lengkap & ekspor CSV tersedia di Paket Pro</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">Buka laporan per produk, kategori, metode pembayaran, dan unduh CSV dengan Paket Pro. Hubungi admin Nuvora untuk mengaktifkan Paket Pro.</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

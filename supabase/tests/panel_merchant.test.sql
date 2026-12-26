@@ -4,6 +4,7 @@ insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'owner-panel@test.local'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'emp-panel-1@test.local'),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'emp-panel-2@test.local'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'emp-panel-3@test.local'),
   ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'owner-other@test.local')
 on conflict (id) do nothing;
 
@@ -14,6 +15,8 @@ select set_config('test.panel_tenant', :'panel_tenant', false);
 
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'business_name') = 'Usaha Panel Test' then 1 else 0 end) as assert_panel_context_name;
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'plan_name') = 'Gratis' then 1 else 0 end) as assert_panel_plan;
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'user_limit')::int = 3 then 1 else 0 end) as assert_free_tenant_limit;
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'batas_pengguna')::int = 3 then 1 else 0 end) as assert_free_package_limit;
 select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 1 then 1 else 0 end) as assert_owner_counted;
 select 1 / (case when (select email from public.profiles where user_id = auth.uid()) = 'owner-panel@test.local' then 1 else 0 end) as assert_profile_email_backfill;
 
@@ -21,11 +24,14 @@ select public.panel_employee_add('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'passwo
 select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 2 then 1 else 0 end) as assert_quota_two;
 select 1 / (case when (public.panel_employees_list() -> 'employees') is not null then 1 else 0 end) as assert_employee_list;
 
+select public.panel_employee_add('cccccccc-cccc-cccc-cccc-cccccccccccc', 'password') as second_employee \gset
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 3 then 1 else 0 end) as assert_free_quota_full;
+
 do $$
 begin
   begin
-    perform public.panel_employee_add('cccccccc-cccc-cccc-cccc-cccccccccccc', 'password');
-    raise exception 'Kuota tidak menolak karyawan ketiga';
+    perform public.panel_employee_add('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'password');
+    raise exception 'Kuota tidak menolak karyawan keempat';
   exception when others then
     if sqlerrm not like '%BATAS_PENGGUNA_TERCAPAI%' then
       raise;
@@ -77,7 +83,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
 select 1 / (case when (public.panel_employee_update('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, null, true) ->> 'status_aktif')::boolean then 1 else 0 end) as assert_reactivated;
-select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih panel') as settings_ctx \gset
+select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih telah berbelanja.') as settings_ctx \gset
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'outlet_name') = 'Outlet Panel' then 1 else 0 end) as assert_outlet_saved;
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'outlet_phone') = '08123456789' then 1 else 0 end) as assert_phone_saved;
 reset role;
@@ -116,4 +122,38 @@ begin
   end;
 end $$;
 select 1 / (case when jsonb_array_length(public.panel_employees_list() -> 'employees') = 0 then 1 else 0 end) as assert_cross_tenant_list_empty;
+reset role;
+
+-- Paket Gratis: perubahan custom struk ditolak server (watermark tetap aktif di render).
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+do $$
+begin
+  begin
+    perform public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Footer custom gratis');
+    raise exception 'Custom struk Free tidak ditolak';
+  exception when others then
+    if sqlerrm not like '%FITUR_PRO_SAJA%' then
+      raise;
+    end if;
+  end;
+end $$;
+reset role;
+
+-- Paket Pro: pengguna tanpa batas, custom struk dibuka, dan watermark hanya di Free.
+reset role;
+update public.tenant_admin_meta
+set plan = 'Pro'
+where tenant_id = :'panel_tenant';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+select 1 / (case when (public.panel_context() -> 'tenant' -> 'user_limit') = 'null'::jsonb then 1 else 0 end) as assert_pro_tenant_unlimited;
+select 1 / (case when (public.panel_context() -> 'packageInfo' -> 'batas_pengguna') = 'null'::jsonb then 1 else 0 end) as assert_pro_package_unlimited;
+select public.panel_employee_add('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'password') as pro_fourth_employee \gset
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 4 then 1 else 0 end) as assert_pro_unlimited_user_added;
+
+select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih Pro') as pro_settings_ctx \gset
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'receipt_info') = 'Terima kasih Pro' then 1 else 0 end) as assert_pro_receipt_saved;
 reset role;

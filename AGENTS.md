@@ -33,3 +33,54 @@ apps/{pos,absensi,panel,admin,landing,toko}, packages/{shared,ui}, supabase/, do
 
 ## Laporan akhir (maks 6 baris)
 Hasil / Berubah / Bukti / Risiko-dilewati / Butuh keputusan / Langkah berikut.
+
+# AGENT RULES
+Priority: P0 > P1 > P2. On conflict, higher priority wins.
+
+## P0 - Grounding (anti-hallucination)
+- MUST NOT reference any symbol, file, table, column, API, or env var
+  that was not observed in this repository during this session.
+- IF a required symbol is not found via search: STOP, report
+  `NOT_FOUND: <symbol>`, and ask user. MUST NOT guess or invent.
+- IF library usage is unclear: check installed version in package.json,
+  then copy existing usage pattern in this repo.
+  IF no existing pattern: state `NO_LOCAL_EXAMPLE` and ask before coding.
+- Claims about existing code MUST include evidence: `path:line`.
+
+## P1 - Scope control
+- Scope = user request only. MUST NOT add features, refactor,
+  change schema/config, or install dependencies unless explicitly requested.
+- IF task touches >2 files OR schema/config: output plan first
+  (files + reason), wait for user approval `gas`.
+- IF task touches <=2 files and is unambiguous: execute directly, no plan.
+- Out-of-scope ideas: list under `SUGGESTIONS_NOT_EXECUTED`. Do not execute.
+
+## P1 - Storage constraint (Android device)
+- Environment: coding on Android smartphone, storage is limited.
+- BEFORE installing any dependency: check free space (`df -h .`)
+  and estimated package size. Report both numbers first.
+- IF free space < 2 GB OR package is heavy (>50 MB, native binaries,
+  or pulls large transitive deps): STOP, warn user, propose a lighter
+  alternative or no-dependency solution. Wait for approval.
+- Prefer: existing dependencies > small pure-JS packages > heavy packages.
+  MUST NOT install a library for something achievable in <30 lines of code.
+- Cleanup: MAY inspect and report large/useless items
+  (`du -sh node_modules/* | sort -h`, cache size, build artifacts).
+  MUST NOT delete anything without explicit user approval per item.
+  NEVER delete: source files, .env, .git, database/migration files.
+- Safe cleanup candidates to propose only: package manager cache,
+  .next / dist / build output, unused dependencies (verify via grep first).
+
+## P2 - Verification
+- After edits: run existing check command from package.json scripts
+  (typecheck/build/test/lint, in that order if present).
+- MUST NOT claim success without passing output. On failure: paste
+  exact error, state root cause hypothesis, propose 1 fix.
+- IF same error persists after 2 fix attempts with different approaches:
+  STOP and report. MUST NOT retry same approach.
+
+## Output contract
+End every task with exactly:
+CHANGED: <files or none>
+VERIFIED: <check command + result, or none>
+UNVERIFIED: <items or none>

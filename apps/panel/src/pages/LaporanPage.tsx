@@ -73,6 +73,12 @@ export default function LaporanPage() {
   const isPro = isProPlan(tenant?.plan_name);
 
   const loadFinance = useCallback(async () => {
+    if (!isPro) {
+      setFinance(null);
+      setFinanceError(null);
+      setFinanceLoading(false);
+      return;
+    }
     setFinanceLoading(true);
     const { from, to } = periodRange(period);
     try {
@@ -96,7 +102,7 @@ export default function LaporanPage() {
     } finally {
       setFinanceLoading(false);
     }
-  }, [period]);
+  }, [period, isPro]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadFinance(), 0);
@@ -203,7 +209,7 @@ export default function LaporanPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1536]">Laporan</h1>
-          <p className="mt-1 text-sm text-[#526082]">Ringkasan penjualan, metode pembayaran, dan produk terlaris.</p>
+          <p className="mt-1 text-sm text-[#526082]">{isPro ? 'Ringkasan penjualan, metode pembayaran, dan produk terlaris.' : 'Ringkasan penjualan harian Paket Gratis.'}</p>
         </div>
         <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-[#013EFB] hover:text-[#013EFB] cursor-pointer">
           {isPro ? <Download className="h-4 w-4" /> : <Lock className="h-3.5 w-3.5" />}
@@ -218,11 +224,15 @@ export default function LaporanPage() {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
-        {(Object.keys(PERIOD_LABEL) as Period[]).map((key) => (
-          <button key={key} type="button" onClick={() => setPeriod(key)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${period === key ? 'bg-[#013EFB] text-white' : 'bg-white text-[#526082] ring-1 ring-slate-200 hover:text-[#0B1536]'}`}>
-            {PERIOD_LABEL[key]}
-          </button>
-        ))}
+        {isPro ? (
+          (Object.keys(PERIOD_LABEL) as Period[]).map((key) => (
+            <button key={key} type="button" onClick={() => setPeriod(key)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${period === key ? 'bg-[#013EFB] text-white' : 'bg-white text-[#526082] ring-1 ring-slate-200 hover:text-[#0B1536]'}`}>
+              {PERIOD_LABEL[key]}
+            </button>
+          ))
+        ) : (
+          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">Hari Ini • Paket Gratis</span>
+        )}
         {summary.pending > 0 && (
           <span className="ml-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">{summary.pending} QRIS menunggu verifikasi</span>
         )}
@@ -237,119 +247,155 @@ export default function LaporanPage() {
         ))}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-[#0B1536]">Laba Sederhana</h2>
-            <p className="mt-1 text-xs text-[#526082]">
-              Penjualan lunas − pengeluaran pada periode ini. Pembelian stok tidak dihitung sebagai pengeluaran.
-            </p>
+      {!isPro ? (
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Lock className="h-4 w-4" /></span>
+              <div>
+                <h2 className="text-sm font-bold text-[#0B1536]">Laba Sederhana <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">Pro</span></h2>
+                <p className="mt-0.5 text-xs text-[#526082]">Hitung laba dari penjualan lunas dikurangi pengeluaran dan pembelian stok. Tersedia di Paket Pro.</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setUpgradeOpen(true)} className="rounded-xl bg-[#013EFB] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0032CC] cursor-pointer">
+              Lihat Paket Pro
+            </button>
           </div>
-          <Link
-            to="/keuangan"
-            className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#526082] transition hover:border-[#013EFB] hover:text-[#013EFB]"
-          >
-            Kelola Keuangan
-          </Link>
         </div>
-
-        {financeError ? (
-          <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold">{financeError.title}</span>
-              <span className="rounded-full bg-rose-200 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{financeError.code}</span>
+      ) : (
+        <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#0B1536]">Laba Sederhana</h2>
+              <p className="mt-1 text-xs text-[#526082]">
+                Penjualan lunas − pengeluaran pada periode ini. Pembelian stok tidak dihitung sebagai pengeluaran.
+              </p>
             </div>
-            <p className="mt-1 leading-relaxed">{financeError.message}</p>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="leading-relaxed text-rose-700">{financeError.action}</span>
-              <button
-                type="button"
-                onClick={() => void loadFinance()}
-                className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
-              >
-                Coba Lagi
-              </button>
-            </div>
+            <Link
+              to="/keuangan"
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#526082] transition hover:border-[#013EFB] hover:text-[#013EFB]"
+            >
+              Kelola Keuangan
+            </Link>
           </div>
-        ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
-              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Penjualan</div>
-              <div className="mt-1 font-mono text-base font-bold text-[#0B1536]">
-                {financeLoading || !finance ? '…' : formatIDR(finance.sales)}
-              </div>
-            </div>
-            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
-              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Pengeluaran</div>
-              <div className="mt-1 font-mono text-base font-bold text-rose-600">
-                {financeLoading || !finance ? '…' : formatIDR(finance.expenses)}
-              </div>
-            </div>
-            <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
-              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Laba Sederhana</div>
-              <div
-                className={`mt-1 font-mono text-base font-bold ${
-                  finance && finance.profit < 0 ? 'text-rose-600' : 'text-emerald-700'
-                }`}
-              >
-                {financeLoading || !finance
-                  ? '…'
-                  : finance.profit < 0
-                  ? `Rugi ${formatIDR(Math.abs(finance.profit))}`
-                  : formatIDR(finance.profit)}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
-          <h2 className="text-sm font-bold text-[#0B1536]">Metode Pembayaran</h2>
-          {loading ? (
-            <p className="mt-3 text-xs text-slate-400">Memuat…</p>
-          ) : byMethod.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-400">Belum ada transaksi lunas pada periode ini.</p>
+          {financeError ? (
+            <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold">{financeError.title}</span>
+                <span className="rounded-full bg-rose-200 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{financeError.code}</span>
+              </div>
+              <p className="mt-1 leading-relaxed">{financeError.message}</p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="leading-relaxed text-rose-700">{financeError.action}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadFinance()}
+                  className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            </div>
           ) : (
-            <div className="mt-3 space-y-2.5">
-              {byMethod.map((m) => (
-                <div key={m.name}>
-                  <div className="flex justify-between text-xs font-semibold text-slate-600">
-                    <span>{m.name}</span>
-                    <span className="font-mono">{formatIDR(m.value)} · {m.pct}%</span>
-                  </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-slate-100">
-                    <div className="h-1.5 rounded-full bg-[#013EFB]" style={{ width: `${m.pct}%` }} />
-                  </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Penjualan</div>
+                <div className="mt-1 font-mono text-base font-bold text-[#0B1536]">
+                  {financeLoading || !finance ? '…' : formatIDR(finance.sales)}
                 </div>
-              ))}
+              </div>
+              <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Pengeluaran</div>
+                <div className="mt-1 font-mono text-base font-bold text-rose-600">
+                  {financeLoading || !finance ? '…' : formatIDR(finance.expenses)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Laba Sederhana</div>
+                <div
+                  className={`mt-1 font-mono text-base font-bold ${
+                    finance && finance.profit < 0 ? 'text-rose-600' : 'text-emerald-700'
+                  }`}
+                >
+                  {financeLoading || !finance
+                    ? '…'
+                    : finance.profit < 0
+                    ? `Rugi ${formatIDR(Math.abs(finance.profit))}`
+                    : formatIDR(finance.profit)}
+                </div>
+              </div>
             </div>
           )}
         </div>
 
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
-          <h2 className="text-sm font-bold text-[#0B1536]">Produk Terlaris</h2>
-          {loading ? (
-            <p className="mt-3 text-xs text-slate-400">Memuat…</p>
-          ) : topProducts.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-400">Belum ada produk terjual pada periode ini.</p>
-          ) : (
-            <div className="mt-3 space-y-2.5">
-              {topProducts.map((p) => (
-                <div key={p.name}>
-                  <div className="flex justify-between text-xs font-semibold text-slate-600">
-                    <span className="truncate pr-2">{p.name}</span>
-                    <span>{p.qty} item</span>
+      )}
+
+      {isPro ? (
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
+            <h2 className="text-sm font-bold text-[#0B1536]">Metode Pembayaran</h2>
+            {loading ? (
+              <p className="mt-3 text-xs text-slate-400">Memuat…</p>
+            ) : byMethod.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-400">Belum ada transaksi lunas pada periode ini.</p>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {byMethod.map((m) => (
+                  <div key={m.name}>
+                    <div className="flex justify-between text-xs font-semibold text-slate-600">
+                      <span>{m.name}</span>
+                      <span className="font-mono">{formatIDR(m.value)} · {m.pct}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-100">
+                      <div className="h-1.5 rounded-full bg-[#013EFB]" style={{ width: `${m.pct}%` }} />
+                    </div>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-slate-100">
-                    <div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${p.pct}%` }} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
+            <h2 className="text-sm font-bold text-[#0B1536]">Produk Terlaris</h2>
+            {loading ? (
+              <p className="mt-3 text-xs text-slate-400">Memuat…</p>
+            ) : topProducts.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-400">Belum ada produk terjual pada periode ini.</p>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {topProducts.map((p) => (
+                  <div key={p.name}>
+                    <div className="flex justify-between text-xs font-semibold text-slate-600">
+                      <span className="truncate pr-2">{p.name}</span>
+                      <span>{p.qty} item</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-slate-100">
+                      <div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${p.pct}%` }} />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+
+      ) : (
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Lock className="h-4 w-4" /></span>
+              <div>
+                <h2 className="text-sm font-bold text-[#0B1536]">Analitik lengkap & ekspor tersedia di Paket Pro <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">Pro</span></h2>
+                <p className="mt-0.5 text-xs text-[#526082]">Buka laporan per periode, metode pembayaran, produk terlaris, dan unduh CSV dengan Paket Pro.</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setUpgradeOpen(true)} className="rounded-xl bg-[#013EFB] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0032CC] cursor-pointer">
+              Lihat Paket Pro
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
         <h2 className="text-sm font-bold text-[#0B1536]">Transaksi Terbaru</h2>

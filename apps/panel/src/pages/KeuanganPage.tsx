@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Info, PackagePlus, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { Check, Info, Lock, PackagePlus, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { apiFetch, ApiRequestError } from '../lib/api';
-import { digitsOnly, formatIDR, formatRibuan, parseRibuan } from '../lib/format';
+import { digitsOnly, formatIDR, formatRibuan, isProPlan, parseRibuan } from '../lib/format';
 import ErrorBanner from '../components/ErrorBanner';
 import SuccessBanner from '../components/SuccessBanner';
 import ConfirmDialog from '../components/ConfirmDialog';
+import UpgradeModal from '../components/UpgradeModal';
+import { useAuth } from '../contexts/AuthContext';
 import type {
   AppError,
   Expense,
@@ -109,6 +111,9 @@ function FormErrorBox({ error }: { error: AppError }) {
 }
 
 export default function KeuanganPage() {
+  const { tenant } = useAuth();
+  const isPro = isProPlan(tenant?.plan_name);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [period, setPeriod] = useState<Period>('today');
   const [tab, setTab] = useState<Tab>('expenses');
   const [data, setData] = useState<FinanceOverview | null>(null);
@@ -132,6 +137,10 @@ export default function KeuanganPage() {
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
+    if (!isPro) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const { from, to } = periodRange(period);
     try {
@@ -154,7 +163,7 @@ export default function KeuanganPage() {
     } finally {
       setLoading(false);
     }
-  }, [period]);
+  }, [period, isPro]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -454,6 +463,28 @@ export default function KeuanganPage() {
       tone: summary && summary.profit < 0 ? 'text-rose-600' : 'text-emerald-700',
     },
   ];
+
+  if (!isPro) {
+    return (
+      <div className="mx-auto flex min-h-[70vh] w-full max-w-2xl items-center justify-center px-4 py-8">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-200"><Lock className="h-6 w-6" /></span>
+          <span className="mt-4 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">Paket Gratis • Belum Berlangganan</span>
+          <h2 className="mt-3 text-xl font-extrabold tracking-[-0.02em] text-slate-900">HPP, laba & pengeluaran tersedia di Paket Pro</h2>
+          <p className="mx-auto mt-2 max-w-[440px] text-xs leading-relaxed text-slate-500">Paket Gratis tetap bisa mencatat transaksi, mengelola produk, dan melihat riwayat. Pencatatan pengeluaran, pembelian stok, dan laba sederhana masuk ke Paket Pro.</p>
+          <div className="mx-auto mt-5 max-w-[360px] space-y-2 text-left">
+            {['Catat pengeluaran usaha', 'Catat pembelian stok dan harga beli', 'Ringkasan laba sederhana: penjualan lunas dikurangi pengeluaran'].map((item) => (
+              <div key={item} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11.5px] font-medium text-slate-700"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />{item}</div>
+            ))}
+          </div>
+          <button type="button" onClick={() => setUpgradeOpen(true)} className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#013EFB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0032CC] cursor-pointer">
+            Lihat Fitur Paket Pro
+          </button>
+        </div>
+        <UpgradeModal open={upgradeOpen} currentPlan={tenant?.plan_name || 'Gratis'} onClose={() => setUpgradeOpen(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">

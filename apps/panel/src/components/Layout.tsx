@@ -226,7 +226,9 @@ export default function Layout() {
               </span>
             </div>
             <p className={`mt-1.5 text-[11px] ${isPro ? 'text-emerald-800' : 'text-[#526082]'}`}>
-              {isPro ? '10 pengguna · laporan lengkap · ekspor CSV' : '5 pengguna · kasir, stok & absensi dasar'}
+              {isPro
+                ? 'pengguna tanpa batas · custom struk · laporan lengkap · HPP/laba'
+                : '3 pengguna · kasir, stok & absensi dasar'}
             </p>
             <p className="mt-1.5 text-xs text-[#526082] truncate">
               Outlet: <span className="font-medium text-[#0B1536]">{tenant?.outlet_name || tenant?.business_name}</span>
@@ -381,7 +383,9 @@ export default function Layout() {
                     </span>
                   </div>
                   <p className={`mt-1.5 text-[11px] leading-relaxed ${isPro ? 'text-emerald-800' : 'text-[#526082]'}`}>
-                    {isPro ? 'Paket Pro aktif: 10 pengguna, laporan lengkap, dan ekspor CSV.' : 'Paket dasar: 5 pengguna. Upgrade untuk laporan lengkap, ekspor CSV, dan 10 pengguna.'}
+                    {isPro
+                      ? 'Paket Pro aktif: pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap & ekspor CSV, HPP/laba/pengeluaran.'
+                      : 'Paket dasar: 3 pengguna. Upgrade untuk pengguna tanpa batas, custom struk, laporan lengkap, dan HPP/laba.'}
                   </p>
                   {!isPro && (
                     <button

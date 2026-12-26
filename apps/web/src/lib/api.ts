@@ -29,7 +29,7 @@ export const supabase = createClient(
   },
 );
 
-export type ErrorCode = 'LOGIN-01' | 'LOGIN-02' | 'LOGIN-03' | 'SYNC-01' | 'SYNC-02' | 'SYNC-03' | 'SYNC-04' | 'SYS-00';
+export type ErrorCode = 'LOGIN-01' | 'LOGIN-02' | 'LOGIN-03' | 'SYNC-01' | 'SYNC-02' | 'SYNC-03' | 'SYNC-04' | 'SYS-00' | 'PRO-01';
 
 export type UserError = {
   code: ErrorCode;
@@ -168,7 +168,10 @@ export function toUserError(error: unknown, what = 'Permintaan gagal'): UserErro
     return { code: 'SYS-00', what, cause: 'Pembayaran QRIS manual sedang dinonaktifkan admin Nuvora untuk usaha ini.', nextLabel: 'Gunakan pembayaran Tunai' };
   }
   if (raw.includes('BATAS_PENGGUNA_TERCAPAI')) {
-    return { code: 'SYS-00', what, cause: 'Jumlah pengguna sudah mencapai batas paket (Gratis maksimal 5, Pro maksimal 10).', nextLabel: 'Hubungi admin Nuvora untuk upgrade paket' };
+    return { code: 'SYS-00', what, cause: 'Jumlah pengguna sudah mencapai batas Paket Gratis (3 pengguna: pemilik + 2 kasir). Paket Pro tanpa batas pengguna.', nextLabel: 'Hubungi admin Nuvora untuk upgrade ke Paket Pro' };
+  }
+  if (raw.includes('FITUR_PRO_SAJA')) {
+    return { code: 'PRO-01', what, cause: 'Fitur ini hanya tersedia untuk usaha dengan Paket Pro aktif.', nextLabel: 'Hubungi admin Nuvora untuk mengaktifkan Paket Pro' };
   }
   if (raw.includes('TRANSAKSI_TIDAK_DITEMUKAN')) {
     return { code: 'SYS-00', what, cause: 'Transaksi tidak ditemukan di usaha ini, mungkin sudah dihapus.', nextLabel: 'Muat ulang lalu periksa riwayat' };

@@ -731,7 +731,7 @@ export default function App() {
                     </a>
                     <span>
                       <Check size={13} />
-                      Gratis untuk 2 pengguna. Tanpa kartu kredit.
+                      Gratis untuk 3 pengguna (pemilik + 2 kasir). Tanpa kartu kredit.
                     </span>
                   </div>
                 </Reveal>

@@ -37,10 +37,11 @@ export default function PengaturanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 5,
+    batas_pengguna: 3,
   });
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const isPro = isProPlan(packageInfo.nama_paket);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -106,7 +107,7 @@ export default function PengaturanPage() {
             outlet_name: name,
             outlet_address: outletAddress.trim(),
             outlet_phone: outletPhone,
-            receipt_info: receiptInfo.trim(),
+            receipt_info: isPro ? receiptInfo.trim() : receiptInfo,
           }),
         }
       );
@@ -132,22 +133,27 @@ export default function PengaturanPage() {
     );
   }
 
-  const isPro = isProPlan(packageInfo.nama_paket);
-  const quotaPct = Math.min(
-    100,
-    Math.round((packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100)
-  );
+  const quotaPct =
+    packageInfo.batas_pengguna == null
+      ? 0
+      : Math.min(
+          100,
+          Math.round(
+            (packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100
+          )
+        );
   const planFeatures = isPro
     ? [
-        'Hingga 10 pengguna (termasuk Pemilik)',
-        'Laporan penjualan lengkap & analitik',
-        'Ekspor CSV laporan & riwayat transaksi',
-        'Katalog melebihi batas 1.000 produk Gratis',
+        'Pengguna tanpa batas (termasuk Pemilik)',
+        'Custom struk & hapus watermark Nuvora',
+        'Laporan lengkap & ekspor CSV',
+        'HPP, laba & pengeluaran',
       ]
     : [
-        'Hingga 5 pengguna (termasuk Pemilik)',
+        'Hingga 3 pengguna (termasuk Pemilik)',
         'Kasir, produk, stok, struk & absensi',
-        'Ringkasan usaha di Panel Merchant',
+        'Watermark Nuvora di struk',
+        'Laporan ringkas',
       ];
 
   return (
@@ -295,11 +301,24 @@ export default function PengaturanPage() {
                 rows={3}
                 value={receiptInfo}
                 maxLength={500}
+                disabled={!isPro}
                 onChange={(e) => setReceiptInfo(e.target.value)}
                 placeholder="Terima kasih telah berkunjung! Wi-Fi: NuvoraGuest"
-                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12"
+                aria-describedby={!isPro ? 'receipt-info-pro-note' : undefined}
+                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] pl-10 pr-3.5 py-2.5 text-sm text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#013EFB]/12 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
+            {!isPro && (
+              <div
+                id="receipt-info-pro-note"
+                className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+              >
+                <p className="font-semibold">Informasi struk khusus Paket Pro</p>
+                <p className="mt-0.5 text-[11px] text-amber-800">
+                  Upgrade ke Paket Pro untuk mengubah catatan struk dan menghapus watermark Nuvora.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
@@ -346,7 +365,9 @@ export default function PengaturanPage() {
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="text-[#526082]">Pengguna Terpakai / Batas</span>
                 <span className="text-[#0B1536]">
-                  {packageInfo.pengguna_terpakai} / {packageInfo.batas_pengguna} Akun
+                  {packageInfo.batas_pengguna == null
+                    ? `${packageInfo.pengguna_terpakai} Akun (Tanpa batas)`
+                    : `${packageInfo.pengguna_terpakai} / ${packageInfo.batas_pengguna} Akun`}
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white">
@@ -357,8 +378,8 @@ export default function PengaturanPage() {
               </div>
               <p className="text-[11px] text-[#526082]">
                 {isPro
-                  ? 'Paket Pro aktif mendukung hingga 10 pengguna, laporan lengkap, dan ekspor CSV.'
-                  : 'Paket Gratis mendukung 5 pengguna. Upgrade ke Pro untuk 10 pengguna, laporan lengkap, dan ekspor CSV.'}
+                  ? 'Paket Pro aktif: pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap & ekspor CSV, serta HPP, laba & pengeluaran.'
+                  : 'Paket Gratis mendukung 3 pengguna. Upgrade ke Pro untuk pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap, serta HPP, laba & pengeluaran.'}
               </p>
             </div>
 

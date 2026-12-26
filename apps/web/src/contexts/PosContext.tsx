@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: Settings = {
   tax_rate: 0,
   receipt_footer: '',
   receipt_header: '',
+  receipt_logo_url: '',
   receipt_show_logo: true,
   receipt_show_address: true,
   receipt_show_phone: true,
@@ -95,6 +96,7 @@ type DbSettingsRow = {
   tax_rate?: number | string | null;
   receipt_footer?: string | null;
   receipt_header?: string | null;
+  receipt_logo_url?: string | null;
   receipt_show_logo?: boolean | null;
   receipt_show_address?: boolean | null;
   receipt_show_phone?: boolean | null;
@@ -210,6 +212,7 @@ function mapSettings(row: DbSettingsRow | null): Settings {
     tax_rate: Number(row.tax_rate ?? 0),
     receipt_footer: row.receipt_footer || '',
     receipt_header: row.receipt_header || '',
+    receipt_logo_url: row.receipt_logo_url || '',
     receipt_show_logo: row.receipt_show_logo !== false,
     receipt_show_address: row.receipt_show_address !== false,
     receipt_show_phone: row.receipt_show_phone !== false,

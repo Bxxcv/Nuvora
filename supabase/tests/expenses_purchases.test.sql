@@ -3,7 +3,8 @@ begin;
 insert into auth.users (id, email) values
   ('c1111111-1111-1111-1111-111111111111', 'owner-e4-a@test.local'),
   ('c2222222-2222-2222-2222-222222222222', 'emp-e4-a@test.local'),
-  ('c3333333-3333-3333-3333-333333333333', 'owner-e4-b@test.local')
+  ('c3333333-3333-3333-3333-333333333333', 'owner-e4-b@test.local'),
+  ('c4444444-4444-4444-4444-444444444444', 'owner-e4-free@test.local')
 on conflict (id) do nothing;
 
 set role authenticated;
@@ -12,6 +13,42 @@ select public.create_tenant('Usaha E4 A');
 select public.panel_employee_add('c2222222-2222-2222-2222-222222222222', 'password');
 select set_config('request.jwt.claim.sub', 'c3333333-3333-3333-3333-333333333333', false);
 select public.create_tenant('Usaha E4 B');
+select set_config('request.jwt.claim.sub', 'c4444444-4444-4444-4444-444444444444', false);
+select public.create_tenant('Usaha E4 Free');
+reset role;
+
+update public.tenant_admin_meta m
+set plan = 'Pro'
+from public.tenants t
+where t.id = m.tenant_id and t.name in ('Usaha E4 A', 'Usaha E4 B');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'c4444444-4444-4444-4444-444444444444', false);
+do $$
+declare
+  v_blocked boolean := false;
+begin
+  begin
+    perform public.panel_finance_overview(current_date - 7, current_date);
+    raise exception 'Finance Free tidak ditolak';
+  exception when others then
+    if sqlerrm not like '%FITUR_PRO_SAJA%' then raise; end if;
+    v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Finance Free lolos'; end if;
+
+  v_blocked := false;
+  begin
+    perform public.panel_expense_create('e4-exp-free', jsonb_build_object(
+      'category', 'lain', 'description', 'Coba gratis', 'amount', 1000
+    ));
+    raise exception 'Pengeluaran Free tidak ditolak';
+  exception when others then
+    if sqlerrm not like '%FITUR_PRO_SAJA%' then raise; end if;
+    v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Pengeluaran Free lolos'; end if;
+end $$;
 reset role;
 
 update public.settings

@@ -12,7 +12,7 @@ export interface Tenant {
   owner_name: string;
   business_name: string;
   plan_name: 'Gratis' | 'Pro';
-  user_limit: number;
+  user_limit: number | null;
   outlet_name: string;
   outlet_address: string;
   outlet_phone: string;
@@ -28,7 +28,7 @@ export interface PackageInfo {
   nama_paket: 'Gratis' | 'Pro';
   pengguna_terpakai: number;
   aktif_terpakai?: number;
-  batas_pengguna: number;
+  batas_pengguna: number | null;
 }
 
 export interface AttendanceToday {

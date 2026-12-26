@@ -156,7 +156,10 @@ export default function RingkasanPage() {
     {
       key: 'setup_employee',
       title: 'Tambah Karyawan Pertama',
-      desc: `Terpakai ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} kuota ${isPro ? 'Akun Premium' : 'Paket Gratis'} (termasuk akun Pemilik).`,
+      desc:
+        packageInfo.batas_pengguna == null
+          ? `Terpakai ${packageInfo.pengguna_terpakai} akun pada kuota Akun Premium (tanpa batas, termasuk akun Pemilik).`
+          : `Terpakai ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} kuota ${isPro ? 'Akun Premium' : 'Paket Gratis'} (termasuk akun Pemilik).`,
       done: tenant.setup_employee,
       ctaLabel: tenant.setup_employee ? 'Kelola Tim' : 'Tambah Karyawan',
       onAction: () => {
@@ -303,8 +306,8 @@ export default function RingkasanPage() {
             </div>
             <p className="mt-1 text-xs text-[#526082]">
               {isPro
-                ? 'Fitur Premium terbuka: 10 pengguna, laporan lengkap & analitik, ekspor CSV, dan katalog melebihi batas Gratis.'
-                : 'Paket dasar untuk 5 pengguna. Upgrade ke Pro untuk 10 pengguna, laporan lengkap & analitik, serta ekspor CSV.'}
+                ? 'Fitur Premium terbuka: pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap & ekspor CSV, serta HPP, laba & pengeluaran.'
+                : 'Paket dasar untuk 3 pengguna. Upgrade ke Pro untuk pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap & ekspor CSV, serta HPP, laba & pengeluaran.'}
             </p>
           </div>
         </div>

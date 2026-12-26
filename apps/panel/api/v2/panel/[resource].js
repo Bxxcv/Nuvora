@@ -161,7 +161,10 @@ function mapError(err, fallbackTitle, fallbackAction) {
     return new PanelError(503, 'LOGIN-03', 'Nuvora Sedang Dalam Pemeliharaan', 'Layanan Nuvora sedang dalam pemeliharaan sementara.', 'Coba lagi beberapa saat lagi.');
   }
   if (raw.includes('BATAS_PENGGUNA_TERCAPAI')) {
-    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis maksimal 5 pengguna dan Paket Pro maksimal 10 pengguna.', 'Hubungi admin Nuvora untuk upgrade paket atau nonaktifkan karyawan yang tidak terpakai.');
+    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis mendukung 3 pengguna (pemilik + 2 kasir). Paket Pro tanpa batas pengguna.', 'Hubungi admin Nuvora untuk upgrade ke Paket Pro atau nonaktifkan karyawan yang tidak terpakai.');
+  }
+  if (raw.includes('FITUR_PRO_SAJA')) {
+    return new PanelError(403, 'PRO-01', 'Fitur Khusus Paket Pro', 'Fitur ini hanya tersedia untuk usaha dengan Paket Pro aktif.', 'Hubungi admin Nuvora untuk mengaktifkan Paket Pro.');
   }
   if (raw.includes('EMAIL_SUDAH_TERDAFTAR')) {
     return new PanelError(409, 'EMAIL-01', 'Email Sudah Terpakai', 'Alamat email tersebut sudah terdaftar pada akun lain di Nuvora.', 'Gunakan alamat email berbeda untuk karyawan ini.');
@@ -478,15 +481,16 @@ async function handleEmployees(req, res, env) {
     }
 
     const used = Number(context.packageInfo?.pengguna_terpakai || 0);
-    const limit = Number(context.packageInfo?.batas_pengguna || 5);
+    const rawLimit = context.packageInfo?.batas_pengguna;
+    const limit = rawLimit == null ? null : Number(rawLimit);
     const planName = context.packageInfo?.nama_paket || context.tenant?.plan_name || 'Gratis';
-    if (used >= limit) {
+    if (limit !== null && Number.isFinite(limit) && used >= limit) {
       fail(
         409,
         'QUOTA-01',
         'Kuota Pengguna Paket Penuh',
-        `Paket ${planName} Anda hanya mendukung maksimal ${limit} pengguna dan saat ini sudah terpakai ${used}/${limit}.`,
-        'Hubungi admin Nuvora untuk upgrade ke paket Pro (batas 10 pengguna) atau nonaktifkan karyawan yang tidak terpakai.'
+        `Paket ${planName} Anda mendukung maksimal ${limit} pengguna dan saat ini sudah terpakai ${used}/${limit}.`,
+        'Hubungi admin Nuvora untuk upgrade ke Paket Pro (pengguna tanpa batas) atau nonaktifkan karyawan yang tidak terpakai.'
       );
     }
 
@@ -626,7 +630,7 @@ async function handleSettings(req, res, env) {
         'SYS-00',
         'Upgrade Paket Dilakukan melalui Admin Nuvora',
         'Panel Merchant belum memproses pembayaran atau perubahan paket secara langsung.',
-        'Hubungi admin Nuvora untuk mengaktifkan Paket Pro (batas 10 pengguna).'
+        'Hubungi admin Nuvora untuk mengaktifkan Paket Pro: pengguna tanpa batas, custom struk, laporan lengkap, serta HPP & pengeluaran.'
       );
     }
 
