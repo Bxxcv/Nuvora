@@ -1,5 +1,10 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,19 +12,63 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Build / cache
+dist/
+dist-ssr/
+build/
+out/
+.vite/
+.cache/
+.turbo/
+.next/
+.nuxt/
+coverage/
+*.tsbuildinfo
+.eslintcache
+.vite-source-tags.js
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# Expo / React Native generated
+.expo/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+.kotlin/
+ios/
+android/
+
+# Tests
+coverage/
+test-results/
+playwright-report/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+*.pem
+*.key
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Local platform files
+.vercel/
+.supabase/
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.vite-source-tags.js
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+
+# Folder desain lokal (bukan source aplikasi)
+/Desain app absensi/
