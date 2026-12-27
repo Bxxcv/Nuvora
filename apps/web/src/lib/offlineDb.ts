@@ -1,6 +1,6 @@
 // IndexedDB bawaan (tanpa dependency): catalog, settings, session, outbox.
 // Antrean offline terkirim satu per satu; sukses baru dihapus, gagal jaringan tetap lokal.
-
+import type { SalePayload } from './types';
 export type OutboxRow = {
   id: string;
   user_id: string;
@@ -120,6 +120,40 @@ export async function nextInvoiceNo(deviceCode: string): Promise<string> {
 
 export async function enqueueOutbox(row: OutboxRow): Promise<void> {
   await tx('outbox', 'readwrite', (s) => s.put(row));
+}
+
+export async function saveSaleToOutbox({
+  user_id,
+  tenant_id,
+  device_id,
+  payload,
+}: {
+  user_id: string;
+  tenant_id: string;
+  device_id: string;
+  payload: SalePayload;
+}): Promise<string> {
+  const invoiceNo = await nextInvoiceNo(device_id);
+  const now = new Date().toISOString();
+  const row: OutboxRow = {
+    id: randomId(),
+    user_id,
+    tenant_id,
+    invoice_no: invoiceNo,
+    occurred_at: payload.occurred_at || now,
+    payload: {
+      ...payload,
+      device_id,
+      invoice_no: payload.invoice_no || invoiceNo,
+    },
+    status: 'pending',
+    attempts: 0,
+    last_error: '',
+    next_retry_at: 0,
+    created_at: now,
+  };
+  await enqueueOutbox(row);
+  return row.id;
 }
 
 export async function listOutbox(userId?: string): Promise<OutboxRow[]> {

@@ -5,11 +5,11 @@ import type { Session } from '@supabase/supabase-js';
 import { AppError, configurationError, isSupabaseConfigured, supabase, toUserError } from '../lib/api';
 import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
-import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
+import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
 import {
   countOutbox, deleteLocalHeld, deleteOutbox, enqueueOutbox, getOrCreateDevice, getSetting,
   listLocalHeld, listOutbox, loadCatalog, makeLocalHeldId, nextInvoiceNo, saveCatalog,
-  saveLocalHeld, setSetting, updateOutbox,
+  saveLocalHeld, saveSaleToOutbox, setSetting, updateOutbox,
 } from '../lib/offlineDb';
 import type { LocalHeld, OutboxRow } from '../lib/offlineDb';
 
@@ -24,27 +24,7 @@ export type ToastItem = {
   onNext?: () => void;
 };
 
-export type SalePayloadItem = {
-  product_id: number;
-  qty: number;
-  price?: number;
-  discount_type?: 'percent' | 'nominal';
-  discount_percent?: number;
-  discount_nominal?: number;
-};
 
-export type SalePayload = {
-  customer_name: string;
-  items: SalePayloadItem[];
-  payment_method: PaymentMethod;
-  cash_received: number;
-  customer_id?: number;
-  invoice_no?: string;
-  occurred_at?: string;
-  device_id?: string;
-  tax_rate?: number;
-  meta?: Record<string, unknown>;
-};
 
 export type HeldOrderPayload = Omit<SalePayload, 'cash_received'> & { table_label?: string };
 
@@ -736,18 +716,100 @@ export function PosProvider({ children }: { children: ReactNode }) {
 
   const createSale = useCallback(async (idempotencyKey: string, payload: SalePayload) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
-    if (!isSupabaseConfigured) {
-      throw new AppError(configurationError('Transaksi gagal disimpan'));
-    }
-    const { data, error: rpcError } = await supabase.rpc('create_sale_v2', {
-      idempotency_key: idempotencyKey,
+
+    // 1. Tulis ke outbox dulu (wajib menurut spec offline)
+    const device = await getOrCreateDevice();
+    const outboxId = await saveSaleToOutbox({
+      user_id: profile.user_id,
+      tenant_id: profile.tenant_id,
+      device_id: device.deviceId,
       payload,
     });
-    if (rpcError) throw new AppError(toUserError(rpcError, 'Transaksi gagal disimpan'));
-    const created = mapTransaction(data as DbTransactionRow);
-    await refresh(true);
-    return created;
-  }, [profile, refresh]);
+
+    // 2. Jika offline, simpan lokal dan kembalikan dummy transaction
+    if (!navigator.onLine) {
+      showToast({
+        type: 'info',
+        title: 'Transaksi tersimpan di perangkat',
+        message: 'Data akan dikirim ke server saat koneksi pulih.',
+      });
+      // Dummy transaction dengan status offline
+      const dummyTransaction: Transaction = {
+        id: 0,
+        invoice: payload.invoice_no || `TRX-LOCAL-${Date.now()}`,
+        customer_name: payload.customer_name,
+        items: payload.items.map((item) => ({
+          product_id: item.product_id,
+          name: '',
+          price: item.price || 0,
+          qty: item.qty,
+          image: '',
+          category: '',
+          discount_type: item.discount_type,
+          discount_percent: item.discount_percent || 0,
+          discount_nominal: item.discount_nominal || 0,
+          discount: 0,
+          total: 0,
+        })),
+        subtotal: 0,
+        discount: 0,
+        tax: 0,
+        total: 0,
+        payment_method: payload.payment_method,
+        payment_status: payload.payment_method === 'QRIS' ? 'menunggu' : 'lunas',
+        status: 'Tersimpan di perangkat',
+        cash_received: payload.cash_received,
+        change_amount: 0,
+        trx_date: new Date().toISOString().slice(0, 10),
+        trx_time: new Date().toLocaleTimeString('id-ID'),
+        stock_flag: false,
+        idempotency_key: idempotencyKey,
+        verified_at: null,
+        verified_by: null,
+        created_at: new Date().toISOString(),
+      };
+      return dummyTransaction;
+    }
+
+    // 3. Online: kirim ke server via sync endpoint
+    const syncUrl = '/api/v2/sync';
+    try {
+      const response = await fetch(syncUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await supabase.auth.getSession().then(({ data }) => data.session?.access_token || '')}`,
+        },
+        body: JSON.stringify({
+          operation: 'sale.create',
+          idempotency_key: idempotencyKey,
+          payload,
+        }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || `HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+      if (!result.ok || !result.sale) {
+        throw new Error('Respons server tidak valid');
+      }
+
+      // Sukses: hapus outbox, refresh, return hasil
+      await deleteOutbox(outboxId);
+      await refresh(true);
+
+      const created = mapTransaction(result.sale as DbTransactionRow);
+      return created;
+    } catch (err) {
+      // Gagal kirim: hapus outbox dan throw error
+      await deleteOutbox(outboxId).catch(() => undefined);
+      const apiError = toUserError(err, 'Transaksi gagal disimpan');
+      throw new AppError(apiError);
+    }
+  }, [profile, refresh, showToast]);
 
   const verifyQrisPayment = useCallback(async (transactionId: number, idempotencyKey: string) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
