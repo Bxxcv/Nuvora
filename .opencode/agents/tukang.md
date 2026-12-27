@@ -1,7 +1,7 @@
 ---
 description: Mengerjakan SATU tugas kode atau UI yang sudah jelas, hanya pada file yang disebut.
 mode: subagent
-model: 9router/Acode
+model: opencode/muse-ember-1.1-free
 permissions:
   - { action: edit, resource: "src/*", effect: deny }
   - { action: edit, resource: "api/*", effect: deny }
@@ -18,6 +18,9 @@ permissions:
   - { action: shell, resource: "git diff *", effect: allow }
   - { action: shell, resource: "npm --prefix apps/* run build", effect: allow }
   - { action: shell, resource: "npm --prefix apps/* run lint", effect: allow }
+  - { action: shell, resource: "pnpm build", effect: allow }
+  - { action: shell, resource: "pnpm exec playwright *", effect: allow }
+  - { action: shell, resource: "pnpm --prefix apps/* run build", effect: allow }
   - { action: shell, resource: "git push *", effect: deny }
   - { action: subagent, resource: "*", effect: deny }
 ---

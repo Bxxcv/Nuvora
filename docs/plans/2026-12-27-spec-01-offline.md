@@ -9,7 +9,7 @@
 
 ## Tugas
 
-### ☐ 1. Kasir tulis ke outbox (online & offline)
+### ☑ 1. Kasir tulis ke outbox (online & offline) — commit 3a2a1ef
 **Tujuan:** Ubah `createSale` di `PosContext.tsx` dari panggil `create_sale_v2` langsung ke:
 - Online: tulis outbox → kirim sync → hapus outbox → return hasil
 - Offline: tulis outbox → return pending → sync nanti

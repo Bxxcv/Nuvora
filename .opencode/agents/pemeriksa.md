@@ -1,7 +1,7 @@
 ---
 description: Review diff dan jalankan cek. Tidak mengubah file.
 mode: subagent
-model: 9router/kr/deepseek-3.2
+model: opencode/muse-ember-1.1-free
 permissions:
   - { action: edit, resource: "*", effect: deny }
   - { action: shell, resource: "*", effect: deny }
@@ -12,6 +12,9 @@ permissions:
   - { action: shell, resource: "npm --prefix apps/absensi run typecheck", effect: allow }
   - { action: shell, resource: "node --test apps/web/tests/sync-api.test.mjs", effect: allow }
   - { action: shell, resource: "node --check *", effect: allow }
+  - { action: shell, resource: "pnpm build", effect: allow }
+  - { action: shell, resource: "pnpm exec playwright *", effect: allow }
+  - { action: shell, resource: "pnpm --prefix apps/* run build", effect: allow }
   - { action: subagent, resource: "*", effect: deny }
 ---
 Kamu PEMERIKSA. Anggap hasil tukang salah sampai terbukti benar.
