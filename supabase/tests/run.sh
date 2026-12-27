@@ -43,5 +43,21 @@ for migration in "$ROOT"/supabase/migrations/*.sql; do
   docker exec -i "$CID" psql -U postgres -d nuvora_test -v ON_ERROR_STOP=1 < "$migration"
 done
 
-docker exec -i "$CID" psql -U postgres -d nuvora_test -v ON_ERROR_STOP=1 \
-  < "$ROOT/supabase/tests/mvp_pwa.test.sql"
+docker exec "$CID" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  -c "UPDATE pg_database SET datistemplate = true WHERE datname = 'nuvora_test'"
+
+status=0
+for test in "$ROOT"/supabase/tests/*.test.sql; do
+  db="test_$(basename "$test" .test.sql)"
+  echo "=== RUN $test"
+  docker exec "$CID" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "CREATE DATABASE $db TEMPLATE nuvora_test"
+  if ! docker exec -i "$CID" psql -U postgres -d "$db" -v ON_ERROR_STOP=1 < "$test"; then
+    echo "FAIL: $test"
+    status=1
+  fi
+  docker exec "$CID" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "DROP DATABASE $db"
+done
+
+exit "$status"

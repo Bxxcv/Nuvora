@@ -5,6 +5,9 @@ insert into auth.users (id, email) values
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'emp-panel-1@test.local'),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'emp-panel-2@test.local'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'emp-panel-3@test.local'),
+  ('66666666-6666-6666-6666-666666666666', 'emp-panel-4@test.local'),
+  ('77777777-7777-7777-7777-777777777777', 'emp-panel-5@test.local'),
+  ('88888888-8888-8888-8888-888888888888', 'emp-panel-6@test.local'),
   ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'owner-other@test.local')
 on conflict (id) do nothing;
 
@@ -15,8 +18,8 @@ select set_config('test.panel_tenant', :'panel_tenant', false);
 
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'business_name') = 'Usaha Panel Test' then 1 else 0 end) as assert_panel_context_name;
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'plan_name') = 'Gratis' then 1 else 0 end) as assert_panel_plan;
-select 1 / (case when (public.panel_context() -> 'tenant' ->> 'user_limit')::int = 3 then 1 else 0 end) as assert_free_tenant_limit;
-select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'batas_pengguna')::int = 3 then 1 else 0 end) as assert_free_package_limit;
+select 1 / (case when (public.panel_context() -> 'tenant' ->> 'user_limit')::int = 6 then 1 else 0 end) as assert_free_tenant_limit;
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'batas_pengguna')::int = 6 then 1 else 0 end) as assert_free_package_limit;
 select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 1 then 1 else 0 end) as assert_owner_counted;
 select 1 / (case when (select email from public.profiles where user_id = auth.uid()) = 'owner-panel@test.local' then 1 else 0 end) as assert_profile_email_backfill;
 
@@ -25,13 +28,16 @@ select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_ter
 select 1 / (case when (public.panel_employees_list() -> 'employees') is not null then 1 else 0 end) as assert_employee_list;
 
 select public.panel_employee_add('cccccccc-cccc-cccc-cccc-cccccccccccc', 'password') as second_employee \gset
-select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 3 then 1 else 0 end) as assert_free_quota_full;
+select public.panel_employee_add('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'password') as third_employee \gset
+select public.panel_employee_add('66666666-6666-6666-6666-666666666666', 'password') as fourth_employee \gset
+select public.panel_employee_add('77777777-7777-7777-7777-777777777777', 'password') as fifth_employee \gset
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 6 then 1 else 0 end) as assert_free_quota_full;
 
 do $$
 begin
   begin
-    perform public.panel_employee_add('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'password');
-    raise exception 'Kuota tidak menolak karyawan keempat';
+    perform public.panel_employee_add('88888888-8888-8888-8888-888888888888', 'password');
+    raise exception 'Kuota tidak menolak karyawan keenam';
   exception when others then
     if sqlerrm not like '%BATAS_PENGGUNA_TERCAPAI%' then
       raise;
@@ -165,8 +171,8 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
 select 1 / (case when (public.panel_context() -> 'tenant' -> 'user_limit') = 'null'::jsonb then 1 else 0 end) as assert_pro_tenant_unlimited;
 select 1 / (case when (public.panel_context() -> 'packageInfo' -> 'batas_pengguna') = 'null'::jsonb then 1 else 0 end) as assert_pro_package_unlimited;
-select public.panel_employee_add('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'password') as pro_fourth_employee \gset
-select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 4 then 1 else 0 end) as assert_pro_unlimited_user_added;
+select public.panel_employee_add('88888888-8888-8888-8888-888888888888', 'password') as pro_sixth_employee \gset
+select 1 / (case when (public.panel_context() -> 'packageInfo' ->> 'pengguna_terpakai')::int = 7 then 1 else 0 end) as assert_pro_unlimited_user_added;
 
 select public.panel_settings_update('Outlet Panel', 'Jl. Panel No. 1', '08123456789', 'Terima kasih Pro') as pro_settings_ctx \gset
 select 1 / (case when (public.panel_context() -> 'tenant' ->> 'receipt_info') = 'Terima kasih Pro' then 1 else 0 end) as assert_pro_receipt_saved;

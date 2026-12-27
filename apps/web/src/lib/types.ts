@@ -64,6 +64,7 @@ export type Transaction = {
 export type HeldOrder = {
   id: number;
   customer_name: string;
+  table_label?: string;
   items: TxItem[];
   subtotal: number;
   discount: number;
@@ -116,7 +117,7 @@ export type DailySale = {
   trx_count: number;
 };
 
-export type PaymentMethod = 'Tunai' | 'QRIS';
+export type PaymentMethod = 'Tunai' | 'QRIS' | 'Kasbon';
 export type Connection = 'online' | 'offline';
 
 export type AccessReason =

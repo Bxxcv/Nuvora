@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
 const RPC_NAME = 'create_sale_v2';
+const RPC_NAME_OFFLINE = 'create_sale_v3';
 
 class SyncError extends Error {
   constructor(status, code, title, message, action) {
@@ -144,7 +145,7 @@ const VALIDATION_ERRORS = {
   },
   BATAS_PENGGUNA_TERCAPAI: {
     title: 'Batas Pengguna Paket Tercapai',
-    message: 'Paket Gratis mendukung 3 pengguna (pemilik + 2 kasir). Paket Pro tanpa batas pengguna.',
+    message: 'Paket Gratis mendukung 6 akun aktif (pemilik + 5 karyawan). Karyawan nonaktif tidak dihitung. Paket Pro tanpa batas pengguna.',
     action: 'Hubungi admin Nuvora untuk upgrade ke Paket Pro.',
   },
   FITUR_PRO_SAJA: {
@@ -387,7 +388,10 @@ export function createSyncHandler(options = {}) {
       }
 
       const client = makeUserClient(env, token);
-      const { data, error } = await client.rpc(RPC_NAME, {
+      const rpcName = body.payload.payment_method === 'Kasbon'
+        ? 'create_kasbon_sale'
+        : (body.payload.occurred_at || body.payload.invoice_no ? RPC_NAME_OFFLINE : RPC_NAME);
+      const { data, error } = await client.rpc(rpcName, {
         idempotency_key: idempotencyKey,
         payload: body.payload,
       });

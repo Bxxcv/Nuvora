@@ -6,6 +6,12 @@ import { AppError, configurationError, isSupabaseConfigured, supabase, toUserErr
 import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
 import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, Settings, Transaction, TxItem } from '../lib/types';
+import {
+  countOutbox, deleteLocalHeld, deleteOutbox, enqueueOutbox, getOrCreateDevice, getSetting,
+  listLocalHeld, listOutbox, loadCatalog, makeLocalHeldId, nextInvoiceNo, saveCatalog,
+  saveLocalHeld, setSetting, updateOutbox,
+} from '../lib/offlineDb';
+import type { LocalHeld, OutboxRow } from '../lib/offlineDb';
 
 export type ToastItem = {
   id: number;
@@ -18,14 +24,29 @@ export type ToastItem = {
   onNext?: () => void;
 };
 
-export type SalePayload = {
-  customer_name: string;
-  items: { product_id: number; qty: number }[];
-  payment_method: PaymentMethod;
-  cash_received: number;
+export type SalePayloadItem = {
+  product_id: number;
+  qty: number;
+  price?: number;
+  discount_type?: 'percent' | 'nominal';
+  discount_percent?: number;
+  discount_nominal?: number;
 };
 
-export type HeldOrderPayload = Omit<SalePayload, 'cash_received'>;
+export type SalePayload = {
+  customer_name: string;
+  items: SalePayloadItem[];
+  payment_method: PaymentMethod;
+  cash_received: number;
+  customer_id?: number;
+  invoice_no?: string;
+  occurred_at?: string;
+  device_id?: string;
+  tax_rate?: number;
+  meta?: Record<string, unknown>;
+};
+
+export type HeldOrderPayload = Omit<SalePayload, 'cash_received'> & { table_label?: string };
 
 const DEFAULT_SETTINGS: Settings = {
   id: 1,
@@ -121,6 +142,7 @@ type DbTransactionRow = {
   id: number | string;
   invoice?: string | null;
   customer_name?: string | null;
+  table_label?: string | null;
   items?: unknown;
   subtotal?: number | string | null;
   discount?: number | string | null;
@@ -190,6 +212,7 @@ function mapHeldOrder(row: DbTransactionRow): HeldOrder {
   return {
     id: Number(row.id),
     customer_name: String(row.customer_name ?? 'Pelanggan Umum'),
+    table_label: row.table_label ?? undefined,
     items: mapTxItems(row.items),
     subtotal: Number(row.subtotal ?? 0),
     discount: Number(row.discount ?? 0),
@@ -285,6 +308,9 @@ type PosValue = {
   showError: (what: string, error: unknown, onNext?: () => void) => void;
   dismissToast: (id: number) => void;
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
+  queueCount: number;
+  flushOutbox: () => Promise<void>;
+  localHeldOrders: HeldOrder[];
   createSale: (idempotencyKey: string, payload: SalePayload) => Promise<Transaction>;
   verifyQrisPayment: (transactionId: number, idempotencyKey: string) => Promise<Transaction>;
   holdOrder: (idempotencyKey: string, payload: HeldOrderPayload) => Promise<HeldOrder>;
@@ -319,6 +345,9 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [cashReceived, setCashReceived] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lastTransaction, setLastTransaction] = useState<Transaction | null>(null);
+  const [queueCount, setQueueCount] = useState(0);
+  const [localHeldRaw, setLocalHeldRaw] = useState<LocalHeld[]>([]);
+  const flushingRef = useRef(false);
   const toastId = useRef(0);
 
   const loadProfile = useCallback(async () => {
@@ -555,7 +584,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       setCategories(categories);
       const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
 
-      setProducts(((prodRes.data ?? []) as DbProductRow[]).map((p) => {
+      const mappedProducts = ((prodRes.data ?? []) as DbProductRow[]).map((p) => {
         const categoryId = p.category_id == null ? null : Number(p.category_id);
         return {
           id: Number(p.id),
@@ -572,7 +601,9 @@ export function PosProvider({ children }: { children: ReactNode }) {
           unit: String(p.unit ?? 'pcs'),
           created_at: p.created_at ?? undefined,
         };
-      }));
+      });
+      setProducts(mappedProducts);
+      void saveCatalog(mappedProducts);
 
       setTransactions(((txRes.data ?? []) as DbTransactionRow[]).map(mapTransaction));
       setHeldOrders(((heldRes.data ?? []) as DbTransactionRow[]).map(mapHeldOrder));
@@ -586,10 +617,22 @@ export function PosProvider({ children }: { children: ReactNode }) {
         tier: String(c.tier ?? 'Reguler'),
         joined_at: c.joined_at ?? undefined,
       })));
-      setSettings(mapSettings(setRes.data as DbSettingsRow | null));
+      const mappedSettings = mapSettings(setRes.data as DbSettingsRow | null);
+      setSettings(mappedSettings);
+      void setSetting('catalog:settings', mappedSettings).catch(() => undefined);
       setError(null);
     } catch (err) {
-      setError(toUserError(err, 'Gagal memuat data'));
+      const cached = await loadCatalog<Product>('catalog:products').catch(() => null);
+      if (cached && cached.length > 0) {
+        setProducts(cached);
+        const names = [...new Set(cached.map((p) => p.category).filter(Boolean))];
+        setCategories(names.map((name, i) => ({ id: i + 1, name, color: '', icon: '' })));
+        const cachedSettings = await getSetting<Settings>('catalog:settings').catch(() => null);
+        if (cachedSettings) setSettings(cachedSettings);
+        setError(null);
+      } else {
+        setError(toUserError(err, 'Gagal memuat data'));
+      }
     } finally {
       if (!silent) setLoading(false);
     }
