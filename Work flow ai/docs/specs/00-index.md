@@ -1,7 +1,8 @@
 # Nuvora v1: indeks spec (disetujui 27 Des 2026)
 
-Folder ini berlaku di atas `docs/PRD.md` dan `docs/FITUR.md` bila bertentangan. PRD belum ditulis ulang.
-Status: rancangan dari pembacaan kode, belum diimplementasi dan belum diuji.
+> **ARSIP — SALINAN LAMA, BUKAN SPEC AKTIF.** Gunakan [`../../../docs/specs/00-index.md`](../../../docs/specs/00-index.md) dan spec terkait di `../../../docs/specs/` untuk aturan aktif.
+
+Folder ini adalah snapshot lama; klaim dan aturan di bawah belum diselaraskan dengan kode terbaru.
 
 ## Paket
 | | Free | Pro (Rp399.000/tahun) |

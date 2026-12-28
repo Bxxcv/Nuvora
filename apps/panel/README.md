@@ -1,8 +1,8 @@
 # Nuvora Panel Merchant
 
-Panel Merchant untuk Pemilik usaha: login/daftar, Ringkasan, Karyawan & Izin, Pengaturan/Outlet, paket & kuota. Satu akun dan tenant dengan POS/Absensi Nuvora. Spesifikasi UI ada di `docs/UI-PANEL-MERCHANT.md`.
+Panel Merchant untuk Pemilik usaha. Implementasi aktif ada di source `apps/panel`; `docs/UI-PANEL-MERCHANT.md` adalah catatan desain bertanggal, bukan kontrak perilaku terkini.
 
-Status: batch 1 tersambung ke Supabase Nuvora lewat API server `/api/v2/panel/*` (anon key + JWT user, RPC/RLS). Modul Absensi (`apps/absensi`, H1–H3) sudah tersedia sehingga kartu kehadiran memakai data nyata jadwal/check-in (`attendance_available=true`); upgrade paket dilakukan melalui admin Nuvora.
+Panel memakai API server `/api/v2/panel/*` (anon key + JWT user, RPC/RLS). Periksa route dan komponen aktual sebelum mengasumsikan fitur/status; kuota Free yang tertulis di UI/API masih berbeda dari migration lokal terbaru (lihat `STATUS.md`).
 
 ## Menjalankan
 

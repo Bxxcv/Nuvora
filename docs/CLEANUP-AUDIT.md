@@ -1,19 +1,25 @@
 # Audit bersih-bersih (28 Des 2026)
 
-Audit lokal untuk Batch 6. Acuan: isi repo, konfigurasi app, dan `docs/specs/`; bukan asumsi dari PRD. Tidak ada source code atau migration diubah dan tidak ada file/folder dihapus.
+Audit lokal untuk Batch 6. Acuan: isi repo, konfigurasi app, dan `docs/specs/`; bukan asumsi dari PRD. Source code dan migration tidak diubah. Setelah persetujuan pemilik, tujuh WebM, 88 PNG tak tertaut, dan tujuh salinan spec duplikat dihapus.
 
 ## Kandidat folder
 
 | Path | Temuan dan bukti | Keputusan |
 |---|---|---|
-| `reports/` | 127 file terlacak, sekitar 99 MB. Gambar dipakai README (`README.md:20-24`) dan laporan audit dirujuk di `README.md:105`. | Bukan sampah yang terbukti; jangan hapus. |
-| `Work flow ai/` | 12 file terlacak, sekitar 72 KB. `Work flow ai/docs/specs/` identik dengan `docs/specs/`, tetapi tiga definisi agent berbeda dari `.opencode/agents/` di root. Tidak ada rujukan dari aplikasi/deploy; ketiadaan rujukan tidak membuktikan folder aman dihapus. | Kandidat duplikat; tunggu konfirmasi pemilik sebelum menghapus. |
+| `reports/` | Sebelum penghapusan: 127 file terlacak, sekitar 99 MB. `reports/artifacts/` memiliki 112 PNG (14,96 MB), 7 WebM (88,37 MB), 3 JSON, dan 1 Markdown. Ada 24 PNG yang dirujuk Markdown (4 oleh README, sisanya oleh laporan E2E); 88 PNG lain (11.599.235 byte) tidak dirujuk berdasarkan path maupun nama file. Pencarian rujukan di file non-Markdown juga nihil. Setelah penghapusan 7 WebM dan 88 PNG, folder sekitar 3,4 MB. | Tujuh WebM dan 88 PNG tanpa rujukan dihapus setelah persetujuan pemilik; ringkasan hasil, 24 screenshot yang dirujuk, dan JSON tetap ada. |
+| `Work flow ai/` | Sebelum cleanup: 12 file sekitar 72 KB. Tujuh spec duplikat sudah dihapus setelah persetujuan pemilik. Tersisa 5 file (instruksi arsip, index arsip, dan 3 definisi agent yang berbeda dari `.opencode/agents/` di root); tidak ada rujukan dari aplikasi/deploy. | Spec duplikat dihapus. File unik tetap ditandai arsip; belum dihapus karena belum ada persetujuan. |
 | `src/` | 29 file terlacak. Root `package.json:6-10` menyediakan build Vite; root `vite.config.ts` dan `vercel.json:1-3` masih ada. | Implementasi root terpisah; belum terbukti tidak dipakai. Jangan hapus. |
 | `api/` | 8 handler terlacak, termasuk `api/db-client.js` dan endpoint produk/transaksi. Root `vercel.json` masih ada dan konfigurasi dashboard Vercel tidak diperiksa. | Belum terbukti tidak dipakai; jangan hapus. |
 | `setup/`, `scratch/` | Tidak ditemukan sebagai folder atau path terlacak di checkout ini. | `NOT_FOUND`; tidak ada yang bisa dibersihkan. |
 | `UI UX Dashboard panel/`, `Desain landing page/`, `Desain app absensi/` | Tidak ditemukan di checkout; rujukan lama ke folder-folder ini di README/STATUS dihapus. | Jangan membuat atau menghapus path yang tidak ada. |
 
-`Work flow ai/` dan root `src/`/`api/` tidak dihapus. Khusus root, konfigurasi build dan Vercel masih ada; sebelum keputusan penghapusan perlu memeriksa Root Directory project di dashboard Vercel. Tidak ada perubahan pada folder `reports/` karena berisi bukti yang masih dirujuk.
+`Work flow ai/` dan root `src/`/`api/` tidak dihapus. Khusus root, konfigurasi build dan Vercel masih ada; sebelum keputusan penghapusan perlu memeriksa Root Directory project di dashboard Vercel. Sebagian artefak `reports/` tetap menjadi bukti historis dan ada yang ditampilkan README; hanya media yang tidak dirujuk dihapus.
+
+## Dokumen historis dan kandidat
+
+Dokumen acuan yang dipertahankan: `AGENTS.md`, `STATUS.md`, `docs/specs/`, `docs/BACKLOG.md`, dan panduan app aktif. Dokumen PRD/FITUR, audit lama, rencana, prompt, dan desain bertanggal sudah diberi label historis pada entry point terkait, tetapi tidak dihapus.
+
+`Work flow ai/` sebelumnya memuat tujuh spec duplikat identik; salinan tersebut sudah dihapus dengan persetujuan. Tiga definisi agent unik serta instruksi/index yang ditandai arsip dipertahankan. Arsip Markdown lama lainnya juga belum dihapus karena beberapa masih saling merujuk atau menyimpan catatan keputusan/evidence.
 
 ## Konfigurasi deploy yang ada di repo
 

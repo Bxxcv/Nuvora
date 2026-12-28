@@ -1,7 +1,6 @@
 # Nuvora v1: indeks spec (disetujui 27 Des 2026)
 
-Folder ini berlaku di atas `docs/PRD.md` dan `docs/FITUR.md` bila bertentangan. PRD belum ditulis ulang.
-Status: rancangan dari pembacaan kode, belum diimplementasi dan belum diuji.
+Folder ini adalah acuan aturan produk aktif. Dokumen lama dan kode implementasi tidak otomatis mengikuti spec; cek `STATUS.md`, source, dan bukti tes sebelum menyebut sesuatu sudah dibuat atau lulus.
 
 ## Paket
 | | Free | Pro (Rp399.000/tahun) |
@@ -15,12 +14,12 @@ Status: rancangan dari pembacaan kode, belum diimplementasi dan belum diuji.
 | Absensi | check-in/out, jadwal, riwayat, filter tanggal | rekap, gaji, slip |
 | Laporan | harian | lengkap, CSV, Rapor Tutup Toko |
 
-- Karyawan nonaktif tidak dihitung; mengaktifkan kembali dicek batasnya. (Kode sekarang menghitung semua profil dan membatasi 3: harus diubah.)
+- Karyawan nonaktif tidak dihitung; mengaktifkan kembali dicek batasnya. Migration lokal terbaru menetapkan 6 akun aktif total, tetapi teks UI/API masih menyebut 3; lihat `STATUS.md`. Penerapan migration remote belum diverifikasi.
 - Turun ke Free: pemilik memilih 5 karyawan dan 20 diskon yang tetap aktif. Data tidak dihapus.
 - Semua batas ditegakkan di server, bukan hanya UI.
 
 ## Urutan bangun
-0. Semua test SQL jalan (`supabase/tests/run.sh` sekarang hanya menjalankan `mvp_pwa.test.sql`)
+0. Jalankan seluruh test SQL yang ada (`supabase/tests/run.sh` saat ini mengiterasi semua `supabase/tests/*.test.sql`)
 1. 01-offline  2. 02-role-pin  3. Batas paket di atas  4. 03-shift-kas
 5. 04-bahan-baku  6. 05-kasbon  7. 06-gaji  8. 07-rapor-pesanan-printer-diskon
 

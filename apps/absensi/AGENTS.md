@@ -10,24 +10,18 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npm run start
+npm run web
+npm run typecheck
+npm run build:web
 ```
 
-Run lint and typecheck before declaring any task done.
+These scripts are defined in this app's `package.json`. There is no `lint` script there; do not report lint as run unless a real local command is configured. Check installed Expo version before using Expo APIs and consult matching versioned docs.
 
-## Navigation & Routing
+## Navigation
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+The current app uses React Navigation in `App.tsx` (`NavigationContainer` and bottom tabs); screens are in `screens/`. Follow that pattern. Expo Router is not listed as a dependency and must not be introduced as an assumed convention.
 
 ## Building with EAS
 

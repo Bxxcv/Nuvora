@@ -1,6 +1,6 @@
-# Daftar fitur Nuvora (status 21 Des 2026)
+# Daftar fitur Nuvora — snapshot historis 21 Des 2026
 
-Fase: MVP = M1-M3, M4, M5/F2 sesuai PRD §13. Status di bawah adalah status implementasi per 21 Des 2026, bukan klaim lolos kriteria sampai ada bukti E2E/CI. Artefak: **ADA** = tersedia di kode dan build lulus; **SEBAGIAN** = sebagian jalur sudah ada; **BELUM** = belum ada. Bukti build: `npm --prefix apps/web run build`, `npm --prefix apps/admin run build`, `npm --prefix apps/landing run build`, `npm --prefix apps/panel run build` (20 Des 2026), serta `npm --prefix apps/absensi run build:web` exit 0 (21 Des 2026).
+Dokumen ini merekam status fitur pada 21 Des 2026 dan belum diperbarui mengikuti perubahan kode setelah tanggal itu. Jangan gunakan sebagai status implementasi sekarang; cek `STATUS.md`, source app, dan `docs/specs/` untuk aturan yang berlaku.
 
 ## Akun, login, role
 | ID | Fitur | Fase | Lolos jika | Status 20 Des 2026 |

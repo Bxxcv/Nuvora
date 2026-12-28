@@ -1,6 +1,6 @@
 # Aturan agent: Nuvora
 
-Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan terbaru: `docs/specs/00-index.md` dan spec terkait; bila berbeda, spec menang atas `docs/PRD.md`/`docs/FITUR.md`. Cocokkan status dengan kode dan bukti bertanggal di `STATUS.md`; jangan menganggap spesifikasi sebagai implementasi.
+Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan aturan produk aktif: `docs/specs/00-index.md` dan spec terkait. `docs/PRD.md`/`docs/FITUR.md` adalah snapshot historis, bukan sumber status atau aturan aktif. Cocokkan status dengan kode dan bukti bertanggal di `STATUS.md`; jangan menganggap spesifikasi sebagai implementasi.
 
 ## Cara kerja
 - Jawaban singkat, kalimat pertama = hasil. Bahasa Indonesia santai-profesional, istilah teknis tetap Inggris. Tanpa basa-basi.
@@ -28,8 +28,11 @@ Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. A
 ## Kode error dan bahasa
 Setiap error ke pengguna: apa yang gagal, penyebab sehari-hari, tombol langkah berikut, kode. Kode baku: LOGIN-01 salah PIN/password, LOGIN-02 terkunci sementara (5 salah, 5 menit), LOGIN-03 sesi ditutup karena login di perangkat lain, SYS-00 tak dikenal, SYNC-01 koneksi/timeout ke server gagal (antrean tetap lokal), SYNC-02 konflik server (data tetap lokal; perlu diperiksa pemilik), SYNC-03 respons server tidak valid/HTTP error (antrean tetap lokal), SYNC-04 alamat server ditolak. Dilarang pesan "Terjadi kesalahan" tanpa penjelasan. Istilah UI: "uang di laci" (kas shift), "barang hampir habis" (stok minimum).
 
-## Struktur repo (target; jangan pindah file sebelum audit M0)
-apps/{pos,absensi,panel,admin,landing,toko}, packages/{shared,ui}, supabase/, docs/.
+## Struktur repo aktual
+- Workspace aplikasi: `apps/web`, `apps/absensi`, `apps/panel`, `apps/admin`, `apps/landing`; backend SQL ada di `supabase/`.
+- Root `src/` dan `api/` adalah implementasi POS terpisah yang masih punya konfigurasi build/Vercel; jangan hapus atau pindahkan tanpa audit deployment.
+- Struktur target lama seperti `apps/pos`, `apps/toko`, dan `packages/` belum ada di checkout ini. Jangan membuat atau memindahkan struktur hanya berdasarkan dokumen lama.
+- Untuk tugas app, baca `AGENTS.md` app terkait dan cocokkan dengan entry point serta package scripts saat ini.
 
 ## Laporan akhir (maks 6 baris)
 Hasil / Berubah / Bukti / Risiko-dilewati / Butuh keputusan / Langkah berikut.

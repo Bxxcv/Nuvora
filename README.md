@@ -1,7 +1,7 @@
 # Nuvora
 
 POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid.
-Acuan produk terbaru: `docs/specs/00-index.md` dan file spec terkait; `STATUS.md` mencatat implementasi dan bukti. `docs/PRD.md` dan `docs/FITUR.md` tetap tersedia sebagai dokumen pelengkap; jika berbeda, spec terbaru yang berlaku.
+Acuan aturan produk aktif: `docs/specs/00-index.md` dan spec terkait. `STATUS.md` adalah snapshot implementasi bertanggal; verifikasi klaim penting ke source dan tes. `docs/PRD.md` dan `docs/FITUR.md` adalah arsip historis, bukan acuan aktif.
 
 ## Aplikasi dan deployment
 
@@ -34,7 +34,6 @@ flowchart LR
   E -->|"Akun karyawan dibuat<br/>email + sandi"| F["App Absensi<br/>login karyawan"]
   F --> G["Beranda: check-in / check-out<br/>(kamera + lokasi)"]
   D --> H["Transaksi, struk, laporan"]
-  G -->|"Shift kas butuh check-in"| D
 ```
 
 1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus dengan paket Gratis.
@@ -43,7 +42,7 @@ flowchart LR
 4. **Login karyawan** - buka app Absensi, masuk dengan email + sandi yang dibuat pemilik. Ikon mata menampilkan/menyembunyikan sandi.
 5. **Absen** - Beranda menampilkan jam WIB live, shift, dan lokasi. Tekan "Absen masuk" (foto + lokasi) lalu "Absen keluar". Satu check-in dan satu check-out per jadwal; banyak shift sehari boleh.
 6. **Jualan di POS** - login di POS, buka Kasir, pilih produk, bayar tunai atau QRIS manual. QRIS belum terverifikasi tidak memotong stok.
-7. **Pantau** - Ringkasan, Transaksi, Laporan, dan Persetujuan (QRIS pending) di Panel Merchant.
+7. **Pantau** - Ringkasan, Transaksi, Laporan, dan Persetujuan QRIS di Panel Merchant. Shift kas belum tersedia.
 
 ## Struktur repo
 
@@ -61,7 +60,7 @@ nuvora-kit/
 ├── docs/            specs, PRD/FITUR, arsitektur, plan
 ├── reports/         hasil audit E2E + screenshot
 ├── src/, api/       implementasi POS root lama; masih punya build/config Vercel sendiri
-└── Work flow ai/    salinan spec dan definisi agent; status penggunaan belum dipastikan
+└── Work flow ai/    salinan lama yang berbeda; jangan gunakan sebagai acuan aktif
 ```
 
 Jangan hapus `src/` atau `api/` hanya berdasarkan label legacy: konfigurasi build dan Vercel root masih ada. Kepastian penggunaan deployment root perlu dicek di dashboard Vercel.
@@ -92,18 +91,17 @@ Env disalin dari `.env.example` masing-masing app. Rahasia hanya di env server:
 
 | File | Isi |
 |---|---|
-| `AGENTS.md` | Aturan wajib agent |
-| `STATUS.md` | Snapshot implementasi, inventaris repo, bukti bertanggal, dan hal yang belum diverifikasi |
+| `AGENTS.md` | Instruksi utama; arahkan AI ke spec dan kode, bukan dokumen historis |
+| `STATUS.md` | Inventaris kode dan status bukti bertanggal; periksa kode untuk status terbaru |
+| `docs/specs/00-index.md`, `docs/specs/` | Acuan produk/spec yang dipakai sekarang |
+| `docs/BACKLOG.md` | Batch kerja yang sedang berlaku |
 | `docs/CLEANUP-AUDIT.md` | Bukti audit folder kandidat dan konfigurasi deploy |
-| `docs/specs/00-index.md`, `docs/specs/` | Acuan produk terbaru dan spesifikasi per area |
-| `docs/PRD.md`, `docs/PRD_Nuvora_v0.2.md` | Spesifikasi produk |
-| `docs/FITUR.md`, `docs/FITUR-MVP.md` | Daftar dan rincian fitur |
-| `docs/NUVORA_ARSITEKTUR_v0.2.md` | Arsitektur |
-| `docs/USULAN-ABSENSI.md` | Usulan desain ulang absensi |
-| `docs/superpowers/specs/` | Design doc panel, absensi, wiring Supabase |
-| `docs/plans/` | Rencana implementasi |
-| `reports/NUVORA_E2E_AUDIT.md` | Audit E2E terakhir + matriks + diagram sistem |
-| `Daftar fitur admin.md` | Scope modul Super Admin |
+| `apps/*/README.md`, `apps/*/AGENTS.md` | Panduan khusus app bila tersedia; cocokkan dengan `package.json` dan source app |
+| `docs/PRD*.md`, `docs/FITUR*.md`, `docs/NUVORA_ARSITEKTUR_v0.2.md` | Snapshot/dokumen historis; bukan sumber status atau acuan utama bila berbeda dari `docs/specs/` dan kode |
+| `docs/AUDIT.md`, `docs/DEVELOPMENT-ENVIRONMENT.md`, `docs/OPENCODE-SETUP.md`, `docs/SERVER-AUDIT.md`, `laporan.md` | Arsip kondisi lama; jangan gunakan sebagai status lingkungan saat ini |
+| `docs/plans/`, `docs/superpowers/` | Rencana/desain bertanggal; gunakan hanya bila dirujuk backlog/spec aktif |
+| `reports/NUVORA_E2E_AUDIT.md`, `reports/NUVORA_E2E_TEST_MATRIX.md` | Bukti historis 20 Des 2026, bukan hasil tes terkini |
+| `Daftar fitur admin.md` | Snapshot scope/status admin 20 Des 2026 |
 
 ## Catatan
 

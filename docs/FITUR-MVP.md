@@ -1,6 +1,6 @@
-# Daftar Fitur MVP Nuvora POS (status 20 Des 2026)
+# Daftar Fitur MVP Nuvora POS — snapshot historis 20 Des 2026
 
-Dokumen ini merinci fitur yang berjalan di `apps/web` (React + Vite + Supabase). Status per 20 Des 2026: build dan lint `apps/web` lulus; E2E browser belum diverifikasi. Status per ID PRD ada di `docs/FITUR.md`.
+Dokumen ini merinci kondisi yang tercatat pada 20 Des 2026 dan belum diperbarui mengikuti perubahan kode setelah tanggal itu. Jangan gunakan untuk menentukan status sekarang; cocokkan source `apps/web`, `STATUS.md`, dan `docs/specs/`.
 
 ## Akun & Onboarding
 - Login dengan email dan password; daftar usaha; lupa/reset password.

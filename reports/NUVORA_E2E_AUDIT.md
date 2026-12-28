@@ -129,7 +129,7 @@ Role Karyawan (tidak ada akun uji) · modul Super Admin yang butuh login · isol
 
 ## 13. Bukti
 
-- `reports/artifacts/*.png` (13 screenshot) dan `reports/artifacts/*.json` (`pos-results.json`, `pos-qris-results.json`, `admin-landing-results.json`).
+- Saat audit ini dibuat, folder berisi 13 screenshot dan tiga JSON (`pos-results.json`, `pos-qris-results.json`, `admin-landing-results.json`). Setelah cleanup, screenshot yang masih dirujuk Markdown dipertahankan; dua gambar temuan di atas tetap tersedia.
 - Kredensial uji hanya ada di `/tmp/opencode/nuvora-qa/e2e.env` (chmod 600), tidak ditulis ke laporan, screenshot, atau git.
 - Data uji yang dibuat di tenant demo: 2 transaksi (tunai Rp 4.000 lunas; QRIS Rp 8.000 menunggu verifikasi) + pelanggan berprefix `E2E-NUVORA-`. Tidak ada data yang dihapus/diubah/di-refund.
 

@@ -1,6 +1,8 @@
 # Aturan agent: Nuvora
 
-Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan: `docs/specs/` (mulai `00-index.md`; menang bila bertentangan), lalu `docs/PRD.md`, `docs/FITUR.md`. Status implementasi terkini: `STATUS.md` (20 Des 2026). Tidak tertulis di spec/PRD = jangan dibuat.
+> **ARSIP — JANGAN GUNAKAN SEBAGAI INSTRUKSI AKTIF.** Salinan ini sudah berbeda dari repo utama. Gunakan `../AGENTS.md`, `../docs/specs/`, dan `../STATUS.md`.
+
+Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan yang ditulis di bawah hanya berlaku untuk arsip ini dan tidak boleh dipakai untuk mengerjakan repo saat ini.
 
 ## Cara kerja
 - Jawaban singkat, kalimat pertama = hasil. Bahasa Indonesia santai-profesional, istilah teknis tetap Inggris. Tanpa basa-basi.
