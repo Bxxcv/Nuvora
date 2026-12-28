@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nuvora POC — SQLite lokal</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Proof of concept M0</p>
+          <h1>Nuvora POS — SQLite lokal</h1>
+          <p class="muted">
+            Data pengujian saja. Tidak ada login, cloud, atau sinkronisasi.
+          </p>
+        </div>
+        <span class="badge" id="db-badge">Memeriksa database…</span>
+      </header>
+
+      <section class="card status" aria-live="polite">
+        <h2>Status database lokal</h2>
+        <dl class="status-grid">
+          <div>
+            <dt>Mesin</dt>
+            <dd id="db-engine">—</dd>
+          </div>
+          <div>
+            <dt>File</dt>
+            <dd id="db-path" class="mono">—</dd>
+          </div>
+          <div>
+            <dt>Jumlah transaksi</dt>
+            <dd id="db-count">—</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Tambah transaksi uji</h2>
+        <form id="tx-form" autocomplete="off">
+          <label for="name">Nama transaksi</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            maxlength="120"
+            placeholder="Contoh: Kopi susu"
+          />
+
+          <label for="amount">Nominal (Rp)</label>
+          <input
+            id="amount"
+            name="amount"
+            type="text"
+            inputmode="numeric"
+            placeholder="Contoh: 15000"
+          />
+
+          <button id="save" type="submit">Simpan transaksi</button>
+        </form>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <div class="list-head">
+          <h2>Transaksi tersimpan</h2>
+          <span class="muted" id="list-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nama</th>
+                <th class="right">Nominal</th>
+                <th>Dibuat</th>
+              </tr>
+            </thead>
+            <tbody id="tx-body">
+              <tr>
+                <td colspan="4" class="muted">Belum ada transaksi.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="muted">
+        Tutup aplikasi lalu buka lagi: transaksi harus tetap ada. POC buangan,
+        bukan POS final.
+      </footer>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
