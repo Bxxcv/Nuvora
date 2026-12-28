@@ -38,6 +38,28 @@ export type TxItem = {
   total?: number;
 };
 
+export type SalePayloadItem = {
+  product_id: number;
+  qty: number;
+  price?: number;
+  discount_type?: 'percent' | 'nominal';
+  discount_percent?: number;
+  discount_nominal?: number;
+};
+
+export type SalePayload = {
+  customer_name: string;
+  items: SalePayloadItem[];
+  payment_method: PaymentMethod;
+  cash_received: number;
+  customer_id?: number;
+  invoice_no?: string;
+  occurred_at?: string;
+  device_id?: string;
+  tax_rate?: number;
+  meta?: Record<string, unknown>;
+};
+
 export type Transaction = {
   id: number;
   invoice: string;

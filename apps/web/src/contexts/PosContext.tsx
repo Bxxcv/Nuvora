@@ -7,11 +7,9 @@ import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
 import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
 import {
-  countOutbox, deleteLocalHeld, deleteOutbox, enqueueOutbox, getOrCreateDevice, getSetting,
-  listLocalHeld, listOutbox, loadCatalog, makeLocalHeldId, nextInvoiceNo, saveCatalog,
-  saveLocalHeld, saveSaleToOutbox, setSetting, updateOutbox,
+  deleteOutbox, getOrCreateDevice, getSetting, loadCatalog, nextInvoiceNo, saveCatalog,
+  saveSaleToOutbox, setSetting,
 } from '../lib/offlineDb';
-import type { LocalHeld, OutboxRow } from '../lib/offlineDb';
 
 export type ToastItem = {
   id: number;
@@ -288,9 +286,6 @@ type PosValue = {
   showError: (what: string, error: unknown, onNext?: () => void) => void;
   dismissToast: (id: number) => void;
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
-  queueCount: number;
-  flushOutbox: () => Promise<void>;
-  localHeldOrders: HeldOrder[];
   createSale: (idempotencyKey: string, payload: SalePayload) => Promise<Transaction>;
   verifyQrisPayment: (transactionId: number, idempotencyKey: string) => Promise<Transaction>;
   holdOrder: (idempotencyKey: string, payload: HeldOrderPayload) => Promise<HeldOrder>;
@@ -325,9 +320,6 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [cashReceived, setCashReceived] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lastTransaction, setLastTransaction] = useState<Transaction | null>(null);
-  const [queueCount, setQueueCount] = useState(0);
-  const [localHeldRaw, setLocalHeldRaw] = useState<LocalHeld[]>([]);
-  const flushingRef = useRef(false);
   const toastId = useRef(0);
 
   const loadProfile = useCallback(async () => {
@@ -564,7 +556,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       setCategories(categories);
       const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
 
-      const mappedProducts = ((prodRes.data ?? []) as DbProductRow[]).map((p) => {
+      const mappedProducts: Product[] = ((prodRes.data ?? []) as DbProductRow[]).map((p) => {
         const categoryId = p.category_id == null ? null : Number(p.category_id);
         return {
           id: Number(p.id),
@@ -602,7 +594,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       void setSetting('catalog:settings', mappedSettings).catch(() => undefined);
       setError(null);
     } catch (err) {
-      const cached = await loadCatalog<Product>('catalog:products').catch(() => null);
+      const cached = await loadCatalog<Product>().catch(() => null);
       if (cached && cached.length > 0) {
         setProducts(cached);
         const names = [...new Set(cached.map((p) => p.category).filter(Boolean))];
@@ -717,13 +709,32 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const createSale = useCallback(async (idempotencyKey: string, payload: SalePayload) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
 
-    // 1. Tulis ke outbox dulu (wajib menurut spec offline)
+    // 1. Bekukan payload (harga/diskon, PPN, waktu, invoice), lalu tulis ke outbox dulu (wajib menurut spec offline)
     const device = await getOrCreateDevice();
+    const frozenPayload: SalePayload = {
+      ...payload,
+      items: payload.items.map((item) => {
+        const product = products.find((p) => p.id === item.product_id);
+        return {
+          product_id: item.product_id,
+          qty: item.qty,
+          price: item.price ?? product?.price,
+          discount_type: item.discount_type ?? product?.discount_type,
+          discount_percent: item.discount_percent ?? product?.discount_percent,
+          discount_nominal: item.discount_nominal ?? product?.discount_nominal,
+        };
+      }),
+      tax_rate: payload.tax_rate ?? settings.tax_rate,
+      occurred_at: payload.occurred_at ?? new Date().toISOString(),
+      invoice_no: payload.invoice_no || (await nextInvoiceNo(device.deviceCode)),
+      device_id: payload.device_id ?? device.deviceId,
+    };
     const outboxId = await saveSaleToOutbox({
       user_id: profile.user_id,
       tenant_id: profile.tenant_id,
       device_id: device.deviceId,
-      payload,
+      idempotency_key: idempotencyKey,
+      payload: frozenPayload,
     });
 
     // 2. Jika offline, simpan lokal dan kembalikan dummy transaction
@@ -736,9 +747,9 @@ export function PosProvider({ children }: { children: ReactNode }) {
       // Dummy transaction dengan status offline
       const dummyTransaction: Transaction = {
         id: 0,
-        invoice: payload.invoice_no || `TRX-LOCAL-${Date.now()}`,
-        customer_name: payload.customer_name,
-        items: payload.items.map((item) => ({
+        invoice: frozenPayload.invoice_no || `TRX-LOCAL-${Date.now()}`,
+        customer_name: frozenPayload.customer_name,
+        items: frozenPayload.items.map((item) => ({
           product_id: item.product_id,
           name: '',
           price: item.price || 0,
@@ -755,10 +766,10 @@ export function PosProvider({ children }: { children: ReactNode }) {
         discount: 0,
         tax: 0,
         total: 0,
-        payment_method: payload.payment_method,
-        payment_status: payload.payment_method === 'QRIS' ? 'menunggu' : 'lunas',
+        payment_method: frozenPayload.payment_method,
+        payment_status: frozenPayload.payment_method === 'QRIS' ? 'menunggu' : 'lunas',
         status: 'Tersimpan di perangkat',
-        cash_received: payload.cash_received,
+        cash_received: frozenPayload.cash_received,
         change_amount: 0,
         trx_date: new Date().toISOString().slice(0, 10),
         trx_time: new Date().toLocaleTimeString('id-ID'),
@@ -783,7 +794,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({
           operation: 'sale.create',
           idempotency_key: idempotencyKey,
-          payload,
+          payload: frozenPayload,
         }),
       });
 
@@ -804,12 +815,11 @@ export function PosProvider({ children }: { children: ReactNode }) {
       const created = mapTransaction(result.sale as DbTransactionRow);
       return created;
     } catch (err) {
-      // Gagal kirim: hapus outbox dan throw error
-      await deleteOutbox(outboxId).catch(() => undefined);
+      // Gagal kirim: biarkan baris outbox untuk sync worker, lalu throw error
       const apiError = toUserError(err, 'Transaksi gagal disimpan');
       throw new AppError(apiError);
     }
-  }, [profile, refresh, showToast]);
+  }, [profile, products, settings, refresh, showToast]);
 
   const verifyQrisPayment = useCallback(async (transactionId: number, idempotencyKey: string) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');

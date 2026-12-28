@@ -5,6 +5,7 @@ export type OutboxRow = {
   id: string;
   user_id: string;
   tenant_id: string;
+  idempotency_key: string;
   invoice_no: string;
   occurred_at: string;
   payload: Record<string, unknown>;
@@ -126,19 +127,22 @@ export async function saveSaleToOutbox({
   user_id,
   tenant_id,
   device_id,
+  idempotency_key,
   payload,
 }: {
   user_id: string;
   tenant_id: string;
   device_id: string;
+  idempotency_key: string;
   payload: SalePayload;
 }): Promise<string> {
-  const invoiceNo = await nextInvoiceNo(device_id);
+  const invoiceNo = payload.invoice_no || (await nextInvoiceNo(device_id));
   const now = new Date().toISOString();
   const row: OutboxRow = {
     id: randomId(),
     user_id,
     tenant_id,
+    idempotency_key,
     invoice_no: invoiceNo,
     occurred_at: payload.occurred_at || now,
     payload: {
