@@ -37,7 +37,6 @@ ios/
 android/
 
 # Tests
-coverage/
 test-results/
 playwright-report/
 
