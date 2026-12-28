@@ -5,11 +5,13 @@ import type { Session } from '@supabase/supabase-js';
 import { AppError, configurationError, isSupabaseConfigured, supabase, toUserError } from '../lib/api';
 import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
-import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, PaymentMethod, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
+import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
 import {
-  deleteOutbox, getOrCreateDevice, getSetting, loadCatalog, nextInvoiceNo, saveCatalog,
+  deleteOutbox, getOrCreateDevice, getSetting, listOutbox, loadCatalog, nextInvoiceNo, saveCatalog,
   saveSaleToOutbox, setSetting,
 } from '../lib/offlineDb';
+import { syncOutboxOnce } from '../lib/syncWorker';
+import Modal from '../components/Modal';
 
 export type ToastItem = {
   id: number;
@@ -273,6 +275,10 @@ type PosValue = {
   refresh: (silent?: boolean) => Promise<void>;
   createCategory: (name: string) => Promise<Category>;
   connection: Connection;
+  queueCount: number;
+  syncing: boolean;
+  triggerSync: () => void;
+  flushOutbox: () => void;
   cart: CartItem[];
   addToCart: (p: Product) => boolean;
   setQty: (id: number, qty: number) => void;
@@ -316,6 +322,9 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>(
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'online',
   );
+  const [queueCount, setQueueCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cashReceived, setCashReceived] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -416,15 +425,23 @@ export function PosProvider({ children }: { children: ReactNode }) {
   }, [session, profile, loadProfile]);
 
   useEffect(() => {
-    const onOnline = () => setConnection('online');
-    const onOffline = () => setConnection('offline');
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
+    if (!profile) return;
+    let active = true;
+    const loadCount = async () => {
+      try {
+        const rows = await listOutbox(profile.user_id);
+        if (active) setQueueCount(rows.length);
+      } catch {
+        // abaikan
+      }
     };
-  }, []);
+    void loadCount();
+    const interval = window.setInterval(() => void loadCount(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [profile]);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -513,7 +530,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signOut = useCallback(async () => {
+  const performSignOut = useCallback(async () => {
     profileReq.current += 1;
     await supabase.auth.signOut();
     setSession(null);
@@ -529,8 +546,17 @@ export function PosProvider({ children }: { children: ReactNode }) {
     setLastTransaction(null);
     setCart([]);
     setCashReceived(0);
+    setQueueCount(0);
     setAuthError(null);
   }, []);
+
+  const signOut = useCallback(async () => {
+    if (queueCount > 0) {
+      setConfirmSignOutOpen(true);
+      return;
+    }
+    await performSignOut();
+  }, [queueCount, performSignOut]);
 
   const refresh = useCallback(async (silent = false) => {
     if (!profile) return;
@@ -615,6 +641,40 @@ export function PosProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [profile, refresh]);
+
+  const triggerSync = useCallback(() => {
+    if (!profile) return;
+    setSyncing(true);
+    void syncOutboxOnce(profile.user_id, async () => {
+      await refresh(true);
+    }).finally(() => {
+      setSyncing(false);
+    });
+  }, [profile, refresh]);
+
+  const flushOutbox = useCallback(() => {
+    triggerSync();
+  }, [triggerSync]);
+
+  useEffect(() => {
+    if (!profile) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void triggerSync();
+  }, [profile, triggerSync]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setConnection('online');
+      triggerSync();
+    };
+    const onOffline = () => setConnection('offline');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [triggerSync]);
 
   const createCategory = useCallback(async (name: string) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');
@@ -875,6 +935,10 @@ export function PosProvider({ children }: { children: ReactNode }) {
     products, categories, transactions, customers, heldOrders, settings, dailySales,
     loading, error, refresh, createCategory,
     connection,
+    queueCount,
+    syncing,
+    triggerSync,
+    flushOutbox,
     cart, addToCart, setQty, removeFromCart, replaceCart, clearCart,
     cashReceived, setCashReceived,
     toasts, showToast, showError, dismissToast, saveSettings,
@@ -882,7 +946,28 @@ export function PosProvider({ children }: { children: ReactNode }) {
     lastTransaction, setLastTransaction,
   };
 
-  return <PosContext.Provider value={value}>{children}</PosContext.Provider>;
+  return (
+    <PosContext.Provider value={value}>
+      {children}
+      <Modal
+        open={confirmSignOutOpen}
+        onClose={() => setConfirmSignOutOpen(false)}
+        title="Ada transaksi belum terkirim"
+        subtitle={`${queueCount} transaksi belum tersinkronisasi ke server.`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setConfirmSignOutOpen(false)} className="btn-ghost px-4">Tingkatkan</button>
+            <button type="button" onClick={() => void performSignOut()} className="btn-primary px-4">Keluar</button>
+          </div>
+        }
+      >
+        <p className="text-sm text-slate-600">
+          Ada {queueCount} transaksi yang tersimpan di perangkat dan belum dikirim ke server.
+          Keluar akan memutus sesi; transaksi tetap tersimpan dan dapat dikirim dari perangkat ini.
+        </p>
+      </Modal>
+    </PosContext.Provider>
+  );
 }
 
 export function usePos() {

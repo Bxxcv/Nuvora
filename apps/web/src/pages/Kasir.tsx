@@ -25,6 +25,7 @@ import { AppError } from '../lib/api';
 import { angka, diskonLabel, hitungItem, hitungTotal, makeIdempotencyKey, parseRibuan, rupiah } from '../lib/format';
 import ProductCard from '../components/ProductCard';
 import ProductImage from '../components/ProductImage';
+import OutboxBadge from '../components/OutboxBadge';
 import ReceiptModal from '../components/ReceiptModal';
 import PaymentSuccessModal from '../components/PaymentSuccessModal';
 import Modal from '../components/Modal';
@@ -48,7 +49,7 @@ export default function Kasir() {
     products, categories, cart, addToCart, setQty, removeFromCart, replaceCart, clearCart,
     cashReceived, setCashReceived, flags,
     showToast, showError, createSale, verifyQrisPayment, heldOrders, holdOrder, deleteHeldOrder,
-    lastTransaction, setLastTransaction,
+    lastTransaction, setLastTransaction, queueCount, syncing, triggerSync,
   } = usePos();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('Semua');
@@ -303,6 +304,15 @@ export default function Kasir() {
               </button>
             )}
           </div>
+          <OutboxBadge count={queueCount} />
+          <button
+            type="button"
+            onClick={triggerSync}
+            disabled={syncing}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            Kirim sekarang
+          </button>
           <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-xs sm:flex">
             <span className="h-2 w-2 rounded-full bg-blue-600" />
             <span>{filtered.length} Produk Tersedia</span>
