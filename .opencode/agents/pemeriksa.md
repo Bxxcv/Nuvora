@@ -1,7 +1,7 @@
 ---
 description: Review diff dan jalankan cek. Tidak mengubah file.
 mode: subagent
-model: opencode/muse-ember-1.1-free
+model: 9router/kr/deepseek-3.2
 permissions:
   - { action: edit, resource: "*", effect: deny }
   - { action: shell, resource: "*", effect: deny }

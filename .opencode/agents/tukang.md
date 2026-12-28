@@ -1,7 +1,7 @@
 ---
 description: Mengerjakan SATU tugas kode atau UI yang sudah jelas, hanya pada file yang disebut.
 mode: subagent
-model: opencode/muse-ember-1.1-free
+model: 9router/Vps
 permissions:
   - { action: edit, resource: "src/*", effect: deny }
   - { action: edit, resource: "api/*", effect: deny }
