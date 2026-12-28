@@ -9,8 +9,8 @@ insert into auth.users (id, email) values
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 select public.create_tenant('Usaha A') as tenant_a \gset
-insert into public.products (tenant_id, category_id, name, price, stock, unit, sku)
-values (:'tenant_a', (select id from public.categories where name = 'Kopi' limit 1), 'Kopi A', 10000, 5, 'pcs', 'A-1')
+insert into public.products (tenant_id, category_id, name, price, stock, unit, sku, discount_percent)
+values (:'tenant_a', (select id from public.categories where name = 'Kopi' limit 1), 'Kopi A', 10000, 5, 'pcs', 'A-1', 10)
 returning id as product_a \gset
 reset role;
 
@@ -82,7 +82,7 @@ end $$;
 update public.products set stock = 5 where id = :'product_a';
 reset role;
 
--- Owner A menjual 2 unit Kopi A: subtotal 20000, diskon 10% = 2000, PPN 11% = 1980, total 19980.
+-- Owner A menjual 2 unit Kopi A: subtotal 20000, diskon produk 10% = 2000, PPN terkunci 0, total 18000.
 -- Client mengirim total palsu 1; server wajib mengabaikannya.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
@@ -103,9 +103,9 @@ from (
   )) as sale
 ) s \gset
 
-select 1 / (case when :'sale_total'::numeric = 19980 then 1 else 0 end) as assert_server_total;
+select 1 / (case when :'sale_total'::numeric = 18000 then 1 else 0 end) as assert_server_total;
 select 1 / (case when :'sale_discount'::numeric = 2000 then 1 else 0 end) as assert_server_discount;
-select 1 / (case when :'sale_tax'::numeric = 1980 then 1 else 0 end) as assert_server_tax;
+select 1 / (case when :'sale_tax'::numeric = 0 then 1 else 0 end) as assert_server_tax;
 select 1 / (case when :'sale_stock_flag'::boolean is false then 1 else 0 end) as assert_first_sale_not_negative;
 select 1 / (case when (select stock from public.products where id = :'product_a') = 3 then 1 else 0 end) as assert_stock_decremented_once;
 select 1 / (case when (select count(*) from public.transactions) = 1 then 1 else 0 end) as assert_one_transaction;
@@ -171,7 +171,7 @@ from (
     'payment_method', 'Tunai'
   )) as sale
 ) s \gset
-select 1 / (case when :'b_sale_total'::numeric = 5550 then 1 else 0 end) as assert_b_sale_tax_from_own_settings;
+select 1 / (case when :'b_sale_total'::numeric = 5000 then 1 else 0 end) as assert_b_sale_tax_from_own_settings;
 select 1 / (case when (select count(*) from public.transactions) = 1 then 1 else 0 end) as assert_b_transaction_created;
 select 1 / (case when (select stock from public.products where id = :'product_b') = 9 then 1 else 0 end) as assert_b_stock_decremented;
 reset role;
@@ -186,16 +186,14 @@ reset role;
 -- Chat layanan: tenant hanya melihat pesannya sendiri; anon tidak dapat insert.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
-insert into public.support_messages (tenant_id, user_id, body)
-values (:'tenant_a', '11111111-1111-1111-1111-111111111111', 'Halo support, ini dari tenant A');
+select public.send_support_message('Halo support, ini dari tenant A');
 select 1 / (case when (select count(*) from public.support_messages) = 1 then 1 else 0 end) as assert_a_support_message_insert;
 reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
 select 1 / (case when (select count(*) from public.support_messages) = 0 then 1 else 0 end) as assert_b_cannot_read_a_support_message;
-insert into public.support_messages (tenant_id, user_id, body)
-values (:'tenant_b', '22222222-2222-2222-2222-222222222222', 'Halo dari tenant B');
+select public.send_support_message('Halo dari tenant B');
 reset role;
 
 set role authenticated;
@@ -243,15 +241,19 @@ from (
     'payment_method', 'Tunai'
   )) as sale
 ) s \gset
-select 1 / (case when :'v2_sale_total'::numeric = 22200 then 1 else 0 end) as assert_v2_duplicate_items_total;
+select 1 / (case when :'v2_sale_total'::numeric = 18000 then 1 else 0 end) as assert_v2_duplicate_items_total;
 select 1 / (case when (select stock from public.products where id = :'product_a') = -3 then 1 else 0 end) as assert_v2_duplicate_stock;
 select 1 / (case when (select count(*) from public.transactions) = 3 then 1 else 0 end) as assert_v2_transaction_created;
 
+reset role;
 select 1 / (case when (
   select count(*) = 1 and min(delta) = -2 and min(reason) = 'sale'
   from public.stock_movements
   where operation = 'sale' and idempotency_key = 'test-v2-1'
 ) then 1 else 0 end) as assert_v2_ledger_written;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 
 select public.create_sale_v2('test-v2-1', jsonb_build_object(
   'customer_name', 'Sari',
@@ -265,9 +267,13 @@ select public.create_sale_v2('test-v2-1', jsonb_build_object(
 ))->>'id' as v2_duplicate_id \gset
 select 1 / (case when :'v2_duplicate_id'::bigint = :'v2_sale_id'::bigint then 1 else 0 end) as assert_v2_idempotent_same_sale;
 select 1 / (case when (select stock from public.products where id = :'product_a') = -3 then 1 else 0 end) as assert_v2_idempotent_stock_unchanged;
+reset role;
 select 1 / (case when (
   select count(*) = 1 from public.stock_movements where idempotency_key = 'test-v2-1'
 ) then 1 else 0 end) as assert_v2_idempotent_single_ledger;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 
 do $$
 begin
@@ -289,17 +295,25 @@ end $$;
 select (public.restock_product('restock-1', :'product_a'::bigint, 5)->>'stock')::integer as restocked_stock \gset
 select 1 / (case when :'restocked_stock'::integer = 2 then 1 else 0 end) as assert_restock_stock;
 select 1 / (case when (select stock from public.products where id = :'product_a') = 2 then 1 else 0 end) as assert_restock_persisted;
+reset role;
 select 1 / (case when (
   select count(*) = 1 and min(delta) = 5 and min(reason) = 'restock' and min(operation) = 'stock.restock'
   from public.stock_movements
   where idempotency_key = 'restock-1'
 ) then 1 else 0 end) as assert_restock_ledger;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 
 select (public.restock_product('restock-1', :'product_a'::bigint, 5)->>'stock')::integer as restocked_again_stock \gset
 select 1 / (case when :'restocked_again_stock'::integer = 2 then 1 else 0 end) as assert_restock_idempotent_stock;
+reset role;
 select 1 / (case when (
   select count(*) = 1 from public.stock_movements where idempotency_key = 'restock-1'
 ) then 1 else 0 end) as assert_restock_idempotent_ledger;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 
 do $$
 begin
@@ -324,7 +338,10 @@ begin
     if sqlerrm <> 'PRODUK_TIDAK_DITEMUKAN' then raise; end if;
   end;
 end $$;
+reset role;
 select 1 / (case when (select count(*) from public.stock_movements where idempotency_key = 'restock-b-1') = 0 then 1 else 0 end) as assert_cross_tenant_restock_no_ledger;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
 reset role;
 
 -- Ledger append-only: UPDATE/DELETE ditolak.

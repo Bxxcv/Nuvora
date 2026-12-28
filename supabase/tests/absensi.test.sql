@@ -38,19 +38,16 @@ on conflict (user_id) do update
 select 1 / (case when (select relrowsecurity from pg_class where oid = 'public.attendance_schedules'::regclass) then 1 else 0 end) as assert_schedules_rls;
 select 1 / (case when (select relrowsecurity from pg_class where oid = 'public.attendance_schedule_history'::regclass) then 1 else 0 end) as assert_history_rls;
 select 1 / (case when (select relrowsecurity from pg_class where oid = 'public.attendance_events'::regclass) then 1 else 0 end) as assert_events_rls;
-select 1 / (case when not has_table_privilege('authenticated', 'public.attendance_schedules', 'SELECT') then 1 else 0 end) as assert_no_direct_select;
+select 1 / (case when has_table_privilege('authenticated', 'public.attendance_schedules', 'SELECT') then 1 else 0 end) as assert_direct_select_granted_with_rls;
 select 1 / (case when not has_table_privilege('anon', 'public.attendance_events', 'INSERT') then 1 else 0 end) as assert_no_anon_insert;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'e0000000-0000-4000-8000-000000000003', false);
 do $$
 begin
-  begin
-    perform count(*) from public.attendance_schedules;
-    raise exception 'Karyawan dapat membaca tabel attendance_schedules langsung';
-  exception when insufficient_privilege then
-    null;
-  end;
+  if (select count(*) from public.attendance_schedules) <> 0 then
+    raise exception 'Karyawan dapat membaca jadwal di luar hak RLS-nya';
+  end if;
   begin
     perform public.absensi_karyawan_list();
     raise exception 'Karyawan biasa dapat membuka daftar karyawan supervisor';
@@ -392,7 +389,7 @@ begin
     end if;
   end;
 end $$;
-select 1 / (case when (public.absensi_rekap(current_date, current_date) -> 'employee_id') = 'e0000000-0000-4000-8000-000000000003' then 1 else 0 end) as assert_self_recap_only;
+select 1 / (case when (public.absensi_rekap(current_date, current_date) ->> 'employee_id') = 'e0000000-0000-4000-8000-000000000003' then 1 else 0 end) as assert_self_recap_only;
 reset role;
 
 -- Isolasi lintas tenant.

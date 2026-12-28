@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
-const RPC_NAME = 'create_sale_v2';
 const RPC_NAME_OFFLINE = 'create_sale_v3';
 
 class SyncError extends Error {
@@ -390,7 +389,7 @@ export function createSyncHandler(options = {}) {
       const client = makeUserClient(env, token);
       const rpcName = body.payload.payment_method === 'Kasbon'
         ? 'create_kasbon_sale'
-        : (body.payload.occurred_at || body.payload.invoice_no ? RPC_NAME_OFFLINE : RPC_NAME);
+        : RPC_NAME_OFFLINE;
       const { data, error } = await client.rpc(rpcName, {
         idempotency_key: idempotencyKey,
         payload: body.payload,

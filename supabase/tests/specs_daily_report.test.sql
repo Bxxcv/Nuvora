@@ -99,7 +99,7 @@ values
 insert into public.payroll_runs (tenant_id, period_start, period_end, status, created_by, paid_by, paid_at)
 values (:'rapor_tenant', date '2026-12-01', date '2026-12-07', 'paid',
   'a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', '2026-12-07T15:00:00+07:00')
-returning id as rapor_run \gset;
+returning id as rapor_run \gset
 insert into public.payroll_slips (tenant_id, run_id, user_id, net_amount)
 values (:'rapor_tenant', :'rapor_run', 'a2000000-0000-4000-8000-000000000002', 30000);
 insert into public.cash_shifts (tenant_id, device_id, opened_by, shift_date, opening_cash)

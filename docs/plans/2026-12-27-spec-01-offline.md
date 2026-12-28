@@ -2,7 +2,7 @@
 
 **Tanggal:** 27 Des 2026  
 **Spec:** `docs/specs/01-offline.md`  
-**Status:** tugas 1 selesai (build `cd apps/web && npm run build` exit 0; `SalePayload` ada di `apps/web/src/lib/types.ts:41,50`; `create_sale_v2` tidak ada di `PosContext`; outbox menyimpan `idempotency_key`). Tugas 2 (sync worker) dan tugas 3 (UI antrean) diimplementasi; tugas 5 belum diverifikasi (infra SQL lokal gagal di migrasi); tugas 6 tercatat di bawah.
+**Status:** tugas 1 selesai (build `cd apps/web && npm run build` exit 0; `SalePayload` ada di `apps/web/src/lib/types.ts:41,50`; `create_sale_v2` tidak ada di `PosContext`; outbox menyimpan `idempotency_key`). Tugas 2 (sync worker) dan tugas 3 (UI antrean) diimplementasi; tugas 5 selesai (`cd supabase && ./tests/run.sh` exit 0, 15 test lolos setelah stub auth dilengkapi); tugas 6 tercatat di bawah.
 
 Tugas (maks 8):
 
@@ -100,7 +100,7 @@ Tidak ada file perubahan: `supabase/tests/run.sh:50` sudah mem-loop `"$ROOT"/sup
 **Selesai jika:**
 - `cd supabase && ./tests/run.sh 2>&1 | grep specs_offline` menampilkan pass (jika docker tersedia).
 
-**Catatan:** wiring sudah benar (`run.sh:50` mem-loop `supabase/tests/*.test.sql`), tetapi eksekusi di lingkungan ini gagal di migrasi (`ERROR: column u.raw_user_meta_data does not exist` — infra SQL lokal tidak punya schema `auth.users` bawaan Supabase); tes belum dijalankan.
+**Catatan:** wiring sudah benar (`run.sh:50` mem-loop `supabase/tests/*.test.sql`). Stub auth di `run.sh` dilengkapi (`raw_user_meta_data`, `phone`, `last_sign_in_at`, `auth.mfa_factors`, `auth.jwt()`, kolom `storage.buckets`, role `service_role`, `\gset;` di dua test) sehingga `cd supabase && ./tests/run.sh` exit 0 (15 test lolos, 2026-12-28).
 
 ### ✅ 6. Verifikasi 9 butir tes spec 01
 
@@ -118,11 +118,11 @@ Catatan:
 | # | Butir tes spec 01 | Status |
 |---|---|---|
 | 1 | Mode pesawat 10 transaksi, online: tepat 10 di server | BELUM_DIVERSIFIKASI (butir manual perangkat) |
-| 2 | Putus setelah server menyimpan: kirim ulang tidak dobel | BELUM_DIVERSIFIKASI (idempotency_key = `row.idempotency_key` di `apps/web/src/lib/syncWorker.ts`; replay RPC di server) |
-| 3 | Harga berubah saat offline: total sama dengan struk, ditandai | BELUM_DIVERSIFIKASI (payload ter-freeze di `createSale` sebelum tulis outbox; flag `harga_berubah` di `supabase/tests/specs_offline_sale_v3.test.sql`) |
-| 4 | Jual 23.50, sinkron besok: tanggal kejadian | BELUM_DIVERSIFIKASI (`occurred_at` ter-freeze di payload; test SQL memuat asersi `trx_date` dari `occurred_at`) |
+| 2 | Putus setelah server menyimpan: kirim ulang tidak dobel | TERVERIFIKASI via `supabase/tests/specs_offline_sale_v3.test.sql` (`assert_replay_same_id`, `assert_replay_no_double_stock`); idempotency_key = `row.idempotency_key` di `apps/web/src/lib/syncWorker.ts` |
+| 3 | Harga berubah saat offline: total sama dengan struk, ditandai | TERVERIFIKASI via `supabase/tests/specs_offline_sale_v3.test.sql` (`assert_price_changed_flagged`); payload ter-freeze di `createSale` sebelum tulis outbox |
+| 4 | Jual 23.50, sinkron besok: tanggal kejadian | TERVERIFIKASI via `supabase/tests/specs_offline_sale_v3.test.sql` (`assert_old_sale_flagged_with_date`); `occurred_at` ter-freeze di payload |
 | 5 | Dua HP jual stok terakhir: dua-duanya masuk, minus ditandai | BELUM_DIVERSIFIKASI (butir manual dua perangkat) |
-| 6 | Izin dicabut saat offline: masuk dan ditandai | BELUM_DIVERSIFIKASI (tes SQL tertulis `supabase/tests/specs_offline_sale_v3.test.sql`: flag `izin_berubah` + `stock_flag`) |
+| 6 | Izin dicabut saat offline: masuk dan ditandai | TERVERIFIKASI via `supabase/tests/specs_offline_sale_v3.test.sql` (`assert_revoked_access_flagged_negative_stock`) |
 | 7 | Tutup paksa, buka tanpa internet: produk dan antrean ada | BELUM_DIVERSIFIKASI (butir manual) |
-| 8 | QRIS menunggu tidak mengurangi stok | BELUM_DIVERSIFIKASI (tes SQL: `payment_status = 'menunggu'`, stok tanpa potong) |
+| 8 | QRIS menunggu tidak mengurangi stok | TERVERIFIKASI via `supabase/tests/specs_offline_sale_v3.test.sql` (`assert_qris_pending`, `assert_qris_no_stock_cut`) |
 | 9 | Login user lain: antrean user lama tidak terkirim | BELUM_DIVERSIFIKASI (filter `userId` di `listOutbox`) |

@@ -39,7 +39,7 @@ reset role;
 insert into public.attendance_schedules (tenant_id, employee_id, work_date, start_time, end_time, created_by)
 values (:'shift_tenant', 'd1000000-0000-4000-8000-000000000002',
   (now() at time zone 'Asia/Jakarta')::date, '08:00', '16:00', 'd1000000-0000-4000-8000-000000000001')
-returning id as shift_schedule \gset;
+returning id as shift_schedule \gset
 insert into public.attendance_events (tenant_id, schedule_id, employee_id, event_type, occurred_at, created_by)
 values (:'shift_tenant', :'shift_schedule', 'd1000000-0000-4000-8000-000000000002', 'check_in', now(), 'd1000000-0000-4000-8000-000000000002');
 
@@ -95,7 +95,7 @@ select 1 / (case when ((:'shift_move_1'::jsonb -> 'components') ->> 'expected_ca
 do $$
 begin
   begin
-    perform public.void_sale((:'shift_sale_1'::jsonb ->> 'id')::bigint, 'Salah input', 'void-key-0', 'tablet-a');
+    perform public.void_sale(current_setting('test.shift_sale_1')::bigint, 'Salah input', 'void-key-0', 'tablet-a');
     raise exception 'Void tanpa void_access berhasil';
   exception when others then
     if sqlerrm not like '%VOID_DITOLAK%' then raise; end if;

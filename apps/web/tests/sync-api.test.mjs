@@ -163,7 +163,7 @@ test('payload wajib berupa object', async () => {
   }
 });
 
-test('sale.create memanggil create_sale_v2 dengan kunci terpangkas dan payload utuh', async () => {
+test('sale.create memanggil create_sale_v3 dengan kunci terpangkas dan payload utuh', async () => {
   const { handler, rpcCalls, clientCalls } = setup();
   const res = makeRes();
 
@@ -183,9 +183,45 @@ test('sale.create memanggil create_sale_v2 dengan kunci terpangkas dan payload u
   assert.deepEqual(res.body, { ok: true, sale: SALE });
   assert.deepEqual(clientCalls, [{ env: ENV, token: 'user-token' }]);
   assert.equal(rpcCalls.length, 1);
-  assert.equal(rpcCalls[0].name, 'create_sale_v2');
+  assert.equal(rpcCalls[0].name, 'create_sale_v3');
   assert.deepEqual(rpcCalls[0].args, { idempotency_key: 'sale-1', payload: PAYLOAD });
   assert.equal('tenant_id' in rpcCalls[0].args, false);
+});
+
+test('payload offline dari perangkat diteruskan utuh ke create_sale_v3 (harga, PPN, waktu, invoice)', async () => {
+  const { handler, rpcCalls } = setup();
+  const res = makeRes();
+  const offlinePayload = {
+    customer_name: 'Sari',
+    items: [
+      {
+        product_id: 1,
+        qty: 2,
+        price: 10000,
+        discount_type: 'percent',
+        discount_percent: 10,
+        discount_nominal: 0,
+      },
+    ],
+    tax_rate: 11,
+    cash_received: 50000,
+    payment_method: 'Tunai',
+    occurred_at: '2026-12-27T03:00:00.000Z',
+    invoice_no: 'TRX-261227-A3-0007',
+    device_id: 'device-1',
+  };
+
+  await handler(
+    request({
+      body: { operation: 'sale.create', idempotency_key: 'sale-offline-1', payload: offlinePayload },
+    }),
+    res,
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].name, 'create_sale_v3');
+  assert.deepEqual(rpcCalls[0].args, { idempotency_key: 'sale-offline-1', payload: offlinePayload });
 });
 
 test('req.body berupa string JSON diterima', async () => {
