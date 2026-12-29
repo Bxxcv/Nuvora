@@ -29,6 +29,17 @@
 - Modal sukses offline (`PaymentSuccessModal`) dibuka dari transaksi yang dikembalikan `createSale`; dengan dummy yang kini benar (item bernama, total sesuai harga/qty/diskon), data pada modal/struk menjadi konsisten.
 - Tidak ada perubahan database; tidak ada perubahan kode lain.
 
+## Verifikasi preview (bukti lanjutan)
+
+- Endpoint `POST /api/v2/sync` pada deployment `fix/penjualan` (commit `3c412f4`, URL `nuvora-lhvl7t71t-unrageunrage-5385s-projects.vercel.app`): **401 LOGIN-01**, body `{code:"LOGIN-01", title:"Sesi Masuk Tidak Ditemukan", message:"Token login tidak tersedia atau sesi sudah berakhir.", action:"Silakan masuk kembali ke aplikasi."}` — endpoint hidup, environment server tersedia, validasi token berjalan (bukan SYS-00 dan bukan "tidak ada request ke database"). (Dikerjakan via `vercel curl` karena deployment dilindungi Vercel Auth; token tidak dicatat.)
+- Log fungsi Vercel (`vercel logs --project prj_3dvnbIfOGPN2ZPsskunO0C0NUzsu --deployment dpl_3m1FReQMur8tzVu5bJjxS3h8GNkk`): 0 record error (logger hanya mencetak status ≥500; respons 401 validasi bersih).
+- File API ter-deploy: `apps/web/api/v2/sync.js` ada di commit `3c412f4` dan ter-build ke deployment `fix/penjualan`; respons di atas verbawa dari `sync.js` (bukti file tersebut yang berjalan).
+- Environment server `sync.js` (nama saja, nilai tidak ditampilkan): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (Secret, Production + Preview) via `vercel env ls --project prj_3dvnbIfOGPN2ZPsskunO0C0NUzsu`.
+
+## Penyebab preview masih gagal saat diuji user
+
+Preview yang diuji user (`nuvora-hrlwuidsb-unrageunrage-5385s-projects.vercel.app`) adalah deployment `fix/batch-1` (sha `d0eb66e`), **belum mengandung perbaikan `3c412f4`**. Perbaikan sudah ter-deploy terpisah di deployment `fix/penjualan` (`nuvora-lhvl7t71t-...`, sha `3c412f4`). Tidak ada merge ke main, database remote tidak disentuh.
+
 ## Data uji
 
 - Tidak ada perubahan data uji (tidak ada eksekusi SQL; database tidak disentuh).
