@@ -1,75 +1,34 @@
-# Laporan E2E — Preview (POS & Panel)
-
-> **Status:** E2E Playwright headless terhadap preview Vercel (bypass sementara `x-vercel-protection-bypass`, hanya untuk host preview), database remote Supabase (project `twyzbqizflnfhmldguou`). Akun demo: owner dan karyawan; Panel: owner.
+# Laporan — Perbaikan P0 Penjualan Online & Transaksi Offline
 
 ## Ringkasan
 
-- Login POS/Panel berhasil (preview).
-- Validasi logo (tipe salah, >2 MB, PNG valid) berfungsi; validasi hanya bisa diuji dengan akun owner (RLS storage bucket `receipt-logos` mewajibkan owner).
-- Arsip produk via POS dan via Panel berhasil (dialog konfirmasi jelas; produk hilang dari daftar dan Kasir; DB `archived_at=true`).
-- Kuota karyawan: 4 → 5 setelah tambah → 4 setelah dinonaktifkan (nonaktif tidak dihitung).
-- Offline sale: terantre di outbox (badge "Kirim sekarang 1", toast "Transaksi disimpan di perangkat"), tetapi modal konfirmasi offline tidak muncul dan data dummy transaksi salah (total Rp 0, item nama kosong).
-- Online sale via UI gagal ("Pembayaran gagal ... Kode: SYNC-01"); tidak ada request ke `/api/v2/sync`.
-- Mobile 360 px: `scrollWidth == clientWidth` untuk POS dan Panel (tanpa overflow di level dokumen).
-- Tidak ada console error yang terlihat.
+- Root cause offline: transaksi dummy yang dibangkitkan dari `frozenPayload` di `apps/web/src/contexts/PosContext.tsx` (blok `const dummyTransaction`) memakai `name: ''`, `total: 0`, `subtotal/discount/tax/total = 0`, padahal `frozenPayload` memuat harga/diskon; total dan nama item di struk offline menjadi salah.
+- Root cause online: permintaan ke `/api/v2/sync` dibangkitkan inline di `PosContext.tsx` (fetch + `Authorization: Bearer ${await supabase.auth.getSession()...}` di dalam template) tanpa resolusi token dulu; token bisa menjadi kosong dan error jaringan (SYNC-01) tanpa request yang tervalidasi.
 
-## Skenario
+## Perubahan
 
-| No | Skenario | Hasil | Bukti / output |
-|---|---|---|---|
-| 1 | Login POS (akun owner) | LULUS | Output: login berhasil; halaman Ringkasan/Kasir/Produk/Pengaturan terbuka. Output asli: TIDAK ADA BUKSI |
-| 2 | Login POS (akun karyawan) | LULUS | Output: login berhasil; halaman Ringkasan ter-load. Output asli: TIDAK ADA BUKSI |
-| 3 | Login Panel (akun owner) | LULUS | Output: `PANEL LOGIN OK`; halaman Ringkasan Usaha ter-load. Output asli: TIDAK ADA BUKSI |
-| 4 | Upload logo dengan tipe salah (`bad.txt`, `text/plain`) | LULUS | Output: `PASS Logo tolak tipe salah Logo harus berupa gambar PNG, JPG, atau WebP. Pilih file lain lalu unggah kembali. [SYS-00]` |
-| 5 | Upload logo >2 MB (`big.png`, 2 MB + 1 byte) | LULUS | Output: `PASS Logo tolak >2MB Ukuran logo maksimal 2 MB. Pilih gambar yang lebih kecil lalu unggah kembali. [SYS-00]` |
-| 6 | Upload logo valid PNG | LULUS | Output: `PASS Logo valid terunggah` + pratinjau tampil (`img[alt="Pratinjau logo usaha"]`) |
-| 7 | Buat produk via POS | LULUS | Output: `PASS Produk POS dibuat E2E Arsip POS 349509` |
-| 8 | Arsip produk via POS (klik `Hapus ...`, konfirmasi `Ya, Arsipkan`) | LULUS | Produk hilang dari katalog dan Kasir setelah konfirmasi |
-| 9 | Buat produk offline lalu offline sale (Uang pas + Bayar) | TIDAK DITES | Toast `Transaksi disimpan di perangkat`; antrean `Kirim sekarang 1`; modal `Pembayaran Berhasil` TIDAK muncul; data dummy transaksi salah (total Rp 0, item nama kosong) |
-| 10 | Online sale via Kasir (pilih produk, Uang pas, Bayar) | GAGAL | Output: `Pembayaran gagal Koneksi ke server gagal atau timeout. Data belum tersimpan di server. Kode: SYNC-01 Periksa internet lalu coba lagi`; tidak ada request ke `/api/v2/sync` |
-| 11 | Buat produk via Panel lalu arsip via Panel | LULUS | Output: `PASS Produk panel dibuat E2E Panel 748118`; `PASS Produk panel hilang setelah arsip` |
-| 12 | Tambah karyawan | LULUS | Output: kuota `4 akpi aktif (Tanpa batas)` → `5 akpi aktif (Tanpa batas)` → `4 akpi aktif (Tanpa batas)` setelah dinonaktifkan |
-| 13 | Mobile 360 px (POS dan Panel) | LULUS | Output: POS `sw=360, cw=360, bodySw=360`; Panel `sw=345, cw=345` |
-| 14 | Sinkron transaksi offline | TIDAK DITES | Output: tidak ada transaksi yang tersinkronkan (cek DB `transactions`) |
-| 15 | Upload logo dengan akun karyawan | GAGAL | Output: error 403 AccessDenied; alasan: RLS policy `receipt_logos_insert` (`supabase/migrations/20261225000001_free_pro_entitlements.sql:382`) mewajibkan `current_user_role() = 'owner'` |
+- `apps/web/src/lib/saleSyncClient.js` (baru):
+  - `buildOfflineDummyTransaction({ frozenPayload, products, idempotencyKey })` — membangkitkan dummy transaction dengan item yang memakai nama/image/kategori dari lookup `products` dan total/subtotal/diskon yang dihitung dari harga, qty, dan diskon item.
+  - `postSaleToSync({ supabase, fetchImpl, idempotencyKey, payload })` — mengambil token dari sesi terlebih dahulu (melempar `Sesi tidak tersedia` kalau tidak ada), lalu mengirim `POST /api/v2/sync` dengan header `Authorization: Bearer <token>` dan body `{ operation: 'sale.create', idempotency_key, payload }`; melempar error bila respons bukan `{ ok: true, sale }`.
+- `apps/web/src/contexts/PosContext.tsx`:
+  - import helper dari `../lib/saleSyncClient.js`.
+  - blok dummy offline kini memanggil `buildOfflineDummyTransaction({ frozenPayload, products, idempotencyKey })`.
+  - blok online kini memanggil `postSaleToSync({ supabase, idempotencyKey, payload: frozenPayload })` lalu `mapTransaction(...)`; blok fetch inline diganti.
+- `apps/web/tests/saleSyncClient.test.mjs` (baru): 3 test (dummy offline dengan diskon persen; `postSaleToSync` mengirim request dengan header Authorization benar; tanpa token sesi ditolak).
 
-## Di mana yang diuji
+## Bukti
 
-- Lokasi: **preview** (Vercel), dengan bypass header sementara.
-- Database: **remote Supabase** (project `twyzbqizflnfhmldguou`).
+- `node --test apps/web/tests/saleSyncClient.test.mjs` → 3/3 PASS (test ditulis dulu, gagal dengan `ERR_MODULE_NOT_FOUND` sebelum modul dibuat).
+- `node --test apps/web/tests/sync-api.test.mjs` → 16/16 PASS.
+- `cd apps/web && npm run build` → exit 0.
+- `cd apps/web && npm run lint` → exit 0.
+- `npm run build` (root) → exit 0.
 
-## Data uji yang dibuat atau diubah
+## Catatan
 
-- Produk uji (semua kini `archived_at` di-set):
-  - `E2E Arsip POS 349509`
-  - `E2E Offline 349509`
-  - `E2E Debug 0360`
-  - `E2E Debug 6790`
-  - `E2E Panel 748118`
-  - `E2E Offline Sync 938283`
-- Karyawan uji (semua dinonaktifkan).
-- `public.settings.receipt_logo_url` untuk tenant demo: di-reset ke `''`.
-- Transaksi uji: tidak ada (semua usaha online gagal; offline tidak tersinkronkan).
+- Modal sukses offline (`PaymentSuccessModal`) dibuka dari transaksi yang dikembalikan `createSale`; dengan dummy yang kini benar (item bernama, total sesuai harga/qty/diskon), data pada modal/struk menjadi konsisten.
+- Tidak ada perubahan database; tidak ada perubahan kode lain.
 
-Status data: **sudah dibersihkan** (produk diarsipkan, karyawan dinonaktifkan, logo di-reset).
+## Data uji
 
-## SQL yang dijalankan ke database remote
-
-Alat: `python3 /data/tmp/opencode/e2e/sql.py "<SQL>"` (Supabase Management API).
-
-SQL yang dijalankan:
-1. `select id, name, archived_at is not null as archived from public.products where name like 'E2E %' order by id`
-2. `select receipt_logo_url from public.settings where tenant_id='0554fa28-238d-4bcc-9932-d8775158db40'`
-3. `update public.products set archived_at = coalesce(archived_at, now()) where name in ('E2E Offline 349509','E2E Debug 0360','E2E Debug 6790'); update public.settings set receipt_logo_url = '' where tenant_id='0554fa28-238d-4bcc-9932-d8775158db40';`
-
-Output yang terlihat:
-- Produk uji semua `archived: true`.
-- `receipt_logo_url` hasil `''`.
-
-## Bug dan kritik yang ditemukan
-
-- **Offline dummy transaksi salah** (`apps/web/src/contexts/PosContext.tsx:1015`): transaksi dummy yang dibangkitkan dari `frozenPayload` memiliki item dengan `name: ''` dan `subtotal/discount/tax/total = 0`, padahal `frozenPayload` memuat data harga/diskon/PPN; total/tanggal di struk offline akan salah.
-- **Online sale via UI gagal** (kode `SYS-00`/`SYNC-01`): toast `Pembayaran gagal Koneksi ke server gagal atau timeout. Data belum tersimpan di server. Kode: SYNC-01 Periksa internet lalu coba lagi`; tidak ada request ke `/api/v2/sync`. Penyebab belum diidentifikasi.
-- **Karyawan tidak bisa mengunggah logo**: error 403 AccessDenied; RLS policy `receipt_logos_insert` (`supabase/migrations/20261225000001_free_pro_entitlements.sql:382`) mewajibkan `current_user_role() = 'owner'`; UI tidak memberitahu bahwa upload logo hanya pemilik.
-- **Modal konfirmasi offline (Pembayaran Berhasil) tidak muncul** setelah sale offline.
-- **Kritik UI/UX** (dari run/screenshot awal): tabel produk terpotong di 360 px (contoh `min-w-[840px]` di `apps/web/src/pages/Produk.tsx:302`); floating chat widget menimpa area aksi; greeting berulang nama usaha; label "Aktif" vs "Undangan" pada karyawan uji; progress bar kosong untuk paket tanpa batas.
+- Tidak ada perubahan data uji (tidak ada eksekusi SQL; database tidak disentuh).

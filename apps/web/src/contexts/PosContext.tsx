@@ -11,6 +11,7 @@ import {
   saveSaleToOutbox, setSetting,
 } from '../lib/offlineDb';
 import { syncOutboxOnce } from '../lib/syncWorker';
+import { buildOfflineDummyTransaction, postSaleToSync } from '../lib/saleSyncClient.js';
 import Modal from '../components/Modal';
 
 export type ToastItem = {
@@ -804,75 +805,17 @@ export function PosProvider({ children }: { children: ReactNode }) {
         title: 'Transaksi tersimpan di perangkat',
         message: 'Data akan dikirim ke server saat koneksi pulih.',
       });
-      // Dummy transaction dengan status offline
-      const dummyTransaction: Transaction = {
-        id: 0,
-        invoice: frozenPayload.invoice_no || `TRX-LOCAL-${Date.now()}`,
-        customer_name: frozenPayload.customer_name,
-        items: frozenPayload.items.map((item) => ({
-          product_id: item.product_id,
-          name: '',
-          price: item.price || 0,
-          qty: item.qty,
-          image: '',
-          category: '',
-          discount_type: item.discount_type,
-          discount_percent: item.discount_percent || 0,
-          discount_nominal: item.discount_nominal || 0,
-          discount: 0,
-          total: 0,
-        })),
-        subtotal: 0,
-        discount: 0,
-        tax: 0,
-        total: 0,
-        payment_method: frozenPayload.payment_method,
-        payment_status: frozenPayload.payment_method === 'QRIS' ? 'menunggu' : 'lunas',
-        status: 'Tersimpan di perangkat',
-        cash_received: frozenPayload.cash_received,
-        change_amount: 0,
-        trx_date: new Date().toISOString().slice(0, 10),
-        trx_time: new Date().toLocaleTimeString('id-ID'),
-        stock_flag: false,
-        idempotency_key: idempotencyKey,
-        verified_at: null,
-        verified_by: null,
-        created_at: new Date().toISOString(),
-      };
+      // Dummy transaction dengan status offline (data struk mengikuti frozenPayload)
+      const dummyTransaction: Transaction = buildOfflineDummyTransaction({ frozenPayload, products, idempotencyKey }) as Transaction;
       return dummyTransaction;
     }
 
     // 3. Online: kirim ke server via sync endpoint
-    const syncUrl = '/api/v2/sync';
     try {
-      const response = await fetch(syncUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await supabase.auth.getSession().then(({ data }) => data.session?.access_token || '')}`,
-        },
-        body: JSON.stringify({
-          operation: 'sale.create',
-          idempotency_key: idempotencyKey,
-          payload: frozenPayload,
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.message || `HTTP ${response.status}`);
-      }
-
-      const result = await response.json();
-      if (!result.ok || !result.sale) {
-        throw new Error('Respons server tidak valid');
-      }
-
+      const created = mapTransaction(await postSaleToSync({ supabase, idempotencyKey, payload: frozenPayload }));
       // Sukses: hapus outbox, refresh, return hasil
       await deleteOutbox(outboxId);
       await refresh(true);
-
-      const created = mapTransaction(result.sale as DbTransactionRow);
       return created;
     } catch (err) {
       // Gagal kirim: biarkan baris outbox untuk sync worker, lalu throw error
