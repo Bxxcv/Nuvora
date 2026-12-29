@@ -28,4 +28,4 @@ Function memanggil RPC `landing_lead_create`, `landing_lead_get`, `landing_lead_
 
 Deploy sebagai project terpisah dengan root directory `apps/landing`.
 
-Catatan audit 28 Des 2026: teks landing menyatakan batas Free 3 pengguna, sedangkan migration lokal terbaru menetapkan 6 akun aktif total. Jangan menganggap salinan di landing sama dengan batas yang ditegakkan server; selaraskan terpisah setelah diverifikasi.
+Catatan audit 28 Des 2026: teks landing sudah diselaraskan ke batas Free 6 akun aktif total (pemilik + 5 karyawan; karyawan nonaktif tidak dihitung), sesuai migration lokal terbaru.

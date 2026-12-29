@@ -37,11 +37,13 @@ export default function PengaturanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 3,
+    aktif_terpakai: 0,
+    batas_pengguna: 6,
   });
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const isPro = isProPlan(packageInfo.nama_paket);
+  const usedUsers = packageInfo.aktif_terpakai ?? packageInfo.pengguna_terpakai;
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -139,7 +141,7 @@ export default function PengaturanPage() {
       : Math.min(
           100,
           Math.round(
-            (packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100
+            (usedUsers / Math.max(1, packageInfo.batas_pengguna)) * 100
           )
         );
   const planFeatures = isPro
@@ -150,7 +152,7 @@ export default function PengaturanPage() {
         'HPP, laba & pengeluaran',
       ]
     : [
-        'Hingga 3 pengguna (termasuk Pemilik)',
+        'Hingga 6 akun aktif: pemilik + 5 karyawan (nonaktif tidak dihitung)',
         'Kasir, produk, stok, struk & absensi',
         'Watermark Nuvora di struk',
         'Laporan ringkas',
@@ -366,8 +368,8 @@ export default function PengaturanPage() {
                 <span className="text-[#526082]">Pengguna Terpakai / Batas</span>
                 <span className="text-[#0B1536]">
                   {packageInfo.batas_pengguna == null
-                    ? `${packageInfo.pengguna_terpakai} Akun (Tanpa batas)`
-                    : `${packageInfo.pengguna_terpakai} / ${packageInfo.batas_pengguna} Akun`}
+                    ? `${usedUsers} Akun Aktif (Tanpa batas)`
+                    : `${usedUsers} / ${packageInfo.batas_pengguna} Akun Aktif`}
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white">
@@ -379,7 +381,7 @@ export default function PengaturanPage() {
               <p className="text-[11px] text-[#526082]">
                 {isPro
                   ? 'Paket Pro aktif: pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap & ekspor CSV, serta HPP, laba & pengeluaran.'
-                  : 'Paket Gratis mendukung 3 pengguna. Upgrade ke Pro untuk pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap, serta HPP, laba & pengeluaran.'}
+                  : 'Paket Gratis mendukung 6 akun aktif (pemilik + 5 karyawan; karyawan nonaktif tidak dihitung). Upgrade ke Pro untuk pengguna tanpa batas, custom struk/hapus watermark, laporan lengkap, serta HPP, laba & pengeluaran.'}
               </p>
             </div>
 
