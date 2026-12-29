@@ -29,16 +29,26 @@
 - Modal sukses offline (`PaymentSuccessModal`) dibuka dari transaksi yang dikembalikan `createSale`; dengan dummy yang kini benar (item bernama, total sesuai harga/qty/diskon), data pada modal/struk menjadi konsisten.
 - Tidak ada perubahan database; tidak ada perubahan kode lain.
 
-## Verifikasi preview (bukti lanjutan)
+## Perbaikan lanjutan (commit `28e34ef`, branch `fix/penjualan`)
 
-- Endpoint `POST /api/v2/sync` pada deployment `fix/penjualan` (commit `3c412f4`, URL `nuvora-lhvl7t71t-unrageunrage-5385s-projects.vercel.app`): **401 LOGIN-01**, body `{code:"LOGIN-01", title:"Sesi Masuk Tidak Ditemukan", message:"Token login tidak tersedia atau sesi sudah berakhir.", action:"Silakan masuk kembali ke aplikasi."}` — endpoint hidup, environment server tersedia, validasi token berjalan (bukan SYS-00 dan bukan "tidak ada request ke database"). (Dikerjakan via `vercel curl` karena deployment dilindungi Vercel Auth; token tidak dicatat.)
-- Log fungsi Vercel (`vercel logs --project prj_3dvnbIfOGPN2ZPsskunO0C0NUzsu --deployment dpl_3m1FReQMur8tzVu5bJjxS3h8GNkk`): 0 record error (logger hanya mencetak status ≥500; respons 401 validasi bersih).
-- File API ter-deploy: `apps/web/api/v2/sync.js` ada di commit `3c412f4` dan ter-build ke deployment `fix/penjualan`; respons di atas verbawa dari `sync.js` (bukti file tersebut yang berjalan).
-- Environment server `sync.js` (nama saja, nilai tidak ditampilkan): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (Secret, Production + Preview) via `vercel env ls --project prj_3dvnbIfOGPN2ZPsskunO0C0NUzsu`.
+Checkout online masih `SYS-00` dan log Supabase tidak ada panggilan `create_sale_v3` — karena kode sebelumnya mengirim lewat HTTP `POST /api/v2/sync` yang tidak terpanggil/digagalkan gateway, bukan karena RPC hilang.
 
-## Penyebab preview masih gagal saat diuji user
+- `apps/web/src/lib/saleSyncClient.js` (`postSaleToSync`): ganti `fetch('/api/v2/sync')` → `supabase.rpc('create_sale_v3', { idempotency_key, payload })` langsung (`create_kasbon_sale` kalau `payment_method === 'Kasbon'`); token sesi diambil dulu (`Sesi tidak tersedia` kalau kosong); error RPC dilemparkan utuh agar pesan asli server muncul di toast.
+- `apps/web/src/lib/syncWorker.ts` (`sendRow`, pengirim outbox): ganti `fetch('/api/v2/sync')` → `supabase.rpc(...)` dengan payload & kunci idempotensi sama. RPC ditolak server → outbox ditandai `rejected`, `last_error` = pesan asli, berhenti coba ulang. Gangguan jaringan/transport → outbox tetap `pending`, coba ulang dengan backoff (maks 3 kali).
+- `apps/web/src/lib/api.ts`: pesan `SYS-00` sekarang sertakan respons asli server di `cause` untuk diagnosis.
+- `apps/web/tests/saleSyncClient.test.mjs`: uji `postSaleToSync` memanggil `create_sale_v3`/`create_kasbon_sale` dengan kunci & payload benar, tolak tanpa token sesi, dilemparkan error RPC.
 
-Preview yang diuji user (`nuvora-hrlwuidsb-unrageunrage-5385s-projects.vercel.app`) adalah deployment `fix/batch-1` (sha `d0eb66e`), **belum mengandung perbaikan `3c412f4`**. Perbaikan sudah ter-deploy terpisah di deployment `fix/penjualan` (`nuvora-lhvl7t71t-...`, sha `3c412f4`). Tidak ada merge ke main, database remote tidak disentuh.
+## Verifikasi (branch `fix/penjualan`, commit `28e34ef`)
+
+- `node --test apps/web/tests/saleSyncClient.test.mjs apps/web/tests/sync-api.test.mjs` → **21/21 PASS**.
+- `cd apps/web && npm run build` → exit 0 (PWA ter-build, tanpa error).
+- `cd apps/web && npm run lint` → exit 0.
+- Tidak ada perubahan database / migrasi; database remote tidak disentuh. Tidak ada merge ke main.
+
+## Verifikasi preview sebelumnya (sejarah)
+
+- Endpoint `POST /api/v2/sync` pada deployment lama `fix/penjualan` (`nuvora-lhvl7t71t-...`, sha `3c412f4`): **401 LOGIN-01** body verbawa dari `sync.js` — endpoint hidup, env `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` tersedia (nama saja, nilai tidak ditampilkan), validasi token berjalan. (via `vercel curl`; token tidak dicatat.)
+- Preview yang diuji user (`nuvora-hrlwuidsb-...`) adalah deployment `fix/batch-1` (sha `d0eb66e`), **belum memuat perbaikan** ini. Perbaikan sekarang ada di branch `fix/penjualan` (commit `28e34ef`), siap di-deploy ulang.
 
 ## Data uji
 
