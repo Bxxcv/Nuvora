@@ -15,7 +15,7 @@ const MAX_PRICE = 999_999_999_999;
 const MAX_STOCK = 1_000_000_000;
 const PRODUK_LIMIT_GRATIS = 1000;
 
-type DeletePreview = { action: 'archive' | 'delete'; sold: boolean; used_in_recipe: boolean };
+type DeletePreview = { action: string; sold: boolean; used_in_recipe: boolean };
 
 function productImagePath(url: string): string | null {
   const marker = '/product-images/';
@@ -215,7 +215,7 @@ export default function Produk() {
       const { data, error } = await supabase.rpc('product_delete_preview', { p_product_id: product.id });
       if (error) throw error;
       const preview = data as DeletePreview | null;
-      if (!preview?.action) throw new Error('PAYLOAD_TIDAK_VALID');
+      if (preview?.action !== 'archive') throw new Error('PAYLOAD_TIDAK_VALID');
       setDeletePreview(preview);
       setDeleteTarget(product);
     } catch (e) {
@@ -231,8 +231,8 @@ export default function Produk() {
     try {
       const { data, error } = await supabase.rpc('product_delete', { p_product_id: deleteTarget.id });
       if (error) throw error;
-      const result = data as { action?: 'archive' | 'delete'; image?: string } | null;
-      if (!result?.action) throw new Error('PAYLOAD_TIDAK_VALID');
+      const result = data as { action?: string; image?: string } | null;
+      if (result?.action !== 'archive') throw new Error('PAYLOAD_TIDAK_VALID');
       const imagePath = result.image ? productImagePath(result.image) : null;
       let imageCleanupFailed = false;
       if (imagePath) {
@@ -242,11 +242,7 @@ export default function Produk() {
       await refresh(true);
       setDeleteTarget(null);
       setDeletePreview(null);
-      if (result.action === 'archive') {
-        showToast({ type: 'success', title: 'Produk diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` });
-      } else {
-        showToast({ type: 'success', title: 'Produk dihapus permanen', message: `${deleteTarget.name} dihapus dari katalog.` });
-      }
+      showToast({ type: 'success', title: 'Produk diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` });
       if (imageCleanupFailed) {
         showError('Foto produk belum terhapus', new AppError({
           code: 'SYNC-03',
@@ -656,30 +652,23 @@ export default function Produk() {
       <Modal
         open={!!deleteTarget && !!deletePreview}
         onClose={() => { if (!deleting) { setDeleteTarget(null); setDeletePreview(null); } }}
-        title={deletePreview?.action === 'archive' ? 'Arsipkan Produk?' : 'Hapus Produk Permanen?'}
+        title="Arsipkan Produk?"
         width={420}
         footer={
           <div className="flex justify-end gap-2">
             <button type="button" disabled={deleting} onClick={() => { setDeleteTarget(null); setDeletePreview(null); }} className="btn-ghost px-4 disabled:opacity-60">Batal</button>
             <button type="button" disabled={deleting} onClick={() => void handleDelete()} className="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60">
-              {deleting ? 'Memproses…' : deletePreview?.action === 'archive' ? 'Ya, Arsipkan' : 'Ya, Hapus Permanen'}
+              {deleting ? 'Memproses…' : 'Ya, Arsipkan'}
             </button>
           </div>
         }
       >
         <div className="flex gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><AlertTriangle className="h-5 w-5" /></span>
-          {deletePreview?.action === 'archive' ? (
-            <div className="space-y-2 text-xs leading-relaxed text-slate-600">
-              <p>Produk <b className="text-slate-900">{deleteTarget?.name}</b> {deletePreview.sold ? 'pernah terjual' : 'dipakai pada resep'}, jadi tidak dihapus permanen.</p>
-              <p>Produk akan <b>diarsipkan</b>: hilang dari layar Kasir, tetapi laporan dan transaksi lama tetap utuh. Foto produk akan dibersihkan.</p>
-            </div>
-          ) : (
-            <div className="space-y-2 text-xs leading-relaxed text-slate-600">
-              <p>Produk <b className="text-slate-900">{deleteTarget?.name}</b> belum pernah terjual dan tidak dipakai resep.</p>
-              <p>Produk akan <b>dihapus permanen</b> dari katalog beserta fotonya. Tindakan ini tidak dapat dibatalkan.</p>
-            </div>
-          )}
+          <div className="space-y-2 text-xs leading-relaxed text-slate-600">
+            <p>Produk <b className="text-slate-900">{deleteTarget?.name}</b> akan <b>diarsipkan</b>, bukan dihapus permanen.</p>
+            <p>Produk hilang dari layar Kasir, tetapi laporan, transaksi, dan resep lama tetap utuh. Foto produk akan dibersihkan. Penjualan offline yang masih antre tetap diterima dan ditandai.</p>
+          </div>
         </div>
       </Modal>
     </div>

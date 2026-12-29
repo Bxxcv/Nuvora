@@ -171,12 +171,12 @@ export default function ProdukPage() {
     setCheckingDeleteId(product.id);
     const { data, error: previewError } = await supabase.rpc('product_delete_preview', { p_product_id: product.id });
     setCheckingDeleteId(null);
-    const preview = data as { action?: 'archive' | 'delete'; sold?: boolean; used_in_recipe?: boolean } | null;
-    if (previewError || !preview?.action) {
+    const preview = data as { action?: string; sold?: boolean; used_in_recipe?: boolean } | null;
+    if (previewError || preview?.action !== 'archive') {
       setError({ code: 'SYS-00', title: 'Gagal Memeriksa Produk', message: previewError?.message || 'Status produk tidak bisa dibaca dari server.', action: 'Muat ulang halaman lalu coba lagi.' });
       return;
     }
-    setDeletePreview({ action: preview.action, sold: Boolean(preview.sold), used_in_recipe: Boolean(preview.used_in_recipe) });
+    setDeletePreview({ action: 'archive', sold: Boolean(preview.sold), used_in_recipe: Boolean(preview.used_in_recipe) });
     setDeleteTarget(product);
   };
 
@@ -184,8 +184,8 @@ export default function ProdukPage() {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
     const { data, error: delError } = await supabase.rpc('product_delete', { p_product_id: deleteTarget.id });
-    const result = data as { action?: 'archive' | 'delete'; image?: string } | null;
-    if (delError || !result?.action) {
+    const result = data as { action?: string; image?: string } | null;
+    if (delError || result?.action !== 'archive') {
       setDeleting(false);
       setDeleteTarget(null);
       setDeletePreview(null);
@@ -207,9 +207,7 @@ export default function ProdukPage() {
     setDeleting(false);
     setDeleteTarget(null);
     setDeletePreview(null);
-    setSuccess(result.action === 'archive'
-      ? { title: 'Produk Diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` }
-      : { title: 'Produk Dihapus Permanen', message: `${deleteTarget.name} dihapus dari katalog.` });
+    setSuccess({ title: 'Produk Diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` });
     if (imageCleanupFailed) {
       setError({ code: 'SYNC-03', title: 'Foto Produk Belum Terhapus', message: 'Produk sudah diproses, tetapi file foto gagal dibersihkan dari penyimpanan.', action: 'Muat ulang halaman lalu periksa katalog.' });
     }
@@ -431,11 +429,9 @@ export default function ProdukPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget) && Boolean(deletePreview)}
-        title={deletePreview?.action === 'archive' ? 'Arsipkan produk ini?' : 'Hapus produk ini permanen?'}
-        description={deletePreview?.action === 'archive'
-          ? `Produk ${deleteTarget?.name || ''} ${deletePreview.sold ? 'pernah terjual' : 'dipakai pada resep'}, jadi akan diarsipkan: hilang dari Kasir dan laporan lama tetap utuh. Foto produk ikut dibersihkan.`
-          : `Produk ${deleteTarget?.name || ''} belum pernah terjual dan tidak dipakai resep, jadi akan dihapus permanen beserta fotonya. Tindakan ini tidak dapat dibatalkan.`}
-        confirmLabel={deletePreview?.action === 'archive' ? 'Ya, Arsipkan' : 'Ya, Hapus Permanen'}
+        title="Arsipkan produk ini?"
+        description={`Produk ${deleteTarget?.name || ''} akan diarsipkan: hilang dari Kasir dan laporan lama tetap utuh. Foto produk ikut dibersihkan. Penjualan offline yang masih antre tetap diterima dan ditandai.`}
+        confirmLabel="Ya, Arsipkan"
         tone="danger"
         loading={deleting}
         onConfirm={() => void confirmDelete()}

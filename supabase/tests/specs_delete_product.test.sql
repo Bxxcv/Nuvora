@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
--- Hapus produk: pernah terjual/dipakai resep -> arsip; belum pernah -> hapus permanen.
--- Laporan lama, resep, dan ledger stok tetap utuh.
+-- Hapus produk = arsip untuk semua produk (pernah terjual, dipakai resep, atau belum pernah).
+-- Laporan lama, resep, dan ledger stok tetap utuh; baris produk tidak dihapus.
 
 begin;
 
@@ -43,17 +43,19 @@ values (:'del_tenant', :recipe_id, :ingredient_id, 10);
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', false);
 
--- Pratinjau aksi.
+-- Pratinjau aksi: semuanya arsip.
 select 1 / (case when (public.product_delete_preview(:sold_id) ->> 'action') = 'archive' then 1 else 0 end) as assert_preview_sold_archive;
 select 1 / (case when (public.product_delete_preview(:recipe_id) ->> 'action') = 'archive' then 1 else 0 end) as assert_preview_recipe_archive;
-select 1 / (case when (public.product_delete_preview(:delete_id) ->> 'action') = 'delete' then 1 else 0 end) as assert_preview_delete;
+select 1 / (case when (public.product_delete_preview(:delete_id) ->> 'action') = 'archive' then 1 else 0 end) as assert_preview_delete_archive;
 
 -- Pernah terjual: arsip, transaksi dan item lama utuh.
 select public.product_delete(:sold_id) as sold_result \gset
 select 1 / (case when (:'sold_result'::jsonb ->> 'action') = 'archive' then 1 else 0 end) as assert_sold_archived;
+reset role;
 select 1 / (case when exists (
   select 1 from public.products p where p.id = :sold_id and p.archived_at is not null and p.image = ''
 ) then 1 else 0 end) as assert_sold_row_archived;
+set role authenticated;
 select 1 / (case when exists (
   select 1 from public.transactions t
   where t.tenant_id = :'del_tenant' and t.invoice = 'TRX-DEL-001'
@@ -63,26 +65,33 @@ select 1 / (case when exists (
 -- Dipakai resep: arsip, resep tetap ada.
 select public.product_delete(:recipe_id) as recipe_result \gset
 select 1 / (case when (:'recipe_result'::jsonb ->> 'action') = 'archive' then 1 else 0 end) as assert_recipe_archived;
+reset role;
 select 1 / (case when exists (
   select 1 from public.products p where p.id = :recipe_id and p.archived_at is not null
 ) then 1 else 0 end) as assert_recipe_row_archived;
 select 1 / (case when exists (
   select 1 from public.recipe_items r where r.product_id = :recipe_id
 ) then 1 else 0 end) as assert_recipe_item_intact;
+set role authenticated;
 
--- Belum pernah: hapus permanen, gambar dikembalikan untuk dibersihkan klien, ledger stok tetap ada.
+-- Belum pernah terpakai: tetap arsip (bukan hapus permanen), gambar dikembalikan untuk dibersihkan klien.
 select public.product_delete(:delete_id) as delete_result \gset
-select 1 / (case when (:'delete_result'::jsonb ->> 'action') = 'delete' then 1 else 0 end) as assert_deleted_action;
+select 1 / (case when (:'delete_result'::jsonb ->> 'action') = 'archive' then 1 else 0 end) as assert_delete_archived_action;
 select 1 / (case when (:'delete_result'::jsonb ->> 'image') like '%/product-images/delete.jpg' then 1 else 0 end) as assert_delete_image_returned;
-select 1 / (case when not exists (
-  select 1 from public.products p where p.id = :delete_id
-) then 1 else 0 end) as assert_product_deleted;
 reset role;
+select 1 / (case when exists (
+  select 1 from public.products p where p.id = :delete_id and p.archived_at is not null and p.image = ''
+) then 1 else 0 end) as assert_product_row_archived_not_deleted;
+select 1 / (case when not exists (
+  select 1 from public.stock_movements m
+  where m.tenant_id = :'del_tenant' and m.product_id = :delete_id
+    and m.reason = 'product.delete'
+) then 1 else 0 end) as assert_no_delete_stock_ledger_entry;
 select 1 / (case when exists (
   select 1 from public.stock_movements m
   where m.tenant_id = :'del_tenant' and m.product_id = :delete_id
-    and m.reason = 'product.delete' and m.product_name = 'Produk Belum Terpakai'
-) then 1 else 0 end) as assert_ledger_intact;
+    and m.reason = 'product.create'
+) then 1 else 0 end) as assert_create_stock_ledger_intact;
 
 rollback;
 
