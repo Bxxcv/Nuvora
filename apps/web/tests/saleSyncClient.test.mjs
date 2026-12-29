@@ -43,44 +43,79 @@ test('buildOfflineDummyTransaction mengisi nama item, harga, diskon, total, subt
   assert.equal(tx.idempotency_key, 'k-offline-1');
 });
 
-test('postSaleToSync mengirim POST ke /api/v2/sync dengan Authorization Bearer token dari sesi', async () => {
-  const calls = [];
-  const fetchImpl = async (url, init) => {
-    calls.push({ url, init });
-    return { ok: true, json: async () => ({ ok: true, sale: { id: 17 } }) };
-  };
+test('postSaleToSync memanggil create_sale_v3 dengan kunci dan payload dari sesi', async () => {
+  const rpcCalls = [];
   const supabase = {
     auth: { getSession: async () => ({ data: { session: { access_token: 'tok-123' } } }) },
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args });
+      return { data: { id: 17 }, error: null };
+    },
   };
 
   const sale = await postSaleToSync({
     supabase,
-    fetchImpl,
     idempotencyKey: 'k1',
     payload: { customer_name: 'Sari', items: [], payment_method: 'Tunai' },
   });
 
   assert.equal(sale.id, 17);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/api/v2/sync');
-  assert.equal(calls[0].init.method, 'POST');
-  assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
-  assert.equal(calls[0].init.headers.Authorization, 'Bearer tok-123');
-  const body = JSON.parse(calls[0].init.body);
-  assert.equal(body.operation, 'sale.create');
-  assert.equal(body.idempotency_key, 'k1');
-  assert.equal(body.payload.customer_name, 'Sari');
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].name, 'create_sale_v3');
+  assert.deepEqual(rpcCalls[0].args, {
+    idempotency_key: 'k1',
+    payload: { customer_name: 'Sari', items: [], payment_method: 'Tunai' },
+  });
+});
+
+test('postSaleToSync memanggil create_kasbon_sale untuk pembayaran Kasbon', async () => {
+  const rpcCalls = [];
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'tok-123' } } }) },
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args });
+      return { data: { id: 18 }, error: null };
+    },
+  };
+
+  const sale = await postSaleToSync({
+    supabase,
+    idempotencyKey: 'k2',
+    payload: { customer_name: 'Sari', items: [], payment_method: 'Kasbon' },
+  });
+
+  assert.equal(sale.id, 18);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].name, 'create_kasbon_sale');
 });
 
 test('postSaleToSync menolak tanpa token sesi', async () => {
-  const supabase = { auth: { getSession: async () => ({ data: { session: null } }) } };
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: null } }) },
+    rpc: async () => { throw new Error('should not rpc'); },
+  };
   await assert.rejects(
     postSaleToSync({
       supabase,
-      fetchImpl: async () => { throw new Error('should not fetch'); },
       idempotencyKey: 'k1',
       payload: { customer_name: 'S', items: [], payment_method: 'Tunai' },
     }),
     /Sesi tidak tersedia/,
+  );
+});
+
+test('postSaleToSync dilemparkan error RPC server agar pesan asli muncul di toast', async () => {
+  const rpcError = Object.assign(new Error('IDEMPOTENCY_CONFLICT'), { code: 'P0001' });
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'tok-123' } } }) },
+    rpc: async () => ({ data: null, error: rpcError }),
+  };
+  await assert.rejects(
+    postSaleToSync({
+      supabase,
+      idempotencyKey: 'k1',
+      payload: { customer_name: 'S', items: [], payment_method: 'Tunai' },
+    }),
+    /IDEMPOTENCY_CONFLICT/,
   );
 });

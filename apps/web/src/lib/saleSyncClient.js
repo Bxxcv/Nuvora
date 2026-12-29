@@ -1,4 +1,4 @@
-// Helper untuk transaksi offline (dummy) dan permintaan sale ke /api/v2/sync.
+// Helper untuk transaksi offline (dummy) dan permintaan sale langsung ke RPC create_sale_v3.
 // Ditulis sebagai .js agar bisa diuji langsung dengan node --test (ESM).
 
 function unitDiscountOf(item) {
@@ -70,30 +70,24 @@ export function buildOfflineDummyTransaction({ frozenPayload, products, idempote
   };
 }
 
-export async function postSaleToSync({ supabase, fetchImpl = globalThis.fetch, idempotencyKey, payload }) {
+export async function postSaleToSync({ supabase, idempotencyKey, payload }) {
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
   if (!token) throw new Error('Sesi tidak tersedia');
 
-  const response = await fetchImpl('/api/v2/sync', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      operation: 'sale.create',
-      idempotency_key: idempotencyKey,
-      payload,
-    }),
+  const rpcName = payload.payment_method === 'Kasbon'
+    ? 'create_kasbon_sale'
+    : 'create_sale_v3';
+
+  const { data: result, error } = await supabase.rpc(rpcName, {
+    idempotency_key: idempotencyKey,
+    payload,
   });
 
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || `HTTP ${response.status}`);
-  }
+  if (error) throw error;
 
-  const result = await response.json();
-  if (!result || result.ok !== true || !result.sale) throw new Error('Respons server tidak valid');
-  return result.sale;
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new Error('Respons server tidak valid');
+  }
+  return result;
 }

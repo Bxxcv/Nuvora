@@ -24,40 +24,36 @@ async function getAccessToken(): Promise<string> {
 type SendOutcome = 'deleted' | 'rejected' | 'retry';
 
 async function sendRow(row: OutboxRow): Promise<SendOutcome> {
-  let token: string;
   try {
-    token = await getAccessToken();
+    await getAccessToken();
   } catch {
     return 'retry';
   }
-  let response: Response;
+  const rpcName = (row.payload as { payment_method?: string }).payment_method === 'Kasbon'
+    ? 'create_kasbon_sale'
+    : 'create_sale_v3';
+  let result: unknown;
   try {
-    response = await fetch('/api/v2/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        operation: 'sale.create',
-        idempotency_key: row.idempotency_key,
-        payload: row.payload,
-      }),
+    const { data, error } = await supabase.rpc(rpcName, {
+      idempotency_key: row.idempotency_key,
+      payload: row.payload,
     });
-  } catch {
-    return 'retry';
-  }
-  if (!response.ok) {
-    if (response.status >= 400 && response.status < 500) {
-      const errData = await response.json().catch(() => null) as { message?: string } | null;
-      const message = errData?.message || `HTTP ${response.status}`;
-      await updateOutbox(row.id, { status: 'rejected', last_error: message });
+    if (error) throw error;
+    result = data;
+  } catch (err) {
+    // RPC diproses server dan ditolak: tandai rejected, tampilkan pesan asli, berhenti coba ulang.
+    if (err && typeof err === 'object' && typeof (err as { code?: unknown }).code === 'string') {
+      const message = (err as { message?: unknown }).message ?? `HTTP ${(err as { status?: unknown }).status ?? 'unknown'}`;
+      await updateOutbox(row.id, { status: 'rejected', last_error: String(message) });
       return 'rejected';
     }
+    // Gangguan jaringan/transport: outbox tetap pending, coba ulang dengan backoff.
     return 'retry';
   }
-  const result = (await response.json().catch(() => null)) as { ok?: boolean; sale?: unknown } | null;
-  if (!result || result.ok !== true || !result.sale) return 'retry';
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    await updateOutbox(row.id, { status: 'rejected', last_error: 'Respons sinkronisasi tidak valid' });
+    return 'rejected';
+  }
   await deleteOutbox(row.id);
   return 'deleted';
 }

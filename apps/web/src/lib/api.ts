@@ -234,7 +234,7 @@ export function toUserError(error: unknown, what = 'Permintaan gagal'): UserErro
   return {
     code: 'SYS-00',
     what,
-    cause: 'Server menolak permintaan atau terjadi gangguan sementara.',
+    cause: raw ? `${raw}. Server menolak permintaan atau terjadi gangguan sementara.` : 'Server menolak permintaan atau terjadi gangguan sementara.',
     nextLabel: 'Coba lagi',
   };
 }
