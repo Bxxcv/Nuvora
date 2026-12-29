@@ -60,12 +60,14 @@ export default function ProdukPage() {
   };
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletePreview, setDeletePreview] = useState<{ action: 'archive' | 'delete'; sold: boolean; used_in_recipe: boolean } | null>(null);
+  const [checkingDeleteId, setCheckingDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const [prodRes, catRes] = await Promise.all([
-      supabase.from('products').select('id,name,sku,price,stock,unit,category_id,discount_type,discount_percent,discount_nominal').order('name'),
+      supabase.from('products').select('id,name,sku,price,stock,unit,category_id,discount_type,discount_percent,discount_nominal').is('archived_at', null).order('name'),
       supabase.from('categories').select('id,name').order('name'),
     ]);
     if (prodRes.error || catRes.error) {
@@ -164,17 +166,53 @@ export default function ProdukPage() {
     await load();
   };
 
+  const openDelete = async (product: Product) => {
+    if (checkingDeleteId != null || deleting) return;
+    setCheckingDeleteId(product.id);
+    const { data, error: previewError } = await supabase.rpc('product_delete_preview', { p_product_id: product.id });
+    setCheckingDeleteId(null);
+    const preview = data as { action?: 'archive' | 'delete'; sold?: boolean; used_in_recipe?: boolean } | null;
+    if (previewError || !preview?.action) {
+      setError({ code: 'SYS-00', title: 'Gagal Memeriksa Produk', message: previewError?.message || 'Status produk tidak bisa dibaca dari server.', action: 'Muat ulang halaman lalu coba lagi.' });
+      return;
+    }
+    setDeletePreview({ action: preview.action, sold: Boolean(preview.sold), used_in_recipe: Boolean(preview.used_in_recipe) });
+    setDeleteTarget(product);
+  };
+
   const confirmDelete = async () => {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
-    const { error: delError } = await supabase.from('products').delete().eq('id', deleteTarget.id);
-    setDeleting(false);
-    setDeleteTarget(null);
-    if (delError) {
-      setError({ code: 'SYS-00', title: 'Gagal Menghapus Produk', message: delError.message, action: 'Coba lagi atau hubungi pemilik.' });
+    const { data, error: delError } = await supabase.rpc('product_delete', { p_product_id: deleteTarget.id });
+    const result = data as { action?: 'archive' | 'delete'; image?: string } | null;
+    if (delError || !result?.action) {
+      setDeleting(false);
+      setDeleteTarget(null);
+      setDeletePreview(null);
+      setError({ code: 'SYS-00', title: 'Gagal Menghapus Produk', message: delError?.message || 'Server tidak mengembalikan status penghapusan produk.', action: 'Coba lagi atau hubungi pemilik.' });
       return;
     }
-    setSuccess({ title: 'Produk Dihapus', message: `${deleteTarget.name} dihapus dari katalog.` });
+    let imageCleanupFailed = false;
+    if (result.image) {
+      const marker = '/product-images/';
+      const index = result.image.indexOf(marker);
+      if (index >= 0) {
+        const path = result.image.slice(index + marker.length).split('?')[0];
+        if (path) {
+          const { error: imageError } = await supabase.storage.from('product-images').remove([decodeURIComponent(path)]);
+          imageCleanupFailed = Boolean(imageError);
+        }
+      }
+    }
+    setDeleting(false);
+    setDeleteTarget(null);
+    setDeletePreview(null);
+    setSuccess(result.action === 'archive'
+      ? { title: 'Produk Diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` }
+      : { title: 'Produk Dihapus Permanen', message: `${deleteTarget.name} dihapus dari katalog.` });
+    if (imageCleanupFailed) {
+      setError({ code: 'SYNC-03', title: 'Foto Produk Belum Terhapus', message: 'Produk sudah diproses, tetapi file foto gagal dibersihkan dari penyimpanan.', action: 'Muat ulang halaman lalu periksa katalog.' });
+    }
     await load();
   };
 
@@ -261,7 +299,7 @@ export default function ProdukPage() {
                       <button type="button" onClick={() => openEdit(product)} aria-label={`Ubah ${product.name}`} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-[#013EFB] cursor-pointer">
                         <Edit3 className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => setDeleteTarget(product)} aria-label={`Hapus ${product.name}`} className="ml-1 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer">
+                      <button type="button" disabled={checkingDeleteId === product.id} onClick={() => void openDelete(product)} aria-label={`Hapus ${product.name}`} className="ml-1 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer disabled:opacity-50">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>
@@ -392,14 +430,16 @@ export default function ProdukPage() {
       )}
 
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Hapus produk ini?"
-        description={`Produk ${deleteTarget?.name || ''} akan dihapus permanen dari katalog. Riwayat stok dan transaksi lama tetap tercatat di ledger.`}
-        confirmLabel="Ya, Hapus"
+        open={Boolean(deleteTarget) && Boolean(deletePreview)}
+        title={deletePreview?.action === 'archive' ? 'Arsipkan produk ini?' : 'Hapus produk ini permanen?'}
+        description={deletePreview?.action === 'archive'
+          ? `Produk ${deleteTarget?.name || ''} ${deletePreview.sold ? 'pernah terjual' : 'dipakai pada resep'}, jadi akan diarsipkan: hilang dari Kasir dan laporan lama tetap utuh. Foto produk ikut dibersihkan.`
+          : `Produk ${deleteTarget?.name || ''} belum pernah terjual dan tidak dipakai resep, jadi akan dihapus permanen beserta fotonya. Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel={deletePreview?.action === 'archive' ? 'Ya, Arsipkan' : 'Ya, Hapus Permanen'}
         tone="danger"
         loading={deleting}
         onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTarget(null)}
+        onCancel={() => { setDeleteTarget(null); setDeletePreview(null); }}
       />
     </div>
   );

@@ -37,6 +37,7 @@ export default function StokPage() {
     const { data, error: loadError } = await supabase
       .from('products')
       .select('id,name,sku,stock,unit')
+      .is('archived_at', null)
       .order('stock', { ascending: true });
     if (loadError) {
       setError({

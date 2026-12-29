@@ -776,7 +776,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     try {
       const [catRes, prodRes, txRes, custRes, setRes, heldRes] = await Promise.all([
         supabase.from('categories').select('id,name,color,icon').order('name'),
-        supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').order('name'),
+        supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').is('archived_at', null).order('name'),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }),
         supabase.from('customers').select('id,name,phone,email,points,total_spent,tier,joined_at').order('name'),
         supabase.from('settings').select('*').limit(1).maybeSingle(),
