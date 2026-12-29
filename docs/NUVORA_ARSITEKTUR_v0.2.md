@@ -3,7 +3,7 @@
 **Tanggal:** 15 Desember 2026  
 **Status:** Blueprint kandidat berdasarkan keputusan Farid; bukan implementasi final.
 
-> **Status implementasi (20 Des 2026):** yang berjalan saat ini adalah `apps/web` (POS PWA berbasis browser) dan `apps/admin` (Super Admin web) dengan Supabase; belum ada aplikasi desktop Tauri, mobile Expo, absensi, landing, atau toko. Kesenjangan arsitektur (termasuk `/api/v2/*`) dan status aktual ada di `STATUS.md`.
+> **Arsip blueprint 15 Des 2026:** catatan status pada dokumen ini sudah usang. Repo sekarang memuat `apps/web`, `apps/admin`, `apps/panel`, `apps/landing`, `apps/absensi`, serta `supabase/`; lihat source dan `STATUS.md`. Dokumen ini bukan gambaran arsitektur implementasi saat ini.
 
 ## 1. Bentuk produk
 

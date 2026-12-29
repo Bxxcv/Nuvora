@@ -1,8 +1,8 @@
 # PRD Nuvora v3.1 (15 Desember 2026)
 
-Pemilik: Muhammad Farid (Farid). Dokumen ini kanonis untuk agent. Daftar fitur rinci: `docs/FITUR.md`.
+Pemilik: Muhammad Farid (Farid). Dokumen ini adalah snapshot kebutuhan per 15 Des 2026, bukan acuan utama untuk agent. Acuan produk terbaru: `docs/specs/00-index.md` dan file spec terkait; status implementasi dicocokkan dengan kode dan `STATUS.md`.
 
-> **Status implementasi (20 Des 2026):** dokumen ini adalah spesifikasi produk dan tidak diubah oleh status. Kondisi kode, bukti, blocker, dan keputusan tertunda ada di `STATUS.md`; status per ID fitur ada di `docs/FITUR.md`.
+> **Catatan:** dokumen ini belum diselaraskan dengan perubahan terbaru. Bila isinya berbeda dari `docs/specs/` atau kode, jangan menerapkan aturan dari PRD ini.
 
 ## 1. Produk
 POS + absensi karyawan untuk pedagang UMKM Indonesia. Janji: yang di pesaing jadi tambahan berbayar (absensi, bahan baku/HPP, kasir desktop) sudah termasuk, dengan harga lebih murah, dan mudah dipahami orang awam.

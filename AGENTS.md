@@ -1,6 +1,6 @@
 # Aturan agent: Nuvora
 
-Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan: `docs/PRD.md`, `docs/FITUR.md`. Status implementasi terkini: `STATUS.md` (20 Des 2026). Tidak tertulis di PRD = jangan dibuat.
+Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. Acuan aturan produk aktif: `docs/specs/00-index.md` dan spec terkait. `docs/PRD.md`/`docs/FITUR.md` adalah snapshot historis, bukan sumber status atau aturan aktif. Cocokkan status dengan kode dan bukti bertanggal di `STATUS.md`; jangan menganggap spesifikasi sebagai implementasi.
 
 ## Cara kerja
 - Jawaban singkat, kalimat pertama = hasil. Bahasa Indonesia santai-profesional, istilah teknis tetap Inggris. Tanpa basa-basi.
@@ -15,12 +15,12 @@ Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. A
 
 ## Batasan proyek (jangan dilanggar)
 - Migration F2 yang ada tidak diedit; skema baru lewat migration baru di `supabase/migrations/`.
-- Semua akses data lewat `/api/v2/*`. Dilarang CRUD legacy dengan service-role key. Service-role key tidak pernah di klien.
+- Endpoint baru dan antrean offline memakai `/api/v2/*`; akses Supabase langsung yang sudah ada hanya boleh dipertahankan dengan RLS dan tidak ditulis ulang tanpa tugas. Dilarang CRUD legacy dengan service-role key. Service-role key tidak pernah di klien.
 - RLS aktif di semua tabel bisnis (tenant_id), diuji per role dan lintas tenant. Jangan melonggarkan auth/permission/RLS atau menghapus/melewati test agar "jalan".
 - Secret hanya di env server; tidak di kode, log, commit, prompt, atau pesan error.
 - Stok dan kas berbentuk ledger (tambah baris, bukan edit). Idempotency wajib: outlet, actor, operation, key, request hash.
 - QRIS diverifikasi manual kasir; belum terverifikasi = stok tidak berkurang. Pembayaran sukses = dasar pengurangan stok.
-- Batal/refund diajukan kasir, disetujui pemilik; refund tidak mengubah stok.
+- Void di POS oleh karyawan ber-`void_access`, alasan wajib, tanpa persetujuan; panel hanya melihat. Stok produk tidak kembali otomatis; bahan mengikuti `docs/specs/04-bahan-baku.md`. Refund mengikuti aturan yang disetujui dan tidak boleh ditebak dari alur void.
 - Payroll tidak menghitung nominal final tanpa formula yang disetujui pemilik.
 - Absensi: satu check-in dan satu check-out per jadwal; banyak shift sehari boleh.
 - Branch baru dari HEAD; jangan merge PR sendiri; jangan ubah PR #2 dan branch F2.
@@ -28,8 +28,11 @@ Nuvora = POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid. A
 ## Kode error dan bahasa
 Setiap error ke pengguna: apa yang gagal, penyebab sehari-hari, tombol langkah berikut, kode. Kode baku: LOGIN-01 salah PIN/password, LOGIN-02 terkunci sementara (5 salah, 5 menit), LOGIN-03 sesi ditutup karena login di perangkat lain, SYS-00 tak dikenal, SYNC-01 koneksi/timeout ke server gagal (antrean tetap lokal), SYNC-02 konflik server (data tetap lokal; perlu diperiksa pemilik), SYNC-03 respons server tidak valid/HTTP error (antrean tetap lokal), SYNC-04 alamat server ditolak. Dilarang pesan "Terjadi kesalahan" tanpa penjelasan. Istilah UI: "uang di laci" (kas shift), "barang hampir habis" (stok minimum).
 
-## Struktur repo (target; jangan pindah file sebelum audit M0)
-apps/{pos,absensi,panel,admin,landing,toko}, packages/{shared,ui}, supabase/, docs/.
+## Struktur repo aktual
+- Workspace aplikasi: `apps/web`, `apps/absensi`, `apps/panel`, `apps/admin`, `apps/landing`; backend SQL ada di `supabase/`.
+- Root `src/` dan `api/` adalah implementasi POS terpisah yang masih punya konfigurasi build/Vercel; jangan hapus atau pindahkan tanpa audit deployment.
+- Struktur target lama seperti `apps/pos`, `apps/toko`, dan `packages/` belum ada di checkout ini. Jangan membuat atau memindahkan struktur hanya berdasarkan dokumen lama.
+- Untuk tugas app, baca `AGENTS.md` app terkait dan cocokkan dengan entry point serta package scripts saat ini.
 
 ## Laporan akhir (maks 6 baris)
 Hasil / Berubah / Bukti / Risiko-dilewati / Butuh keputusan / Langkah berikut.

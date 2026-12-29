@@ -2,14 +2,14 @@
 
 **Versi:** 0.2 — revisi visi produk dan arsitektur  
 **Tanggal:** 15 Desember 2026  
-**Status:** Draft kerja berdasarkan keputusan Farid; belum menggantikan `docs/PRD.md` v3.1 di repository sampai direview dan disetujui.  
+**Status:** Arsip draft historis 15 Des 2026; bukan acuan produk aktif.
 **Pemilik:** Muhammad Farid (Farid)  
 **Brand:** Nuvora  
 **Target pasar:** UMKM Indonesia, lintas jenis usaha.
 
-> Dokumen ini menggabungkan kebutuhan dari `nuvora-kit` v3.1 dan keputusan visi terbaru pemilik. Bedakan keputusan yang telah dikonfirmasi, aturan yang diwarisi dari PRD v3.1, rekomendasi teknis, dan item `PENDING_OWNER_DECISION`. Jangan mengubah item pending menjadi keputusan tanpa persetujuan Farid.
+> **Arsip draft 15 Des 2026:** dokumen ini bukan acuan produk aktif dan tidak menggantikan source atau `docs/specs/`. Periksa `AGENTS.md`, spec terkait, serta `STATUS.md`.
 
-> **Status implementasi (20 Des 2026):** dokumen ini masih draft dan belum menggantikan `docs/PRD.md` v3.1. Implementasi aktif ada di `apps/web` dan `apps/admin`; status aktual ada di `STATUS.md` dan `docs/FITUR.md`.
+> Isinya adalah snapshot lama dan mungkin bertentangan dengan kode maupun spec aktif. Gunakan `AGENTS.md`, `docs/specs/`, source, dan bukti bertanggal di `STATUS.md` untuk pekerjaan sekarang.
 
 ---
 

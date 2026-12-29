@@ -1,7 +1,7 @@
 # Nuvora
 
 POS + absensi untuk pedagang UMKM Indonesia. Pemilik: Muhammad Farid.
-Spesifikasi produk: `docs/PRD.md` · Status implementasi: `STATUS.md` · Status per fitur: `docs/FITUR.md`.
+Acuan aturan produk aktif: `docs/specs/00-index.md` dan spec terkait. `STATUS.md` adalah snapshot implementasi bertanggal; verifikasi klaim penting ke source dan tes. `docs/PRD.md` dan `docs/FITUR.md` adalah arsip historis, bukan acuan aktif.
 
 ## Aplikasi dan deployment
 
@@ -13,6 +13,7 @@ Spesifikasi produk: `docs/PRD.md` · Status implementasi: `STATUS.md` · Status 
 | Absensi (Ruang Karyawan) | `apps/absensi` | https://nuvora-absensi.vercel.app |
 
 Super Admin (`apps/admin`) bersifat internal dan tautannya tidak dicantumkan di repo publik. Kredensial tidak pernah disimpan di repo.
+Konfigurasi Vercel per aplikasi ada di repo; Root Directory dan status deployment live di dashboard Vercel belum diverifikasi dalam audit ini.
 
 | POS | Panel Merchant |
 |---|---|
@@ -33,16 +34,15 @@ flowchart LR
   E -->|"Akun karyawan dibuat<br/>email + sandi"| F["App Absensi<br/>login karyawan"]
   F --> G["Beranda: check-in / check-out<br/>(kamera + lokasi)"]
   D --> H["Transaksi, struk, laporan"]
-  G -->|"Shift kas butuh check-in"| D
 ```
 
-1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus (paket Gratis: 1 outlet, 3 pengguna).
+1. **Daftar pemilik** - buka Panel Merchant, pilih "Daftar Usaha", isi nama usaha, nama pemilik, email, sandi. Akun dan tenant dibuat sekaligus dengan paket Gratis.
 2. **Setup outlet dan produk** - di Panel/POS lengkapi nama outlet, alamat, telepon, lalu tambahkan produk (harga, SKU, kategori, stok awal).
 3. **Tambah karyawan** - Panel Merchant → Karyawan → Tambah Karyawan. Pemilik membuat akun karyawan; karyawan **tidak pernah mendaftar sendiri**.
 4. **Login karyawan** - buka app Absensi, masuk dengan email + sandi yang dibuat pemilik. Ikon mata menampilkan/menyembunyikan sandi.
 5. **Absen** - Beranda menampilkan jam WIB live, shift, dan lokasi. Tekan "Absen masuk" (foto + lokasi) lalu "Absen keluar". Satu check-in dan satu check-out per jadwal; banyak shift sehari boleh.
 6. **Jualan di POS** - login di POS, buka Kasir, pilih produk, bayar tunai atau QRIS manual. QRIS belum terverifikasi tidak memotong stok.
-7. **Pantau** - Ringkasan, Transaksi, Laporan, dan Persetujuan (QRIS pending) di Panel Merchant.
+7. **Pantau** - Ringkasan, Transaksi, Laporan, dan Persetujuan QRIS di Panel Merchant. Shift kas belum tersedia.
 
 ## Struktur repo
 
@@ -55,13 +55,15 @@ nuvora-kit/
 │   ├── landing/   Landing publik + API leads
 │   └── absensi/   App absensi karyawan (Expo/React Native)
 ├── supabase/
-│   ├── migrations/  37 migration SQL
+│   ├── migrations/  migration SQL (jumlah lokal dicatat di STATUS.md)
 │   └── tests/       test SQL + runner Docker
-├── docs/            PRD, FITUR, arsitektur, plan, superpowers/specs
+├── docs/            specs, PRD/FITUR, arsitektur, plan
 ├── reports/         hasil audit E2E + screenshot
-├── src/, api/       aplikasi POS web root (legacy)
-└── Desain app absensi/   source acuan desain absensi (referensi)
+├── src/, api/       implementasi POS root lama; masih punya build/config Vercel sendiri
+└── Work flow ai/    salinan lama yang berbeda; jangan gunakan sebagai acuan aktif
 ```
+
+Jangan hapus `src/` atau `api/` hanya berdasarkan label legacy: konfigurasi build dan Vercel root masih ada. Kepastian penggunaan deployment root perlu dicek di dashboard Vercel.
 
 ## Menjalankan lokal
 
@@ -89,19 +91,20 @@ Env disalin dari `.env.example` masing-masing app. Rahasia hanya di env server:
 
 | File | Isi |
 |---|---|
-| `AGENTS.md` | Aturan wajib agent |
-| `STATUS.md` | Status terkini, bukti, blocker |
-| `docs/PRD.md`, `docs/PRD_Nuvora_v0.2.md` | Spesifikasi produk |
-| `docs/FITUR.md`, `docs/FITUR-MVP.md` | Daftar dan rincian fitur |
-| `docs/NUVORA_ARSITEKTUR_v0.2.md` | Arsitektur |
-| `docs/USULAN-ABSENSI.md` | Usulan desain ulang absensi |
-| `docs/superpowers/specs/` | Design doc panel, absensi, wiring Supabase |
-| `docs/plans/` | Rencana implementasi |
-| `reports/NUVORA_E2E_AUDIT.md` | Audit E2E terakhir + matriks + diagram sistem |
-| `Daftar fitur admin.md` | Scope modul Super Admin |
+| `AGENTS.md` | Instruksi utama; arahkan AI ke spec dan kode, bukan dokumen historis |
+| `STATUS.md` | Inventaris kode dan status bukti bertanggal; periksa kode untuk status terbaru |
+| `docs/specs/00-index.md`, `docs/specs/` | Acuan produk/spec yang dipakai sekarang |
+| `docs/BACKLOG.md` | Batch kerja yang sedang berlaku |
+| `docs/CLEANUP-AUDIT.md` | Bukti audit folder kandidat dan konfigurasi deploy |
+| `apps/*/README.md`, `apps/*/AGENTS.md` | Panduan khusus app bila tersedia; cocokkan dengan `package.json` dan source app |
+| `docs/PRD*.md`, `docs/FITUR*.md`, `docs/NUVORA_ARSITEKTUR_v0.2.md` | Snapshot/dokumen historis; bukan sumber status atau acuan utama bila berbeda dari `docs/specs/` dan kode |
+| `docs/AUDIT.md`, `docs/DEVELOPMENT-ENVIRONMENT.md`, `docs/OPENCODE-SETUP.md`, `docs/SERVER-AUDIT.md`, `laporan.md` | Arsip kondisi lama; jangan gunakan sebagai status lingkungan saat ini |
+| `docs/plans/`, `docs/superpowers/` | Rencana/desain bertanggal; gunakan hanya bila dirujuk backlog/spec aktif |
+| `reports/NUVORA_E2E_AUDIT.md`, `reports/NUVORA_E2E_TEST_MATRIX.md` | Bukti historis 20 Des 2026, bukan hasil tes terkini |
+| `Daftar fitur admin.md` | Snapshot scope/status admin 20 Des 2026 |
 
 ## Catatan
 
-- Aturan bisnis inti: ledger stok/kas append-only, QRIS manual diverifikasi kasir, refund disetujui pemilik, shift kas butuh check-in.
+- Detail aturan bisnis dan prioritas spesifikasi ada di `docs/specs/00-index.md` dan spec terkait.
 - Migration lama tidak diedit; perubahan skema lewat migration baru.
-- Font/aset app absensi berasal dari source acuan desain di `Desain app absensi/`.
+- Aset app absensi yang ada di repo berada di `apps/absensi/assets/`; folder source desain terpisah tidak ditemukan pada audit 28 Des 2026.
