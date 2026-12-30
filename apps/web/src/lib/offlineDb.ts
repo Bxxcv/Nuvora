@@ -27,7 +27,7 @@ export type LocalHeld = {
 };
 
 const DB_NAME = 'nuvora-pos';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORES = ['catalog', 'settings', 'session', 'outbox'] as const;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -38,8 +38,9 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
+      if (db.objectStoreNames.contains('outbox') && req.transaction!.objectStore('outbox').keyPath !== 'id') db.deleteObjectStore('outbox');
       for (const name of STORES) {
-        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'key' });
+        if (name !== 'outbox' && !db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'key' });
       }
       if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
     };
