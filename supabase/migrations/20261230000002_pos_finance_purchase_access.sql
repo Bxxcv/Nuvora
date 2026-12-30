@@ -342,6 +342,9 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_uid uuid := auth.uid();
+  v_tenant uuid;
+  v_active boolean;
   v_shift public.cash_shifts%rowtype;
   v_sales numeric(14, 0);
   v_voids numeric(14, 0);
@@ -350,7 +353,20 @@ declare
   v_kasbon_in numeric(14, 0);
   v_end timestamptz;
 begin
-  select * into v_shift from public.cash_shifts s where s.id = p_shift_id;
+  if v_uid is null then raise exception 'LOGIN_REQUIRED' using errcode = '28000'; end if;
+  select p.tenant_id, p.is_active into v_tenant, v_active
+  from public.profiles p where p.user_id = v_uid limit 1;
+  if v_tenant is null then raise exception 'PROFIL_TIDAK_DITEMUKAN' using errcode = 'P0001'; end if;
+  if not coalesce(v_active, false) then raise exception 'AKUN_NONAKTIF' using errcode = '42501'; end if;
+  if public.tenant_access_reason(v_uid, v_tenant) is not null then
+    raise exception '%', public.tenant_access_reason(v_uid, v_tenant) using errcode = '42501';
+  end if;
+  if not public.current_user_has_kasir_access() then
+    raise exception 'AKSES_KASIR_DITOLAK' using errcode = '42501';
+  end if;
+
+  select * into v_shift from public.cash_shifts s
+  where s.id = p_shift_id and s.tenant_id = v_tenant;
   if not found then raise exception 'SHIFT_TIDAK_DITEMUKAN' using errcode = 'P0001'; end if;
   v_end := coalesce(v_shift.closed_at, now());
 

@@ -13,7 +13,9 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000001', false);
 select public.create_tenant('Outlet Keuangan POS') as finance_pos_tenant \gset
 select set_config('test.finance_pos_tenant', :'finance_pos_tenant', false);
+reset role;
 update public.tenant_admin_meta set plan = 'Pro' where tenant_id = :'finance_pos_tenant';
+set role authenticated;
 insert into public.products (tenant_id, name, price, stock, unit)
 values (:'finance_pos_tenant', 'Kopi', 10000, 4, 'pcs')
 returning id as finance_pos_product \gset
@@ -27,6 +29,7 @@ select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000004
 select public.create_tenant('Outlet Keuangan Lain') as other_finance_pos_tenant \gset
 select set_config('test.other_finance_pos_tenant', :'other_finance_pos_tenant', false);
 reset role;
+update public.tenant_admin_meta set plan = 'Pro' where tenant_id = :'other_finance_pos_tenant';
 
 insert into public.profiles
   (user_id, tenant_id, role, full_name, email, is_active, access_mode, kasir_access, purchase_access)
@@ -52,11 +55,14 @@ select 1 / case when (
   select money_source = 'laci' and shift_id = current_setting('test.finance_pos_shift')::uuid
   from public.purchases where id = (:'owner_purchase'::jsonb ->> 'id')::bigint
 ) then 1 else 0 end as assert_purchase_source_saved;
+reset role;
 select 1 / case when (
   select kind = 'purchase_out' and amount = 8000
   from public.cash_movements where idempotency_key = 'purchase-cash:finance-pos-owner-purchase'
 ) then 1 else 0 end as assert_purchase_cash_ledger;
 
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000001', false);
 select public.panel_expense_create('finance-pos-owner-expense', jsonb_build_object(
   'expense_date', (now() at time zone 'Asia/Jakarta')::date::text,
   'category', 'lain', 'description', 'Kantong plastik', 'paid_to', 'Toko', 'amount', '3000',
@@ -66,6 +72,7 @@ select 1 / case when (
   select money_source = 'laci' and shift_id = current_setting('test.finance_pos_shift')::uuid
   from public.expenses where id = (:'owner_expense'::jsonb ->> 'id')::bigint
 ) then 1 else 0 end as assert_expense_source_saved;
+reset role;
 select 1 / case when (
   select kind = 'expense_out' and amount = 3000
   from public.cash_movements where idempotency_key = 'expense-cash:finance-pos-owner-expense'
@@ -75,6 +82,20 @@ select 1 / case when (
     and (components ->> 'expected_cash')::numeric = 89000
   from (select public.cash_shift_components(current_setting('test.finance_pos_shift')::uuid) as components) shift
 ) then 1 else 0 end as assert_cash_shift_expected_after_outflows;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000004', false);
+do $$
+begin
+  begin
+    perform public.cash_shift_components(current_setting('test.finance_pos_shift')::uuid);
+    raise exception 'User dari tenant lain dapat membaca komponen kas';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%SHIFT_TIDAK_DITEMUKAN%' then raise; end if;
+  end;
+end $$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000001', false);
 select public.panel_expense_create('finance-pos-owner-historical-expense', jsonb_build_object(
   'expense_date', ((now() at time zone 'Asia/Jakarta')::date - 1)::text,
   'category', 'lain', 'description', 'Catatan kemarin', 'amount', '1000'
@@ -107,7 +128,6 @@ end $$;
 reset role;
 
 -- A separate tenant also has a record that must remain invisible cross-tenant.
-update public.tenant_admin_meta set plan = 'Pro' where tenant_id = :'other_finance_pos_tenant';
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'e3000000-0000-4000-8000-000000000004', false);
 select public.panel_expense_create('finance-pos-other-tenant-expense', jsonb_build_object(
