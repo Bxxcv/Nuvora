@@ -36,6 +36,7 @@ export type TxItem = {
   discount_nominal?: number;
   discount?: number;
   total?: number;
+  cogs?: number | null;
 };
 
 export type SalePayloadItem = {

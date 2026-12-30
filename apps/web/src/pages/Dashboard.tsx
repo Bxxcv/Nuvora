@@ -1,31 +1,37 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Award, CalendarDays, Receipt, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Award, CalendarDays, Receipt, ShoppingBag, ShoppingCart, TrendingUp } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import StatusBadge from '../components/StatusBadge';
 import ReceiptModal from '../components/ReceiptModal';
 import ProductImage from '../components/ProductImage';
 import SalesBarChart from '../components/SalesBarChart';
-import { LOW_STOCK_THRESHOLD, angka, itemNetTotal, rupiah, todayISO, ucapanWaktu } from '../lib/format';
+import { LOW_STOCK_THRESHOLD, angka, isProPlan, itemNetTotal, rupiah, todayISO, ucapanWaktu } from '../lib/format';
+import { filterValidPaidTransactions, summarizeTransactions } from '../lib/reportMetrics';
 import type { Transaction } from '../lib/types';
 
 export default function Dashboard() {
-  const { products, transactions, dailySales, settings, connection, addToCart, showToast } = usePos();
+  const { products, transactions, dailySales, settings, connection, access, addToCart, showToast } = usePos();
   const navigate = useNavigate();
   const [receipt, setReceipt] = useState<Transaction | null>(null);
 
   const today = todayISO();
-  const todayTrx = useMemo(() => transactions.filter((t) => t.trx_date === today && t.payment_status !== 'menunggu'), [transactions, today]);
-  const pendingTodayCount = useMemo(() => transactions.filter((t) => t.trx_date === today && t.payment_status === 'menunggu').length, [transactions, today]);
+  const todayTrx = useMemo(() => filterValidPaidTransactions(transactions, today, today), [transactions, today]);
+  const todaySummary = useMemo(() => summarizeTransactions(transactions, today, today), [transactions, today]);
+  const pendingTodayCount = useMemo(
+    () => transactions.filter((t) => t.trx_date === today && t.payment_status === 'menunggu' && t.status !== 'Void').length,
+    [transactions, today],
+  );
+  const isPro = isProPlan(access?.tenant?.plan);
 
   const metrics = useMemo(() => {
-    const totalSales = todayTrx.reduce((sum, t) => sum + t.total, 0);
-    const totalCount = todayTrx.length;
+    const totalSales = todaySummary.revenue;
+    const totalCount = todaySummary.count;
     const avgTicket = totalCount > 0 ? Math.round(totalSales / totalCount) : 0;
     const totalItemsSold = todayTrx.reduce((sum, t) => sum + t.items.reduce((s, i) => s + i.qty, 0), 0);
-    return { totalSales, totalCount, avgTicket, totalItemsSold };
-  }, [todayTrx]);
+    return { totalSales, totalCount, avgTicket, totalItemsSold, profit: todaySummary.profit, missingCostCount: todaySummary.missingCostCount };
+  }, [todaySummary, todayTrx]);
 
   const topProducts = useMemo(() => {
     const map = new Map<number, { qty: number; revenue: number }>();
@@ -94,6 +100,18 @@ export default function Dashboard() {
       delay: '240ms',
     },
   ];
+  if (isPro) {
+    kpis.push({
+      label: 'Untung Hari Ini',
+      value: <AnimatedCounter value={metrics.profit} format={rupiah} />,
+      note: metrics.missingCostCount > 0
+        ? `Belum lengkap: ${angka(metrics.missingCostCount)} item modal belum diisi`
+        : 'Dari item terjual dengan modal terisi',
+      tone: 'text-emerald-600',
+      icon: <TrendingUp className="h-3.5 w-3.5" />,
+      delay: '300ms',
+    });
+  }
 
   return (
     <div className="scroll-thin h-full overflow-y-auto bg-[#F7F8FC] p-3 sm:p-5 lg:p-7">
@@ -119,7 +137,7 @@ export default function Dashboard() {
         </div>
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
-          <div className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 ${isPro ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
             {kpis.map((kpi) => (
               <div key={kpi.label} className="animate-fade-up bg-white p-5" style={{ animationDelay: kpi.delay }}>
                 <p className="text-xs font-medium text-slate-500">{kpi.label}</p>

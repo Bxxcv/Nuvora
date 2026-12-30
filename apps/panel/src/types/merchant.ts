@@ -41,6 +41,8 @@ export interface DashboardSummary {
   attendance_available?: boolean;
   penjualan_hari_ini: number;
   jumlah_transaksi: number;
+  untung_hari_ini?: number;
+  item_modal_belum_diisi?: number;
   produk_terlaris: string;
   produk_terlaris_qty: number;
   stok_hampir_habis: number;

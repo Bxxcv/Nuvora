@@ -5,6 +5,7 @@ import supabase from '../lib/supabase';
 import { apiFetch, ApiRequestError } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { formatIDR, isProPlan } from '../lib/format';
+import { summarizeTransactions } from '../lib/reportMetrics';
 import ErrorBanner from '../components/ErrorBanner';
 import UpgradeModal from '../components/UpgradeModal';
 import type { AppError, FinanceOverview, FinanceSummary } from '../types/merchant';
@@ -12,6 +13,10 @@ import type { AppError, FinanceOverview, FinanceSummary } from '../types/merchan
 interface TrxItem {
   name: string;
   qty: number;
+  price?: number | null;
+  discount?: number | null;
+  total?: number | null;
+  cogs?: number | null;
 }
 
 interface Trx {
@@ -135,46 +140,41 @@ export default function LaporanPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  const filtered = useMemo(() => {
+  const dateFiltered = useMemo(() => {
     const { from, to } = periodRange(period);
     return transactions.filter((t) => (t.trx_date || '') >= from && (t.trx_date || '') <= to);
   }, [transactions, period]);
 
   const summary = useMemo(() => {
-    const paid = filtered.filter((t) => t.payment_status !== 'menunggu');
-    const revenue = paid.reduce((sum, t) => sum + (t.total || 0), 0);
-    const items = paid.reduce((sum, t) => sum + (t.items || []).reduce((s, it) => s + (it.qty || 0), 0), 0);
-    const discount = paid.reduce((sum, t) => sum + (t.discount || 0), 0);
+    const { from, to } = periodRange(period);
+    const report = summarizeTransactions(transactions, from, to);
+    const items = report.transactions.reduce((sum, t) => sum + (t.items || []).reduce((s, it) => s + (it.qty || 0), 0), 0);
+    const discount = report.transactions.reduce((sum, t) => sum + (t.discount || 0), 0);
     return {
-      revenue,
-      count: paid.length,
-      avg: paid.length ? Math.round(revenue / paid.length) : 0,
+      ...report,
+      avg: report.count ? Math.round(report.revenue / report.count) : 0,
       items,
       discount,
-      pending: filtered.filter((t) => t.payment_status === 'menunggu').length,
+      pending: dateFiltered.filter((t) => t.payment_status === 'menunggu' && t.status !== 'Void').length,
     };
-  }, [filtered]);
+  }, [transactions, dateFiltered, period]);
 
   const byMethod = useMemo(() => {
     const map = new Map<string, number>();
-    filtered
-      .filter((t) => t.payment_status !== 'menunggu')
-      .forEach((t) => map.set(t.payment_method || '-', (map.get(t.payment_method || '-') || 0) + (t.total || 0)));
+    summary.transactions.forEach((t) => map.set(t.payment_method || '-', (map.get(t.payment_method || '-') || 0) + (t.total || 0)));
     const total = [...map.values()].reduce((a, b) => a + b, 0) || 1;
     return [...map.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([name, value]) => ({ name, value, pct: Math.round((value / total) * 100) }));
-  }, [filtered]);
+  }, [summary.transactions]);
 
   const topProducts = useMemo(() => {
     const map = new Map<string, number>();
-    filtered
-      .filter((t) => t.payment_status !== 'menunggu')
-      .forEach((t) => (t.items || []).forEach((it) => map.set(it.name, (map.get(it.name) || 0) + (it.qty || 0))));
+    summary.transactions.forEach((t) => (t.items || []).forEach((it) => map.set(it.name, (map.get(it.name) || 0) + (it.qty || 0))));
     const rows = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
     const max = rows[0]?.[1] || 1;
     return rows.map(([name, qty]) => ({ name, qty, pct: Math.round((qty / max) * 100) }));
-  }, [filtered]);
+  }, [summary.transactions]);
 
   const exportCsv = () => {
     if (!isPro) {
@@ -182,9 +182,10 @@ export default function LaporanPage() {
       return;
     }
     const header = ['Invoice', 'Tanggal', 'Jam', 'Pelanggan', 'Metode', 'Subtotal', 'Diskon', 'Pajak', 'Total', 'Status'];
-    const rows = filtered.map((t) => [
+    const rows = dateFiltered.map((t) => [
       t.invoice, t.trx_date, t.trx_time || '', t.customer_name || '', t.payment_method,
-      t.subtotal, t.discount, t.tax, t.total, t.payment_status === 'menunggu' ? 'Menunggu verifikasi' : 'Lunas',
+      t.subtotal, t.discount, t.tax, t.total,
+      t.status === 'Void' ? 'Void' : t.payment_status === 'menunggu' ? 'Menunggu verifikasi' : 'Lunas',
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -202,6 +203,16 @@ export default function LaporanPage() {
     { label: 'Transaksi Lunas', value: String(summary.count), tone: 'text-[#0B1536]' },
     { label: 'Rata-rata', value: formatIDR(summary.avg), tone: 'text-[#0B1536]' },
     { label: 'Item Terjual', value: String(summary.items), tone: 'text-[#0B1536]' },
+    ...(isPro
+      ? [{
+          label: 'Untung Produk',
+          value: formatIDR(summary.profit),
+          tone: 'text-emerald-700',
+          note: summary.missingCostCount > 0
+            ? `Belum lengkap: ${summary.missingCostCount} item modal belum diisi`
+            : 'Dari item terjual dengan modal terisi',
+        }]
+      : []),
   ];
 
   return (
@@ -238,11 +249,14 @@ export default function LaporanPage() {
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={`mt-4 grid grid-cols-2 gap-3 ${isPro ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {cards.map((card) => (
           <div key={card.label} className="rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">{card.label}</div>
             <div className={`mt-1 font-display text-xl font-extrabold ${card.tone}`}>{loading ? '…' : card.value}</div>
+            {'note' in card && card.note && (
+              <p className={`mt-1 text-[10px] font-semibold ${summary.missingCostCount > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{card.note}</p>
+            )}
           </div>
         ))}
       </div>
@@ -266,9 +280,9 @@ export default function LaporanPage() {
         <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-[#0B1536]">Laba Sederhana</h2>
+              <h2 className="text-sm font-bold text-[#0B1536]">Laba Setelah Pengeluaran</h2>
               <p className="mt-1 text-xs text-[#526082]">
-                Penjualan lunas − pengeluaran pada periode ini. Pembelian stok tidak dihitung sebagai pengeluaran.
+                Penjualan lunas non-Void − pengeluaran pada periode ini. Pembelian stok tidak dihitung sebagai pengeluaran.
               </p>
             </div>
             <Link
@@ -302,7 +316,7 @@ export default function LaporanPage() {
               <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Penjualan</div>
                 <div className="mt-1 font-mono text-base font-bold text-[#0B1536]">
-                  {financeLoading || !finance ? '…' : formatIDR(finance.sales)}
+                  {loading ? '…' : formatIDR(summary.revenue)}
                 </div>
               </div>
               <div className="rounded-xl bg-[#F8FAFF] px-3.5 py-3">
@@ -315,14 +329,14 @@ export default function LaporanPage() {
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#526082]">Laba Sederhana</div>
                 <div
                   className={`mt-1 font-mono text-base font-bold ${
-                    finance && finance.profit < 0 ? 'text-rose-600' : 'text-emerald-700'
+                    summary.revenue - (finance?.expenses || 0) < 0 ? 'text-rose-600' : 'text-emerald-700'
                   }`}
                 >
                   {financeLoading || !finance
                     ? '…'
-                    : finance.profit < 0
-                    ? `Rugi ${formatIDR(Math.abs(finance.profit))}`
-                    : formatIDR(finance.profit)}
+                    : summary.revenue - finance.expenses < 0
+                    ? `Rugi ${formatIDR(Math.abs(summary.revenue - finance.expenses))}`
+                    : formatIDR(summary.revenue - finance.expenses)}
                 </div>
               </div>
             </div>
@@ -401,7 +415,7 @@ export default function LaporanPage() {
         <h2 className="text-sm font-bold text-[#0B1536]">Transaksi Terbaru</h2>
         {loading ? (
           <p className="mt-3 text-xs text-slate-400">Memuat…</p>
-        ) : filtered.length === 0 ? (
+        ) : dateFiltered.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center">
             <BarChart3 className="h-8 w-8 text-slate-300" />
             <p className="text-sm font-semibold text-slate-600">Belum ada transaksi pada periode ini</p>
@@ -421,7 +435,7 @@ export default function LaporanPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, 10).map((t) => (
+                {dateFiltered.slice(0, 10).map((t) => (
                   <tr key={t.id} className="border-b border-slate-50 last:border-0">
                     <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-[#0B1536]">{t.invoice}</td>
                     <td className="py-2.5 pr-3 text-slate-500">{t.trx_date} {t.trx_time || ''}</td>
@@ -429,8 +443,14 @@ export default function LaporanPage() {
                     <td className="py-2.5 pr-3 text-slate-500">{t.payment_method}</td>
                     <td className="py-2.5 pr-3 text-right font-mono text-[13px]">{formatIDR(t.total)}</td>
                     <td className="py-2.5 text-right">
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${t.payment_status === 'menunggu' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {t.payment_status === 'menunggu' ? 'Menunggu' : 'Lunas'}
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        t.status === 'Void'
+                          ? 'bg-rose-50 text-rose-700'
+                          : t.payment_status === 'menunggu'
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}>
+                        {t.status === 'Void' ? 'Void' : t.payment_status === 'menunggu' ? 'Menunggu' : 'Lunas'}
                       </span>
                     </td>
                   </tr>
