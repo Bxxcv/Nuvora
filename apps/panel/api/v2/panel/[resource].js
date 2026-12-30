@@ -559,6 +559,14 @@ async function handleEmployees(req, res, env) {
       if (setResult.error) throw setResult.error;
       employee = setResult.data;
     }
+    if (body.purchase_access !== undefined) {
+      const setResult = await client.rpc('panel_employee_set_access', {
+        p_user_id: createdUser.id,
+        p_purchase_access: Boolean(body.purchase_access),
+      });
+      if (setResult.error) throw setResult.error;
+      employee = setResult.data;
+    }
 
     let emailSent = true;
     if (accessMode === 'invite') {
@@ -620,6 +628,13 @@ async function handleEmployees(req, res, env) {
       const setResult = await client.rpc('panel_employee_set_kasir_access', {
         p_user_id: id,
         p_kasir_access: Boolean(body.kasir_access),
+      });
+      if (setResult.error) throw setResult.error;
+    }
+    if (body.purchase_access !== undefined) {
+      const setResult = await client.rpc('panel_employee_set_access', {
+        p_user_id: id,
+        p_purchase_access: Boolean(body.purchase_access),
       });
       if (setResult.error) throw setResult.error;
     }

@@ -64,6 +64,7 @@ export interface Employee {
   status_aktif: boolean;
   supervisor_absensi: boolean;
   kasir_access: boolean;
+  purchase_access: boolean;
   invite_status: string;
   access_mode: 'invite' | 'password';
   last_invited_at?: string;

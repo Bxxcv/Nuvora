@@ -146,6 +146,7 @@ export default function KaryawanPage() {
     supervisor_absensi: boolean;
     status_aktif: boolean;
     kasir_access: boolean;
+    purchase_access: boolean;
   }) => {
     setSaving(true);
     setModalError(null);
@@ -190,6 +191,7 @@ export default function KaryawanPage() {
     supervisor_absensi: boolean;
     status_aktif: boolean;
     kasir_access: boolean;
+    purchase_access: boolean;
   }) => {
     // Confirm before revoking Akses Kasir permission!
     if (editingEmployee && editingEmployee.kasir_access === true && payload.kasir_access === false) {

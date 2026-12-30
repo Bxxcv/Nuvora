@@ -11,7 +11,7 @@ const ProdukPage = lazy(() => import('./pages/ProdukPage'));
 const StokPage = lazy(() => import('./pages/StokPage'));
 const AbsensiPage = lazy(() => import('./pages/AbsensiPage'));
 const LaporanPage = lazy(() => import('./pages/LaporanPage'));
-const KeuanganPage = lazy(() => import('./pages/KeuanganPage'));
+const KeuanganPage = lazy(() => import('./pages/FinanceMonitorPage'));
 const PersetujuanPage = lazy(() => import('./pages/PersetujuanPage'));
 const TransaksiPage = lazy(() => import('./pages/TransaksiPage'));
 const PengaturanPage = lazy(() => import('./pages/PengaturanPage'));

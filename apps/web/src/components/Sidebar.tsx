@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
@@ -13,12 +13,14 @@ import {
   Settings,
   ShoppingCart,
   Users,
+  Wallet,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import { NuvoraLogo } from './NuvoraLogo';
 import { usePos } from '../contexts/PosContext';
+import { supabase } from '../lib/api';
 import { isProPlan, LOW_STOCK_THRESHOLD } from '../lib/format';
 
 const NAV_ITEMS = [
@@ -27,6 +29,7 @@ const NAV_ITEMS = [
   { to: '/transaksi', label: 'Transaksi', icon: Receipt },
   { to: '/produk', label: 'Produk', icon: Package },
   { to: '/stok', label: 'Stok', icon: Boxes },
+  { to: '/keuangan', label: 'Keuangan', icon: Wallet },
   { to: '/pelanggan', label: 'Pelanggan', icon: Users },
   { to: '/laporan', label: 'Laporan', icon: BarChart3 },
   { to: '/chat-layanan', label: 'Chat Layanan', icon: MessageCircle },
@@ -36,14 +39,26 @@ const NAV_ITEMS = [
 type SidebarProps = { mobileOpen: boolean; onClose: () => void };
 
 export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
-  const { connection, cart, products, flags, access } = usePos();
+  const { connection, cart, products, flags, access, profile } = usePos();
   const isPro = isProPlan(access?.tenant?.plan);
   const [collapsed, setCollapsed] = useState(false);
+  const [financeAccess, setFinanceAccess] = useState(false);
   const cartItemCount = cart.reduce((sum, item) => sum + item.qty, 0);
   const lowStockCount = products.filter((p) => p.stock <= LOW_STOCK_THRESHOLD).length;
   const ownerPanelEnabled = flags.panel_pemilik !== false;
   const visibleNavItems = NAV_ITEMS.filter((item) => ownerPanelEnabled || (item.to !== '/laporan' && item.to !== '/pengaturan'));
   const isCollapsedDesktop = collapsed && !mobileOpen;
+
+  useEffect(() => {
+    let active = true;
+    if (!profile) {
+      return () => { active = false; };
+    }
+    void supabase.rpc('current_user_has_purchase_access').then(({ data, error }) => {
+      if (active) setFinanceAccess(!error && Boolean(data));
+    });
+    return () => { active = false; };
+  }, [profile]);
 
   return (
     <aside
@@ -107,7 +122,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         {!isCollapsedDesktop && (
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Menu</p>
         )}
-        {visibleNavItems.map((item) => {
+        {visibleNavItems.filter((item) => item.to !== '/keuangan' || Boolean(profile && financeAccess)).map((item) => {
           const Icon = item.icon;
           let badge: ReactNode = null;
           if (item.to === '/kasir' && cartItemCount > 0) {
