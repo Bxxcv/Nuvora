@@ -48,5 +48,13 @@
 1. Buat daftar file/folder tak terpakai beserta buktinya (reports/, "Work flow ai/", src/ dan api/ lama, setup/scratch). Cek konfigurasi deploy tiap app. TUNGGU "gas" sebelum menghapus.
 2. Lengkapi .gitignore. Perbarui README, STATUS, AGENTS sesuai kode nyata; tandai yang belum diuji.
 
+## Batch 7: UX & cetak (dari temuan preview)
+3. **Struk rata tengah** — posisi cetak/struk rata tengah, uji di preview cetak.
+4. **Navbar mobile lag** — navbar mobile lag saat scroll: ukur dulu penyebabnya (JS main thread, CSS, layout shift).
+5. **Tombol "Kirim sekarang" kontras** — tombol "Kirim sekarang" terlihat jelas saat ada antrean offline.
+6. **Verifikasi rumus laporan** — jumlah, omzet, untung: test dari data nyata (fixture) di POS dan panel, cocokkan total layar = Excel = PDF.
+7. **APK: offline login** — tes tetap login saat offline (service worker + session persist), tepat di HP.
+
 ## Nanti (jangan dikerjakan)
-Play Store (TWA), Sentry, PowerSync, ganti stack.
+8. **Pro: halaman toko online** — seperti olshopin.com (katalog publik, keranjang, checkout QRIS/transfer, invoice, pelacakan).
+9. Play Store (TWA), Sentry, PowerSync, ganti stack.
