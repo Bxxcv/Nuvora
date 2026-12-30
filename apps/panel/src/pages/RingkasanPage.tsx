@@ -14,6 +14,7 @@ import {
   Users,
   Info,
   Crown,
+  TrendingUp,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { apiFetch, ApiRequestError } from '../lib/api';
@@ -206,6 +207,17 @@ export default function RingkasanPage() {
       ),
       subtext: 'Transaksi lunas tercatat hari ini',
     },
+    ...(isPro
+      ? [{
+          label: 'Untung Hari Ini',
+          icon: TrendingUp,
+          color: 'bg-emerald-50 text-emerald-600',
+          value: <AnimatedCounter value={summary.untung_hari_ini || 0} formatter={formatIDR} />,
+          subtext: (summary.item_modal_belum_diisi || 0) > 0
+            ? `Belum lengkap: ${summary.item_modal_belum_diisi} item modal belum diisi`
+            : 'Dari item terjual dengan modal terisi',
+        }]
+      : []),
     {
       label: 'Produk Terlaris',
       icon: Award,
@@ -326,7 +338,7 @@ export default function RingkasanPage() {
       </motion.div>
 
       {/* 4 Key Metric Cards with Stagger */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 ${isPro ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         {metricCards.map((card, index) => {
           const Icon = card.icon;
           return (

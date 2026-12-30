@@ -4,6 +4,7 @@ import { usePos } from '../contexts/PosContext';
 import ProductImage from '../components/ProductImage';
 import { downloadCSV } from '../lib/api';
 import { angka, isProPlan, isoDateOffset, itemNetTotal, rupiah, todayISO } from '../lib/format';
+import { filterValidPaidTransactions, summarizeTransactions } from '../lib/reportMetrics';
 import AnimatedCounter from '../components/AnimatedCounter';
 
 const METHOD_META: Record<string, { color: string; iconBg: string; Icon: typeof Wallet }> = {
@@ -45,14 +46,17 @@ export default function Laporan() {
       ? '7'
       : null;
 
-  const filtered = useMemo(() => {
-    if (dateRangeInvalid) return [];
-    return transactions.filter((t) => t.payment_status !== 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate);
-  }, [transactions, startDate, endDate, dateRangeInvalid]);
+  const reportSummary = useMemo(
+    () => dateRangeInvalid
+      ? { transactions: [], count: 0, revenue: 0, profit: 0, missingCostCount: 0 }
+      : summarizeTransactions(transactions, startDate, endDate),
+    [transactions, startDate, endDate, dateRangeInvalid],
+  );
+  const filtered = reportSummary.transactions;
 
   const pendingCount = useMemo(() => {
     if (dateRangeInvalid) return 0;
-    return transactions.filter((t) => t.payment_status === 'menunggu' && t.trx_date >= startDate && t.trx_date <= endDate).length;
+    return transactions.filter((t) => t.payment_status === 'menunggu' && t.status !== 'Void' && t.trx_date >= startDate && t.trx_date <= endDate).length;
   }, [transactions, startDate, endDate, dateRangeInvalid]);
 
   const stats = useMemo(() => {
@@ -81,8 +85,19 @@ export default function Laporan() {
     const totalCategoryAmount = Math.max(1, categories.reduce((s, c) => s + c.amount, 0));
     const topItems = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 6);
 
-    return { grossSales, totalDiscount, netRevenue, byPayment, categories, totalCategoryAmount, topItems };
-  }, [filtered]);
+    return {
+      grossSales,
+      totalDiscount,
+      netRevenue,
+      transactionCount: reportSummary.count,
+      profit: reportSummary.profit,
+      missingCostCount: reportSummary.missingCostCount,
+      byPayment,
+      categories,
+      totalCategoryAmount,
+      topItems,
+    };
+  }, [filtered, reportSummary]);
 
   const exportCSV = () => {
     downloadCSV(`nuvora-laporan-${startDate}_${endDate}.csv`, [
@@ -93,11 +108,11 @@ export default function Laporan() {
   };
 
   if (!isPro) {
-    const todayPaid = transactions.filter((t) => t.payment_status !== 'menunggu' && t.trx_date === today);
+    const todayPaid = filterValidPaidTransactions(transactions, today, today);
     const todayRevenue = todayPaid.reduce((sum, t) => sum + t.total, 0);
     const todayDiscount = todayPaid.reduce((sum, t) => sum + t.discount, 0);
     const todayItems = todayPaid.reduce((sum, t) => sum + t.items.reduce((s, it) => s + it.qty, 0), 0);
-    const todayPending = transactions.filter((t) => t.payment_status === 'menunggu' && t.trx_date === today).length;
+    const todayPending = transactions.filter((t) => t.payment_status === 'menunggu' && t.status !== 'Void' && t.trx_date === today).length;
     return (
       <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6">
         <div className="mx-auto max-w-4xl space-y-5">
@@ -225,7 +240,14 @@ export default function Laporan() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '30ms' }}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-500">Jumlah Transaksi</span>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><QrCode className="h-4 w-4" /></div>
+            </div>
+            <p className="num mt-2 truncate text-xl font-extrabold text-slate-950 sm:text-2xl"><AnimatedCounter value={stats.transactionCount} format={angka} /></p>
+          </div>
           <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-500">Total Pendapatan</span>
@@ -246,6 +268,16 @@ export default function Laporan() {
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Percent className="h-4 w-4" /></div>
             </div>
             <p className="num mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl"><AnimatedCounter value={stats.totalDiscount} format={rupiah} /></p>
+          </div>
+          <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5" style={{ animationDelay: '240ms' }}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-500">Untung Produk</span>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><TrendingUp className="h-4 w-4" /></div>
+            </div>
+            <p className="num mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl"><AnimatedCounter value={stats.profit} format={rupiah} /></p>
+            {stats.missingCostCount > 0 && (
+              <p className="mt-1 text-[10.5px] font-semibold text-amber-700">Belum lengkap: {angka(stats.missingCostCount)} item modal belum diisi</p>
+            )}
           </div>
         </div>
 

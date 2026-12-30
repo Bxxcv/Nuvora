@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
+import { dashboardTransactionMetrics, jakartaDateString } from '../../../src/lib/reportMetrics.js';
 
 class PanelError extends Error {
   constructor(status, code, title, message, action) {
@@ -439,9 +440,33 @@ async function handleDashboard(req, res, env) {
   if (!data?.tenant) {
     fail(500, 'SYNC-01', 'Gagal Memuat Ringkasan', 'Data ringkasan tidak lengkap dari server.', 'Klik Coba Lagi untuk menyinkronkan ulang.');
   }
+  const today = jakartaDateString();
+  const isPro = data.packageInfo?.nama_paket === 'Pro';
+  const dailyTransactions = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data: rows, error: transactionsError } = await client
+      .from('transactions')
+      .select(isPro ? 'id,trx_date,total,status,payment_status,items' : 'id,trx_date,total,status,payment_status')
+      .eq('trx_date', today)
+      .order('id', { ascending: true })
+      .range(offset, offset + 999);
+    if (transactionsError) throw transactionsError;
+    dailyTransactions.push(...(rows || []));
+    if (!rows || rows.length < 1000) break;
+  }
+  const dailyMetrics = dashboardTransactionMetrics(dailyTransactions);
+  const summary = {
+    ...data.summary,
+    penjualan_hari_ini: dailyMetrics.penjualan_hari_ini,
+    jumlah_transaksi: dailyMetrics.jumlah_transaksi,
+  };
+  if (isPro) {
+    summary.untung_hari_ini = dailyMetrics.untung_hari_ini;
+    summary.item_modal_belum_diisi = dailyMetrics.item_modal_belum_diisi;
+  }
   return res.status(200).json({
     tenant: data.tenant,
-    summary: data.summary,
+    summary,
     packageInfo: data.packageInfo,
   });
 }

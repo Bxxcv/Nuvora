@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { AppError, configurationError, isSupabaseConfigured, supabase, toUserError } from '../lib/api';
 import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
+import { isValidPaidTransaction } from '../lib/reportMetrics';
 import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
 import {
   deleteOutbox, deleteSetting, getOrCreateDevice, getSetting, listOutbox, loadCatalog, nextInvoiceNo,
@@ -237,7 +238,7 @@ function mapSettings(row: DbSettingsRow | null): Settings {
 function buildDailySales(transactions: Transaction[]): DailySale[] {
   const byDate = new Map<string, { revenue: number; count: number }>();
   for (const t of transactions) {
-    if (t.payment_status === 'menunggu') continue;
+    if (!isValidPaidTransaction(t)) continue;
     const prev = byDate.get(t.trx_date) || { revenue: 0, count: 0 };
     byDate.set(t.trx_date, { revenue: prev.revenue + t.total, count: prev.count + 1 });
   }
