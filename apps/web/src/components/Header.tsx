@@ -38,7 +38,7 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const roleLabel = profile?.role === 'owner' ? 'Pemilik' : 'Karyawan';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-5">
+    <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
         <button
           type="button"

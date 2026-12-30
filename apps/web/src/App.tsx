@@ -18,6 +18,7 @@ import Produk from './pages/Produk';
 import Stok from './pages/Stok';
 import Pelanggan from './pages/Pelanggan';
 import Laporan from './pages/Laporan';
+import KeuanganPos from './pages/KeuanganPos';
 import Pengaturan from './pages/Pengaturan';
 import ChatLayanan from './pages/ChatLayanan';
 
@@ -95,6 +96,7 @@ function Shell() {
                   <Route path="/stok" element={<Stok />} />
                   <Route path="/pelanggan" element={<Pelanggan />} />
                   <Route path="/laporan" element={ownerPanelEnabled ? <Laporan /> : <Navigate to="/" replace />} />
+                  <Route path="/keuangan" element={<KeuanganPos />} />
                   <Route path="/pengaturan" element={ownerPanelEnabled ? <Pengaturan /> : <Navigate to="/" replace />} />
                   <Route path="/chat-layanan" element={<ChatLayanan />} />
                   <Route path="*" element={<Navigate to="/" replace />} />

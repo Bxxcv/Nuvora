@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Mail, KeyRound, ShieldCheck, UserPlus, Save, Receipt } from 'lucide-react';
+import { X, Mail, KeyRound, ShieldCheck, UserPlus, Save, Receipt, Wallet } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ErrorBanner from './ErrorBanner';
 import { cleanText, isValidEmail, normalizeEmail } from '../lib/validation';
@@ -20,6 +20,7 @@ interface EmployeeModalProps {
     supervisor_absensi: boolean;
     status_aktif: boolean;
     kasir_access: boolean;
+    purchase_access: boolean;
   }) => void;
   onUpgradeClick?: () => void;
 }
@@ -44,6 +45,9 @@ export default function EmployeeModal({
   );
   const [kasirAccess, setKasirAccess] = useState(
     editingEmployee?.kasir_access ?? false
+  );
+  const [purchaseAccess, setPurchaseAccess] = useState(
+    editingEmployee?.purchase_access ?? false
   );
   const [statusAktif, setStatusAktif] = useState(editingEmployee?.status_aktif ?? true);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export default function EmployeeModal({
       supervisor_absensi: supervisorAbsensi,
       status_aktif: statusAktif,
       kasir_access: kasirAccess,
+      purchase_access: purchaseAccess,
     });
   };
 
@@ -302,6 +307,34 @@ export default function EmployeeModal({
                     <span
                       className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
                         kasirAccess ? 'translate-x-5.5' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Wallet className="h-5 w-5 text-[#013EFB] mt-0.5 shrink-0" strokeWidth={1.75} />
+                    <div>
+                      <p className="text-sm font-semibold text-[#0B1536]">Akses Pengeluaran & Pembelian</p>
+                      <p className="text-xs text-[#526082]">
+                        Izinkan mencatat dan melihat catatan keuangan sendiri hari ini di POS. Hanya tersedia untuk Paket Pro.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Akses Pengeluaran dan Pembelian"
+                    aria-checked={purchaseAccess}
+                    onClick={() => setPurchaseAccess((v) => !v)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      purchaseAccess ? 'bg-[#013EFB]' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                        purchaseAccess ? 'translate-x-5.5' : 'translate-x-1'
                       }`}
                     />
                   </button>
