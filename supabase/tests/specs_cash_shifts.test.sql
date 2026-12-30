@@ -129,8 +129,8 @@ reset role;
 -- Panel pemilik melihat shift tertutup dan void per kasir.
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'd1000000-0000-4000-8000-000000000001', false);
-select 1 / (case when (((public.panel_shift_list(current_date, current_date) -> 'shifts') -> 0) -> 'voids' -> 0 ->> 'total')::numeric = 50000
-  and (((public.panel_shift_list(current_date, current_date) -> 'shifts') -> 0) ->> 'status') = 'closed' then 1 else 0 end) as assert_panel_shift_list;
+select 1 / (case when (((public.panel_shift_list((now() at time zone 'Asia/Jakarta')::date, (now() at time zone 'Asia/Jakarta')::date) -> 'shifts') -> 0) -> 'voids' -> 0 ->> 'total')::numeric = 50000
+  and (((public.panel_shift_list((now() at time zone 'Asia/Jakarta')::date, (now() at time zone 'Asia/Jakarta')::date) -> 'shifts') -> 0) ->> 'status') = 'closed' then 1 else 0 end) as assert_panel_shift_list;
 reset role;
 
 rollback;
