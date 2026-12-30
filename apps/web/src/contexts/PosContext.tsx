@@ -7,11 +7,16 @@ import type { UserError } from '../lib/api';
 import { isoDateOffset } from '../lib/format';
 import type { AccessContext, AppAnnouncement, CartItem, Category, Connection, Customer, DailySale, HeldOrder, Product, Profile, SalePayload, Settings, Transaction, TxItem } from '../lib/types';
 import {
-  deleteOutbox, getOrCreateDevice, getSetting, listOutbox, loadCatalog, nextInvoiceNo, saveCatalog,
-  saveSaleToOutbox, setSetting,
+  deleteOutbox, deleteSetting, getOrCreateDevice, getSetting, listOutbox, loadCatalog, nextInvoiceNo,
+  saveCatalog, saveSaleToOutbox, setSetting,
 } from '../lib/offlineDb';
 import { syncOutboxOnce } from '../lib/syncWorker';
 import { buildOfflineDummyTransaction, postSaleToSync } from '../lib/saleSyncClient.js';
+import {
+  isNetworkError,
+  isSessionRejected,
+  shouldRequireReLogin,
+} from '../lib/sessionGuard';
 import Modal from '../components/Modal';
 
 export type ToastItem = {
@@ -311,6 +316,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<UserError | null>(null);
   const profileReq = useRef(0);
+  const signingOutRef = useRef(false);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -332,8 +338,46 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const [lastTransaction, setLastTransaction] = useState<Transaction | null>(null);
   const toastId = useRef(0);
 
+  const clearSessionCache = useCallback(async () => {
+    await Promise.all([
+      deleteSetting('session:session').catch(() => undefined),
+      deleteSetting('session:profile').catch(() => undefined),
+      deleteSetting('session:access').catch(() => undefined),
+    ]);
+  }, []);
+
+  const clearStoredSession = useCallback(async () => {
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // Sesi lokal tetap dibersihkan di bawah walau permintaan ke server gagal.
+    }
+    await clearSessionCache();
+  }, [clearSessionCache]);
+
+  const resetAuthState = useCallback(() => {
+    profileReq.current += 1;
+    setSession(null);
+    setProfile(null);
+    setAccess(null);
+    setProfileLoading(false);
+  }, []);
+
   const loadProfile = useCallback(async () => {
     const req = ++profileReq.current;
+    const offlineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+    if (offlineNow) {
+      const [cachedProfile, cachedAccess] = await Promise.all([
+        getSetting<Profile>('session:profile'),
+        getSetting<AccessContext>('session:access'),
+      ]);
+      if (req !== profileReq.current) return;
+      if (cachedProfile) setProfile(cachedProfile);
+      if (cachedAccess) setAccess(cachedAccess);
+      setProfileLoading(false);
+      setAuthError(null);
+      return;
+    }
     setProfileLoading(true);
     if (!isSupabaseConfigured) {
       if (req === profileReq.current) {
@@ -342,10 +386,41 @@ export function PosProvider({ children }: { children: ReactNode }) {
       }
       return;
     }
-    const { data, error: accessError } = await supabase.rpc('app_access_context');
+    let data: unknown = null;
+    let accessError: unknown = null;
+    try {
+      const res = await supabase.rpc('app_access_context');
+      data = res.data;
+      accessError = res.error;
+    } catch (err) {
+      accessError = err;
+    }
     if (req !== profileReq.current) return;
     setProfileLoading(false);
     if (accessError) {
+      if (isNetworkError(accessError)) {
+        const [cachedProfile, cachedAccess] = await Promise.all([
+          getSetting<Profile>('session:profile'),
+          getSetting<AccessContext>('session:access'),
+        ]);
+        if (req !== profileReq.current) return;
+        if (cachedProfile) setProfile(cachedProfile);
+        if (cachedAccess) setAccess(cachedAccess);
+        setAuthError(null);
+        return;
+      }
+      if (isSessionRejected(accessError)) {
+        await clearStoredSession();
+        if (req !== profileReq.current) return;
+        resetAuthState();
+        setAuthError({
+          code: 'LOGIN-03',
+          what: 'Sesi berakhir',
+          cause: 'Sesi login ditolak server atau sudah berakhir. Silakan masuk kembali.',
+          nextLabel: 'Masuk kembali',
+        });
+        return;
+      }
       setAuthError(toUserError(accessError, 'Gagal memuat profil'));
       setProfile(null);
       setAccess(null);
@@ -353,38 +428,122 @@ export function PosProvider({ children }: { children: ReactNode }) {
     }
     const ctx = (data || null) as AccessContext | null;
     setAccess(ctx);
+    void setSetting('session:access', ctx).catch(() => undefined);
+    void setSetting('session:last_online_at', Date.now()).catch(() => undefined);
     if (!ctx?.authenticated || !ctx.allowed || !ctx.profile) {
       setProfile(null);
+      void deleteSetting('session:profile').catch(() => undefined);
       setAuthError(null);
       return;
     }
     const row = ctx.profile;
-    setProfile({
+    const nextProfile: Profile = {
       user_id: String(row.user_id),
       tenant_id: String(row.tenant_id),
       role: row.role === 'owner' ? 'owner' : 'employee',
-    });
+    };
+    setProfile(nextProfile);
+    void setSetting('session:profile', nextProfile).catch(() => undefined);
     setAuthError(null);
-  }, []);
+  }, [clearStoredSession, resetAuthState]);
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+    (async () => {
+      const offlineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+      let restored: Session | null = null;
+      let sessionError: unknown = null;
+      try {
+        const res = await supabase.auth.getSession();
+        restored = res.data.session ?? null;
+        sessionError = res.error ?? null;
+      } catch (err) {
+        // Jaringan gagal saat memeriksa sesi: jangan buang sesi yang tersimpan di perangkat.
+        sessionError = err;
+      }
       if (!active) return;
-      if (sessionError) setAuthError(toUserError(sessionError, 'Gagal memeriksa sesi'));
-      if (data.session) await loadProfile();
+
+      const networkFailure = isNetworkError(sessionError);
+      const rejected = isSessionRejected(sessionError);
+      if (rejected) {
+        restored = null;
+        await clearStoredSession();
+        if (!active) return;
+        setAuthError({
+          code: 'LOGIN-03',
+          what: 'Sesi berakhir',
+          cause: 'Sesi login ditolak server atau sudah berakhir. Silakan masuk kembali.',
+          nextLabel: 'Masuk kembali',
+        });
+      } else if (!restored && (offlineNow || networkFailure)) {
+        restored = await getSetting<Session>('session:session');
+        if (!active) return;
+      } else if (sessionError && !networkFailure) {
+        setAuthError(toUserError(sessionError, 'Gagal memeriksa sesi'));
+      }
+
+      if (!restored) {
+        setSession(null);
+        setAuthLoading(false);
+        return;
+      }
+
+      const effectivelyOffline = offlineNow || networkFailure;
+      if (effectivelyOffline) {
+        // Lebih dari 3 hari tidak online: minta login ulang tanpa menghapus outbox.
+        const lastOnline = await getSetting<number>('session:last_online_at');
+        if (shouldRequireReLogin({ isOffline: true, lastOnlineAt: lastOnline ?? null, now: Date.now() })) {
+          await clearStoredSession();
+          if (!active) return;
+          resetAuthState();
+          setAuthError({
+            code: 'LOGIN-03',
+            what: 'Perlu masuk kembali',
+            cause: 'Perangkat lebih dari 3 hari tanpa internet. Antrean transaksi tetap aman di perangkat; sambungkan internet lalu masuk kembali.',
+            nextLabel: 'Masuk kembali',
+          });
+          setAuthLoading(false);
+          return;
+        }
+      }
+
+      const [cachedProfile, cachedAccess] = await Promise.all([
+        getSetting<Profile>('session:profile'),
+        getSetting<AccessContext>('session:access'),
+      ]);
       if (!active) return;
-      setSession(data.session ?? null);
-      setAuthLoading(false);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession);
-      if (!nextSession) {
-        profileReq.current += 1;
-        setProfile(null);
-        setAccess(null);
+      if (cachedProfile) setProfile(cachedProfile);
+      if (cachedAccess) setAccess(cachedAccess);
+      if (!effectivelyOffline) {
+        setProfileLoading(true);
+        await setSetting('session:session', restored).catch(() => undefined);
+        await setSetting('session:last_online_at', Date.now()).catch(() => undefined);
+      } else {
         setProfileLoading(false);
+      }
+      if (!active) return;
+      setSession(restored);
+      setAuthLoading(false);
+    })();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (nextSession) {
+        setSession(nextSession);
+        return;
+      }
+      if (event !== 'SIGNED_OUT') return;
+      const offlineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+      if (offlineNow) return;
+      resetAuthState();
+      void clearSessionCache();
+      if (!signingOutRef.current) {
+        setAuthError({
+          code: 'LOGIN-03',
+          what: 'Sesi berakhir',
+          cause: 'Sesi login ditolak server atau sudah berakhir. Silakan masuk kembali.',
+          nextLabel: 'Masuk kembali',
+        });
       }
     });
     return () => {
@@ -392,10 +551,13 @@ export function PosProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
       profileReq.current += 1;
     };
-  }, [loadProfile]);
+  }, [clearSessionCache, clearStoredSession, resetAuthState]);
 
   useEffect(() => {
     if (!session) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    void setSetting('session:session', session).catch(() => undefined);
+    void setSetting('session:last_online_at', Date.now()).catch(() => undefined);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadProfile();
   }, [session, loadProfile]);
@@ -403,13 +565,37 @@ export function PosProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session) return;
     const checkAccess = async () => {
-      const { data, error } = await supabase.rpc('app_access_context');
-      if (error || !data) return;
+      let data: unknown = null;
+      let error: unknown = null;
+      try {
+        const res = await supabase.rpc('app_access_context');
+        data = res.data;
+        error = res.error;
+      } catch (err) {
+        error = err;
+      }
+      if (error) {
+        if (isSessionRejected(error)) {
+          await clearStoredSession();
+          resetAuthState();
+          setAuthError({
+            code: 'LOGIN-03',
+            what: 'Sesi berakhir',
+            cause: 'Sesi login ditolak server atau sudah berakhir. Silakan masuk kembali.',
+            nextLabel: 'Masuk kembali',
+          });
+        }
+        return;
+      }
+      if (!data) return;
       const ctx = data as AccessContext;
       setAccess(ctx);
+      void setSetting('session:access', ctx).catch(() => undefined);
+      void setSetting('session:last_online_at', Date.now()).catch(() => undefined);
       if (!ctx.authenticated || !ctx.allowed) {
         profileReq.current += 1;
         setProfile(null);
+        void deleteSetting('session:profile').catch(() => undefined);
       } else if (!profile) {
         void loadProfile();
       }
@@ -423,7 +609,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [session, profile, loadProfile]);
+  }, [session, profile, loadProfile, clearStoredSession, resetAuthState]);
 
   useEffect(() => {
     if (!profile) return;
@@ -532,12 +718,14 @@ export function PosProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const performSignOut = useCallback(async () => {
-    profileReq.current += 1;
-    await supabase.auth.signOut();
-    setSession(null);
-    setProfile(null);
-    setAccess(null);
-    setProfileLoading(false);
+    signingOutRef.current = true;
+    try {
+      await clearStoredSession();
+    } finally {
+      signingOutRef.current = false;
+    }
+    resetAuthState();
+    setConfirmSignOutOpen(false);
     setProducts([]);
     setCategories([]);
     setTransactions([]);
@@ -549,7 +737,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     setCashReceived(0);
     setQueueCount(0);
     setAuthError(null);
-  }, []);
+  }, [clearStoredSession, resetAuthState]);
 
   const signOut = useCallback(async () => {
     if (queueCount > 0) {
@@ -562,10 +750,34 @@ export function PosProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (silent = false) => {
     if (!profile) return;
     if (!silent) setLoading(true);
+    const applyCachedCatalog = async (): Promise<boolean> => {
+      const cached = await loadCatalog<Product>().catch(() => null);
+      if (!Array.isArray(cached)) return false;
+      setProducts(cached);
+      const names = [...new Set(cached.map((p) => p.category).filter(Boolean))];
+      setCategories(names.map((name, i) => ({ id: i + 1, name, color: '', icon: '' })));
+      const cachedSettings = await getSetting<Settings>('catalog:settings').catch(() => null);
+      if (cachedSettings) setSettings(cachedSettings);
+      setError(null);
+      return true;
+    };
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const loaded = await applyCachedCatalog();
+      if (!loaded) {
+        setError({
+          code: 'SYNC-01',
+          what: 'Data produk belum tersedia offline',
+          cause: 'Perangkat belum pernah menyimpan katalog produk. Sambungkan internet sekali agar katalog bisa dipakai offline.',
+          nextLabel: 'Coba lagi',
+        });
+      }
+      if (!silent) setLoading(false);
+      return;
+    }
     try {
       const [catRes, prodRes, txRes, custRes, setRes, heldRes] = await Promise.all([
         supabase.from('categories').select('id,name,color,icon').order('name'),
-        supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').order('name'),
+        supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').is('archived_at', null).order('name'),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }),
         supabase.from('customers').select('id,name,phone,email,points,total_spent,tier,joined_at').order('name'),
         supabase.from('settings').select('*').limit(1).maybeSingle(),
@@ -619,17 +831,11 @@ export function PosProvider({ children }: { children: ReactNode }) {
       const mappedSettings = mapSettings(setRes.data as DbSettingsRow | null);
       setSettings(mappedSettings);
       void setSetting('catalog:settings', mappedSettings).catch(() => undefined);
+      void setSetting('session:last_online_at', Date.now()).catch(() => undefined);
       setError(null);
     } catch (err) {
-      const cached = await loadCatalog<Product>().catch(() => null);
-      if (cached && cached.length > 0) {
-        setProducts(cached);
-        const names = [...new Set(cached.map((p) => p.category).filter(Boolean))];
-        setCategories(names.map((name, i) => ({ id: i + 1, name, color: '', icon: '' })));
-        const cachedSettings = await getSetting<Settings>('catalog:settings').catch(() => null);
-        if (cachedSettings) setSettings(cachedSettings);
-        setError(null);
-      } else {
+      const loaded = await applyCachedCatalog();
+      if (!loaded) {
         setError(toUserError(err, 'Gagal memuat data'));
       }
     } finally {
@@ -667,6 +873,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
     const onOnline = () => {
       setConnection('online');
       triggerSync();
+      if (session) void loadProfile();
     };
     const onOffline = () => setConnection('offline');
     window.addEventListener('online', onOnline);
@@ -675,7 +882,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [triggerSync]);
+  }, [triggerSync, session, loadProfile]);
 
   const createCategory = useCallback(async (name: string) => {
     if (!profile) throw new Error('TENANT_TIDAK_DITEMUKAN');

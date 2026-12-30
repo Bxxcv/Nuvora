@@ -57,7 +57,8 @@ export default function KaryawanPage() {
   const [packageInfo, setPackageInfo] = useState<PackageInfo>({
     nama_paket: 'Gratis',
     pengguna_terpakai: 0,
-    batas_pengguna: 3,
+    aktif_terpakai: 0,
+    batas_pengguna: 6,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);
@@ -107,10 +108,11 @@ export default function KaryawanPage() {
   }, [fetchEmployees]);
 
   const isPro = isProPlan(packageInfo.nama_paket);
+  const usedUsers = packageInfo.aktif_terpakai ?? packageInfo.pengguna_terpakai;
   const isQuotaFull =
     !isPro &&
     packageInfo.batas_pengguna != null &&
-    packageInfo.pengguna_terpakai >= packageInfo.batas_pengguna;
+    usedUsers >= packageInfo.batas_pengguna;
 
   const openAddModal = () => {
     setError(null);
@@ -119,7 +121,7 @@ export default function KaryawanPage() {
       setError({
         code: 'QUOTA-01',
         title: 'Kuota Pengguna Paket Penuh',
-        message: `Paket Gratis Anda telah mencapai batas ${packageInfo.pengguna_terpakai}/${packageInfo.batas_pengguna} pengguna.`,
+        message: `Paket Gratis Anda telah mencapai batas ${usedUsers}/${packageInfo.batas_pengguna} pengguna aktif.`,
         action:
           'Hubungi admin Nuvora untuk upgrade ke Paket Pro (tanpa batas pengguna) atau nonaktifkan karyawan yang tidak terpakai.',
       });
@@ -361,7 +363,7 @@ export default function KaryawanPage() {
       : Math.min(
           100,
           Math.round(
-            (packageInfo.pengguna_terpakai / Math.max(1, packageInfo.batas_pengguna)) * 100
+            (usedUsers / Math.max(1, packageInfo.batas_pengguna)) * 100
           )
         );
 
@@ -441,8 +443,8 @@ export default function KaryawanPage() {
               <span className="text-sm font-bold text-[#0B1536]">
                 Kuota Pengguna:{' '}
                 {packageInfo.batas_pengguna == null
-                  ? `${packageInfo.pengguna_terpakai} akun terpakai (Tanpa batas)`
-                  : `${packageInfo.pengguna_terpakai} / ${packageInfo.batas_pengguna} terpakai`}{' '}
+                  ? `${usedUsers} akun aktif (Tanpa batas)`
+                  : `${usedUsers} / ${packageInfo.batas_pengguna} akun aktif`}{' '}
                 (termasuk Pemilik)
               </span>
               {isQuotaFull && (
@@ -463,12 +465,12 @@ export default function KaryawanPage() {
 
             <p className="text-xs text-[#526082]">
               {isQuotaFull
-                ? 'Batas Paket Gratis (3 pengguna, termasuk Pemilik) sudah penuh. Hubungi admin Nuvora untuk upgrade ke Pro (tanpa batas pengguna) atau nonaktifkan karyawan yang tidak terpakai.'
+                ? 'Batas Paket Gratis (6 akun aktif: pemilik + 5 karyawan) sudah penuh. Karyawan nonaktif tidak dihitung. Hubungi admin Nuvora untuk upgrade ke Pro atau nonaktifkan karyawan yang tidak terpakai.'
                 : packageInfo.batas_pengguna == null
-                ? `Akun Premium (Paket Pro) mendukung pengguna tanpa batas. Saat ini ${packageInfo.pengguna_terpakai} akun terpakai (termasuk akun Pemilik).`
+                ? `Akun Premium (Paket Pro) mendukung pengguna tanpa batas. Saat ini ${usedUsers} akun aktif (termasuk akun Pemilik).`
                 : `Tersisa ${
-                    packageInfo.batas_pengguna - packageInfo.pengguna_terpakai
-                  } slot pengguna pada Paket Gratis (termasuk akun Pemilik).`}
+                    Math.max(0, packageInfo.batas_pengguna - usedUsers)
+                  } slot pengguna aktif pada Paket Gratis (termasuk akun Pemilik; karyawan nonaktif tidak dihitung).`}
             </p>
           </div>
 

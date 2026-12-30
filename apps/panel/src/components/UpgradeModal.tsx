@@ -9,7 +9,7 @@ interface UpgradeModalProps {
 }
 
 const FREE_FEATURES = [
-  'Hingga 3 pengguna (termasuk Pemilik)',
+  'Hingga 6 akun aktif: pemilik + 5 karyawan',
   'Watermark Nuvora di struk',
   'Laporan ringkas',
 ];

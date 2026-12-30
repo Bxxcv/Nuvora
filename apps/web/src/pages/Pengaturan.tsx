@@ -5,6 +5,7 @@ import { usePos } from '../contexts/PosContext';
 import { cleanText, formatPhoneID, isValidPhoneID } from '../lib/validation';
 import { supabase } from '../lib/api';
 import { isProPlan } from '../lib/format';
+import { validateLogoFile } from '../lib/logoUpload';
 import type { Settings } from '../lib/types';
 
 const ACCENTS = [
@@ -76,13 +77,17 @@ export default function Pengaturan() {
   };
 
   const uploadLogo = async (file: File) => {
-    if (!isPro || !profile) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setError('Logo harus berupa gambar PNG, JPG, atau WebP. Pilih file lain lalu unggah kembali.');
+    if (!profile) {
+      setError('Profil usaha belum siap. [SYS-00] Muat ulang halaman lalu coba lagi.');
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError('Ukuran logo maksimal 1 MB. Pilih gambar yang lebih kecil lalu unggah kembali.');
+    if (!isPro) {
+      setError('Logo usaha adalah Fitur Pro. [PRO-01] Upgrade ke Paket Pro untuk mengunggah logo.');
+      return;
+    }
+    const check = validateLogoFile(file);
+    if (!check.ok) {
+      setError(`${check.message} [${check.code}]`);
       return;
     }
     setError('');
@@ -108,7 +113,11 @@ export default function Pengaturan() {
   };
 
   const removeLogo = async () => {
-    if (!isPro || uploadingLogo) return;
+    if (uploadingLogo) return;
+    if (!isPro) {
+      setError('Logo usaha adalah Fitur Pro. [PRO-01] Upgrade ke Paket Pro untuk menghapus logo.');
+      return;
+    }
     setUploadingLogo(true);
     try {
       await saveSettings({ receipt_logo_url: '' });
@@ -146,30 +155,37 @@ export default function Pengaturan() {
           {!isPro && (
             <div className="mt-4 flex items-start gap-2 rounded-[12px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
               <Lock size={14} className="mt-0.5 shrink-0" />
-              <p>Paket Gratis memakai struk standar dengan watermark Nuvora. Custom struk (logo, header, footer, pilihan bagian) tersedia di Paket Pro.</p>
+              <p><b>Fitur Pro:</b> logo usaha dan custom struk (header, footer, pilihan bagian) hanya tersedia di Paket Pro. Paket Gratis memakai struk standar dengan watermark Nuvora.</p>
             </div>
           )}
           <div className={`mt-4 space-y-3.5 ${isPro ? '' : 'pointer-events-none opacity-55'}`} aria-disabled={!isPro}>
-            {isPro && (
-              <div>
+            <div>
+              <div className="flex items-center justify-between gap-2">
                 <div className="form-label">Logo Usaha</div>
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                  {form.receipt_logo_url ? (
-                    <img src={form.receipt_logo_url} alt="Logo usaha" className="h-12 w-12 rounded-lg bg-white object-contain ring-1 ring-slate-200" />
-                  ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-white text-[10px] text-slate-400 ring-1 ring-slate-200">Belum ada</span>
-                  )}
+                {!isPro && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"><Lock size={10} /> Fitur Pro</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                {form.receipt_logo_url ? (
+                  <img src={form.receipt_logo_url} alt="Pratinjau logo usaha" className="h-14 w-14 rounded-lg bg-white object-contain ring-1 ring-slate-200" />
+                ) : (
+                  <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white text-[10px] text-slate-400 ring-1 ring-slate-200">Belum ada</span>
+                )}
+                {isPro ? (
                   <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-slate-700 transition hover:border-violet-300 ${uploadingLogo ? 'opacity-60' : ''}`}>
                     <Upload size={14} /> {uploadingLogo ? 'Mengunggah…' : form.receipt_logo_url ? 'Ganti Logo' : 'Unggah Logo'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingLogo} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadLogo(file); }} />
                   </label>
-                  {form.receipt_logo_url && (
-                    <button type="button" onClick={() => void removeLogo()} disabled={uploadingLogo} className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><X size={14} /> Hapus</button>
-                  )}
-                  <p className="w-full text-[10px] text-slate-400">PNG, JPG, atau WebP maksimal 1 MB. Tampil di bagian atas struk.</p>
-                </div>
+                ) : (
+                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800">
+                    <b>Fitur Pro.</b> Upgrade ke Paket Pro untuk mengunggah logo usaha PNG, JPG, atau WebP maksimal 2 MB agar tampil di struk.
+                  </div>
+                )}
+                {isPro && form.receipt_logo_url && (
+                  <button type="button" onClick={() => void removeLogo()} disabled={uploadingLogo} className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><X size={14} /> Hapus</button>
+                )}
+                <p className="w-full text-[10px] text-slate-400">PNG, JPG, atau WebP maksimal 2 MB. Pratinjau di atas dan tampil di bagian atas struk.</p>
               </div>
-            )}
+            </div>
             <div><label className="form-label" htmlFor="receipt-header">Header Struk</label><input id="receipt-header" name="receipt_header" type="text" disabled={!isPro} placeholder="Contoh: Terima kasih telah berbelanja" value={form.receipt_header} onChange={(e) => set('receipt_header', e.target.value)} maxLength={160} className="input" /><p className="mt-1 text-[10px] text-slate-400">Teks kecil di bagian paling atas struk (opsional, maks. 160 karakter).</p></div>
             <div><label className="form-label" htmlFor="receipt-footer">Pesan Kaki Struk</label><textarea id="receipt-footer" name="receipt_footer" disabled={!isPro} rows={2} maxLength={300} autoCapitalize="sentences" value={form.receipt_footer} onChange={(e) => set('receipt_footer', e.target.value)} className="input resize-none py-2.5" /></div>
             <div>

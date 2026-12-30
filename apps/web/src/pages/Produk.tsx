@@ -15,6 +15,17 @@ const MAX_PRICE = 999_999_999_999;
 const MAX_STOCK = 1_000_000_000;
 const PRODUK_LIMIT_GRATIS = 1000;
 
+type DeletePreview = { action: string; sold: boolean; used_in_recipe: boolean };
+
+function productImagePath(url: string): string | null {
+  const marker = '/product-images/';
+  const index = url.indexOf(marker);
+  if (index < 0) return null;
+  const path = url.slice(index + marker.length).split('?')[0];
+  if (!path) return null;
+  try { return decodeURIComponent(path); } catch { return path; }
+}
+
 export default function Produk() {
   const { products, categories, profile, access, refresh, createCategory, showToast, showError } = usePos();
   const [searchParams] = useSearchParams();
@@ -26,6 +37,9 @@ export default function Produk() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletePreview, setDeletePreview] = useState<DeletePreview | null>(null);
+  const [checkingDeleteId, setCheckingDeleteId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
   const [priceDraft, setPriceDraft] = useState('');
   const [savingPriceId, setSavingPriceId] = useState<number | null>(null);
@@ -194,15 +208,54 @@ export default function Produk() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
+  const openDelete = async (product: Product) => {
+    if (checkingDeleteId != null || deleting) return;
+    setCheckingDeleteId(product.id);
     try {
-      const { error: deleteError } = await supabase.from('products').delete().eq('id', deleteTarget.id);
-      if (deleteError) throw deleteError;
+      const { data, error } = await supabase.rpc('product_delete_preview', { p_product_id: product.id });
+      if (error) throw error;
+      const preview = data as DeletePreview | null;
+      if (preview?.action !== 'archive') throw new Error('PAYLOAD_TIDAK_VALID');
+      setDeletePreview(preview);
+      setDeleteTarget(product);
+    } catch (e) {
+      showError('Gagal memeriksa produk', e);
+    } finally {
+      setCheckingDeleteId(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.rpc('product_delete', { p_product_id: deleteTarget.id });
+      if (error) throw error;
+      const result = data as { action?: string; image?: string } | null;
+      if (result?.action !== 'archive') throw new Error('PAYLOAD_TIDAK_VALID');
+      const imagePath = result.image ? productImagePath(result.image) : null;
+      let imageCleanupFailed = false;
+      if (imagePath) {
+        const { error: imageError } = await supabase.storage.from('product-images').remove([imagePath]);
+        imageCleanupFailed = Boolean(imageError);
+      }
       await refresh(true);
-      showToast({ type: 'success', title: 'Produk dihapus', message: `${deleteTarget.name} dihapus dari katalog.` });
       setDeleteTarget(null);
-    } catch (e) { showError('Gagal menghapus produk', e); }
+      setDeletePreview(null);
+      showToast({ type: 'success', title: 'Produk diarsipkan', message: `${deleteTarget.name} disembunyikan dari Kasir. Riwayat transaksi dan resep tetap utuh.` });
+      if (imageCleanupFailed) {
+        showError('Foto produk belum terhapus', new AppError({
+          code: 'SYNC-03',
+          what: 'Foto produk belum terhapus',
+          cause: 'Produk sudah dihapus dari katalog, tetapi file foto gagal dibersihkan dari penyimpanan.',
+          nextLabel: 'Muat ulang halaman lalu periksa katalog',
+        }));
+      }
+    } catch (e) {
+      showError('Gagal menghapus produk', e);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleSavePrice = async (product: Product) => {
@@ -388,7 +441,7 @@ export default function Produk() {
                           <button type="button" onClick={() => openEdit(product)} title="Edit produk" aria-label={`Edit ${product.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-300 hover:text-blue-700">
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
-                          <button type="button" onClick={() => setDeleteTarget(product)} title="Hapus produk" aria-label={`Hapus ${product.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600">
+                          <button type="button" disabled={checkingDeleteId === product.id} onClick={() => void openDelete(product)} title="Hapus produk" aria-label={`Hapus ${product.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -597,20 +650,25 @@ export default function Produk() {
       </Modal>
 
       <Modal
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title="Hapus Produk?"
-        width={400}
+        open={!!deleteTarget && !!deletePreview}
+        onClose={() => { if (!deleting) { setDeleteTarget(null); setDeletePreview(null); } }}
+        title="Arsipkan Produk?"
+        width={420}
         footer={
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setDeleteTarget(null)} className="btn-ghost px-4">Batal</button>
-            <button type="button" onClick={() => void handleDelete()} className="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700">Ya, Hapus</button>
+            <button type="button" disabled={deleting} onClick={() => { setDeleteTarget(null); setDeletePreview(null); }} className="btn-ghost px-4 disabled:opacity-60">Batal</button>
+            <button type="button" disabled={deleting} onClick={() => void handleDelete()} className="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60">
+              {deleting ? 'Memproses…' : 'Ya, Arsipkan'}
+            </button>
           </div>
         }
       >
         <div className="flex gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><AlertTriangle className="h-5 w-5" /></span>
-          <p className="text-xs leading-relaxed text-slate-600">Produk <b className="text-slate-900">{deleteTarget?.name}</b> akan dihapus permanen dari katalog. Tindakan ini tidak dapat dibatalkan.</p>
+          <div className="space-y-2 text-xs leading-relaxed text-slate-600">
+            <p>Produk <b className="text-slate-900">{deleteTarget?.name}</b> akan <b>diarsipkan</b>, bukan dihapus permanen.</p>
+            <p>Produk hilang dari layar Kasir, tetapi laporan, transaksi, dan resep lama tetap utuh. Foto produk akan dibersihkan. Penjualan offline yang masih antre tetap diterima dan ditandai.</p>
+          </div>
         </div>
       </Modal>
     </div>

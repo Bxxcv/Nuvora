@@ -161,7 +161,7 @@ function mapError(err, fallbackTitle, fallbackAction) {
     return new PanelError(503, 'LOGIN-03', 'Nuvora Sedang Dalam Pemeliharaan', 'Layanan Nuvora sedang dalam pemeliharaan sementara.', 'Coba lagi beberapa saat lagi.');
   }
   if (raw.includes('BATAS_PENGGUNA_TERCAPAI')) {
-    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis mendukung 3 pengguna (pemilik + 2 kasir). Paket Pro tanpa batas pengguna.', 'Hubungi admin Nuvora untuk upgrade ke Paket Pro atau nonaktifkan karyawan yang tidak terpakai.');
+    return new PanelError(409, 'QUOTA-01', 'Kuota Pengguna Paket Penuh', 'Paket Gratis mendukung 6 akun aktif (pemilik + 5 karyawan; karyawan nonaktif tidak dihitung). Paket Pro tanpa batas pengguna.', 'Hubungi admin Nuvora untuk upgrade ke Paket Pro atau nonaktifkan karyawan yang tidak terpakai.');
   }
   if (raw.includes('FITUR_PRO_SAJA')) {
     return new PanelError(403, 'PRO-01', 'Fitur Khusus Paket Pro', 'Fitur ini hanya tersedia untuk usaha dengan Paket Pro aktif.', 'Hubungi admin Nuvora untuk mengaktifkan Paket Pro.');
@@ -480,7 +480,7 @@ async function handleEmployees(req, res, env) {
       fail(400, 'VAL-01', 'Kata Sandi Awal Terlalu Pendek', 'Kata sandi awal karyawan harus terdiri dari minimal 6 karakter.', 'Isi kata sandi awal minimal 6 karakter atau pilih mode Kirim Undangan Email.');
     }
 
-    const used = Number(context.packageInfo?.pengguna_terpakai || 0);
+    const used = Number(context.packageInfo?.aktif_terpakai ?? context.packageInfo?.pengguna_terpakai ?? 0);
     const rawLimit = context.packageInfo?.batas_pengguna;
     const limit = rawLimit == null ? null : Number(rawLimit);
     const planName = context.packageInfo?.nama_paket || context.tenant?.plan_name || 'Gratis';

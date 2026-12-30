@@ -429,7 +429,7 @@ export default function AuthPage({ defaultMode = 'login' }: { defaultMode?: Auth
 
                 <div className="rounded-xl bg-[#F3F7FF] px-3.5 py-2.5 text-xs text-[#526082] flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-[#013EFB] shrink-0" strokeWidth={1.75} />
-                  <span>Otomatis mendapatkan paket Gratis (kuota 3 pengguna).</span>
+                  <span>Otomatis mendapatkan paket Gratis (kuota 6 akun aktif: pemilik + 5 karyawan).</span>
                 </div>
 
                 <button

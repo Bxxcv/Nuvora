@@ -65,7 +65,7 @@ function Shell() {
         {connection === 'offline' && (
           <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-900">
             <WifiOff size={14} className="shrink-0" />
-            Mode Offline: tidak ada koneksi internet. Data tidak dapat dimuat atau transaksi disimpan sampai koneksi pulih.
+            Mode Offline: tidak ada koneksi internet. Transaksi disimpan di perangkat dan dikirim otomatis saat koneksi pulih.
           </div>
         )}
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">

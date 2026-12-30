@@ -87,7 +87,7 @@ export const siteContent: SiteContent = {
       value: 3,
       suffix: "",
       label: "Pengguna di paket Gratis",
-      description: "Cukup untuk pemilik dan 2 kasir, tanpa biaya.",
+      description: "Cukup untuk pemilik dan 5 karyawan aktif, tanpa biaya.",
     },
   ],
   benefits: [
@@ -122,7 +122,7 @@ export const siteContent: SiteContent = {
       included_title: "YANG ANDA DAPATKAN",
       features: [
         "1 outlet usaha",
-        "3 pengguna: pemilik + 2 kasir",
+        "6 akun aktif: pemilik + 5 karyawan",
         "Transaksi tanpa batas",
         "Hingga 1.000 produk",
         "Kasir POS: tunai dan QRIS manual",
@@ -158,7 +158,7 @@ export const siteContent: SiteContent = {
     {
       question: "Apa bedanya paket Gratis dan Pro?",
       answer:
-        "Paket Gratis mencakup 1 outlet, 3 pengguna (pemilik + 2 kasir), transaksi tanpa batas, hingga 1.000 produk, kasir tunai dan QRIS manual, struk standar dengan watermark Nuvora, stok dasar dengan penanda barang hampir habis, absensi check-in/out dasar, dan laporan harian sederhana. Paket Pro Rp399.000 per tahun menghapus watermark dan menambah custom struk (logo, header/footer, pilihan field), kasir/pengguna dan produk tanpa batas, laporan lengkap dengan ekspor, HPP & laba kotor sederhana + pengeluaran, rekap uang laci + approval void/diskon/refund, absensi terhubung performa kasir, serta Rapor Pemilik.",
+        "Paket Gratis mencakup 1 outlet, 6 akun aktif (pemilik + 5 karyawan; karyawan nonaktif tidak dihitung), transaksi tanpa batas, hingga 1.000 produk, kasir tunai dan QRIS manual, struk standar dengan watermark Nuvora, stok dasar dengan penanda barang hampir habis, absensi check-in/out dasar, dan laporan harian sederhana. Paket Pro Rp399.000 per tahun menghapus watermark dan menambah custom struk (logo, header/footer, pilihan field), kasir/pengguna dan produk tanpa batas, laporan lengkap dengan ekspor, HPP & laba kotor sederhana + pengeluaran, rekap uang laci + approval void/diskon/refund, absensi terhubung performa kasir, serta Rapor Pemilik.",
     },
     {
       question: "Apakah saya perlu kartu kredit untuk mulai?",
