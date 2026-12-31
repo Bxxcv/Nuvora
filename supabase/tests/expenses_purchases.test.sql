@@ -1,5 +1,7 @@
 begin;
 
+select set_config('test.jakarta_date', ((now() at time zone 'Asia/Jakarta')::date)::text, false);
+
 insert into auth.users (id, email) values
   ('c1111111-1111-1111-1111-111111111111', 'owner-e4-a@test.local'),
   ('c2222222-2222-2222-2222-222222222222', 'emp-e4-a@test.local'),
@@ -29,7 +31,10 @@ declare
   v_blocked boolean := false;
 begin
   begin
-    perform public.panel_finance_overview(current_date - 7, current_date);
+    perform public.panel_finance_overview(
+      current_setting('test.jakarta_date')::date - 7,
+      current_setting('test.jakarta_date')::date
+    );
     raise exception 'Finance Free tidak ditolak';
   exception when others then
     if sqlerrm not like '%FITUR_PRO_SAJA%' then raise; end if;
@@ -281,7 +286,10 @@ begin
 
   v_blocked := false;
   begin
-    perform public.panel_finance_overview(current_date - 7, current_date);
+    perform public.panel_finance_overview(
+      current_setting('test.jakarta_date')::date - 7,
+      current_setting('test.jakarta_date')::date
+    );
   exception when insufficient_privilege then
     v_blocked := true;
   end;
@@ -307,7 +315,10 @@ begin
   end;
   if not v_blocked then raise exception 'Tenant B bisa membeli produk tenant A'; end if;
 
-  v_overview := public.panel_finance_overview(current_date - 7, current_date);
+  v_overview := public.panel_finance_overview(
+    current_setting('test.jakarta_date')::date - 7,
+    current_setting('test.jakarta_date')::date
+  );
   if (v_overview->'summary'->>'sales')::numeric <> 0
     or (v_overview->'summary'->>'expenses')::numeric <> 0
     or (v_overview->'summary'->>'purchases')::numeric <> 0
@@ -340,7 +351,10 @@ begin
   ));
   if (v_sale->>'total')::numeric <> 30000 then raise exception 'Total sale E4 salah: %', v_sale->>'total'; end if;
 
-  v_overview := public.panel_finance_overview(current_date - 7, current_date);
+  v_overview := public.panel_finance_overview(
+    current_setting('test.jakarta_date')::date - 7,
+    current_setting('test.jakarta_date')::date
+  );
   if (v_overview->'summary'->>'sales')::numeric <> 30000 then raise exception 'Ringkasan penjualan salah: %', v_overview->'summary'; end if;
   if (v_overview->'summary'->>'expenses')::numeric <> 50000 then raise exception 'Ringkasan pengeluaran salah: %', v_overview->'summary'; end if;
   if (v_overview->'summary'->>'purchases')::numeric <> 40000 then raise exception 'Ringkasan pembelian salah: %', v_overview->'summary'; end if;
@@ -352,7 +366,10 @@ begin
 
   v_result := public.panel_expense_delete('e4-exp-del-1', current_setting('test.expense_id')::bigint);
   if (v_result->>'id')::bigint <> current_setting('test.expense_id')::bigint then raise exception 'Delete pengeluaran salah'; end if;
-  v_overview := public.panel_finance_overview(current_date - 7, current_date);
+  v_overview := public.panel_finance_overview(
+    current_setting('test.jakarta_date')::date - 7,
+    current_setting('test.jakarta_date')::date
+  );
   if (v_overview->'summary'->>'expenses')::numeric <> 0 or (v_overview->'summary'->>'profit')::numeric <> 30000 then
     raise exception 'Ringkasan setelah delete salah: %', v_overview->'summary';
   end if;

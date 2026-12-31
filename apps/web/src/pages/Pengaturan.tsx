@@ -19,6 +19,7 @@ const ACCENTS = [
 export default function Pengaturan() {
   const { settings, saveSettings, showError, access, profile } = usePos();
   const isPro = isProPlan(access?.tenant?.plan);
+  const canManageLogo = profile?.role === 'owner';
   const [form, setForm] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -81,6 +82,10 @@ export default function Pengaturan() {
       setError('Profil usaha belum siap. [SYS-00] Muat ulang halaman lalu coba lagi.');
       return;
     }
+    if (!canManageLogo) {
+      setError('Unggah logo struk hanya bisa dilakukan oleh pemilik usaha. Minta pemilik masuk untuk mengunggah logo. [SYS-00]');
+      return;
+    }
     if (!isPro) {
       setError('Logo usaha adalah Fitur Pro. [PRO-01] Upgrade ke Paket Pro untuk mengunggah logo.');
       return;
@@ -106,7 +111,12 @@ export default function Pengaturan() {
       if (oldPath && oldPath !== path) void supabase.storage.from('receipt-logos').remove([oldPath]);
     } catch (e) {
       if (uploaded) void supabase.storage.from('receipt-logos').remove([path]);
-      showError('Gagal mengunggah logo struk', e);
+      const raw = e instanceof Error ? e.message.toLowerCase() : '';
+      if (raw.includes('row-level security') || raw.includes('permission denied') || raw.includes('42501')) {
+        setError('Logo gagal diunggah karena akun atau paket usaha tidak diizinkan. Pastikan Anda masuk sebagai pemilik pada Paket Pro, lalu muat ulang halaman. [SYS-00]');
+      } else {
+        showError('Gagal mengunggah logo struk', e);
+      }
     } finally {
       setUploadingLogo(false);
     }
@@ -170,17 +180,21 @@ export default function Pengaturan() {
                 ) : (
                   <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white text-[10px] text-slate-400 ring-1 ring-slate-200">Belum ada</span>
                 )}
-                {isPro ? (
+                {isPro && canManageLogo ? (
                   <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-slate-700 transition hover:border-violet-300 ${uploadingLogo ? 'opacity-60' : ''}`}>
                     <Upload size={14} /> {uploadingLogo ? 'Mengunggah…' : form.receipt_logo_url ? 'Ganti Logo' : 'Unggah Logo'}
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingLogo} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadLogo(file); }} />
                   </label>
-                ) : (
+                ) : !isPro ? (
                   <div className="min-w-0 flex-1 rounded-xl border border-dashed border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800">
                     <b>Fitur Pro.</b> Upgrade ke Paket Pro untuk mengunggah logo usaha PNG, JPG, atau WebP maksimal 2 MB agar tampil di struk.
                   </div>
+                ) : (
+                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-slate-200 bg-white px-3 py-2 text-[11px] leading-snug text-slate-600">
+                    Unggah atau hapus logo hanya dapat dilakukan oleh pemilik usaha.
+                  </div>
                 )}
-                {isPro && form.receipt_logo_url && (
+                {isPro && canManageLogo && form.receipt_logo_url && (
                   <button type="button" onClick={() => void removeLogo()} disabled={uploadingLogo} className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><X size={14} /> Hapus</button>
                 )}
                 <p className="w-full text-[10px] text-slate-400">PNG, JPG, atau WebP maksimal 2 MB. Pratinjau di atas dan tampil di bagian atas struk.</p>

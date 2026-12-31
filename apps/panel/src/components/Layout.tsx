@@ -109,36 +109,11 @@ export default function Layout() {
     };
   }, [location.pathname]);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    const scrollY = window.scrollY;
-    const previousBodyStyle = {
-      overflow: document.body.style.overflow,
-      position: document.body.style.position,
-      top: document.body.style.top,
-      width: document.body.style.width,
-    };
-
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.width = '100%';
-
-    return () => {
-      document.body.style.overflow = previousBodyStyle.overflow;
-      document.body.style.position = previousBodyStyle.position;
-      document.body.style.top = previousBodyStyle.top;
-      document.body.style.width = previousBodyStyle.width;
-      window.scrollTo(0, scrollY);
-    };
-  }, [mobileMenuOpen]);
-
   const currentTitle =
     navItems.find((item) => location.pathname.startsWith(item.to))?.label || 'Panel Merchant';
 
   return (
-    <div className="min-h-screen bg-[#F3F7FF] text-[#0B1536] flex flex-col lg:flex-row">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F3F7FF] text-[#0B1536] lg:flex-row">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 border-r border-blue-100/90 bg-white/95 backdrop-blur-md z-30">
         <div className="flex items-center gap-3 px-6 py-5 border-b border-blue-50">
@@ -271,7 +246,7 @@ export default function Layout() {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-blue-100 bg-white px-4 py-3">
+      <header className="lg:hidden z-30 flex shrink-0 items-center justify-between border-b border-blue-100 bg-white px-4 py-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-100 bg-white p-0.5 overflow-hidden">
             <img src="/nuvora-logo.jpg" alt="Nuvora" className="h-full w-full object-contain" />
@@ -421,7 +396,7 @@ export default function Layout() {
       </AnimatePresence>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:pl-72">
         <div className="hidden lg:flex items-center justify-between border-b border-blue-100/80 bg-white/80 backdrop-blur-md px-8 py-4 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 text-sm text-[#526082]">
             <Store className="h-4 w-4 text-[#013EFB]" strokeWidth={1.75} />
@@ -455,7 +430,7 @@ export default function Layout() {
           </div>
         </div>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
       </div>

@@ -122,7 +122,7 @@ export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         {!isCollapsedDesktop && (
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Menu</p>
         )}
-        {visibleNavItems.filter((item) => item.to !== '/keuangan' || Boolean(profile && financeAccess)).map((item) => {
+        {visibleNavItems.filter((item) => item.to !== '/keuangan' || profile?.role === 'owner' || financeAccess).map((item) => {
           const Icon = item.icon;
           let badge: ReactNode = null;
           if (item.to === '/kasir' && cartItemCount > 0) {

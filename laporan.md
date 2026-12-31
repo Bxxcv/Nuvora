@@ -53,3 +53,21 @@ Checkout online masih `SYS-00` dan log Supabase tidak ada panggilan `create_sale
 ## Data uji
 
 - Tidak ada perubahan data uji (tidak ada eksekusi SQL; database tidak disentuh).
+# Status arah project — 30 Des 2026
+
+PR #9 (`fix/keuangan-pos`) sudah merged ke `main` pada commit `ad3d836`. Fitur pencatatan pengeluaran/pembelian POS dan pemantauan Keuangan Panel ada di source saat ini (`apps/web/src/pages/KeuanganPos.tsx`, `apps/panel/src/pages/FinanceMonitorPage.tsx`); izinnya memakai `purchase_access` dan ditegakkan RPC/RLS. Migration PR #9 tetap bagian dari main; jangan apply migration remote tanpa cek status database.
+
+## Backlog aktif
+
+1. **P0 — POS mobile/layout:** POS memakai shell viewport dan scroll internal di `apps/web/src/App.tsx`; Panel kini memakai viewport tetap dan area konten yang scroll agar header mobile tidak ikut bergerak. Lint/build lulus, tetapi cek perangkat/browser HP nyata masih pending.
+2. **P0 — Logo struk:** policy storage membatasi upload ke pemilik Pro (`supabase/migrations/20261225000001_free_pro_entitlements.sql`). UI POS kini hanya menampilkan aksi upload/hapus untuk pemilik dan menjelaskan penolakan izin; uji live dengan akun pemilik Pro masih pending.
+3. **P1 — Keuangan POS:** fallback menu Keuangan untuk pemilik sudah ditambahkan bila pemeriksaan izin UI gagal; server tetap sumber otorisasi dan karyawan tetap dibatasi `purchase_access`.
+4. **P1 — Rilis:** lint/build POS dan Panel serta `bash supabase/tests/run.sh` lulus. Belum ada perubahan database remote; langkah verifikasi tersisa adalah uji akun owner/karyawan Pro pada perangkat HP. Jangan merge sendiri; buat PR dari `main`.
+
+## Keputusan / batasan
+
+- Tidak ada perubahan pada harga, aturan Pro, atau izin server. Upload logo tetap hanya pemilik Paket Pro.
+- Jangan mengubah database remote atau menerapkan migration dari sesi coding.
+- `docs/specs/00-index.md` dan spec terkait adalah aturan produk aktif; `STATUS.md` dan bukti bertanggal menentukan status implementasi.
+
+# Laporan — Perbaikan P0 Penjualan Online & Transaksi Offline
