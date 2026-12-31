@@ -78,7 +78,10 @@ select set_config('test.ing_sale_1', (:'ing_sale_1'::jsonb ->> 'id'), false);
 select 1 / (case when (select stock_base from public.ingredients where id = :'ing_roti') = 9
   and (select stock_base from public.ingredients where id = :'ing_beef') = 1900
   and (select stock_base from public.ingredients where id = :'ing_saus') = 990 then 1 else 0 end) as assert_sale_cuts_ingredients;
+reset role;
 select 1 / (case when ((select items from public.transactions where id = current_setting('test.ing_sale_1')::bigint) -> 0 ->> 'cogs')::numeric = 12500 then 1 else 0 end) as assert_item_cogs_12500;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'e1000000-0000-4000-8000-000000000002', false);
 
 -- Kirim ulang: tidak memotong dua kali.
 select public.create_sale_v3('ing-sale-1', jsonb_build_object(

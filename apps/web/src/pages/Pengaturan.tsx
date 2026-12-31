@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
 import { Store, ReceiptText, Palette, Save, CheckCircle2, Info, Lock, Upload, X } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
@@ -24,6 +25,8 @@ export default function Pengaturan() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState('');
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
+  const scrollBeforeFilePicker = useRef<{ document: number; container: number } | null>(null);
 
   const set = (k: keyof Settings, v: string | number | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -141,8 +144,25 @@ export default function Pengaturan() {
     }
   };
 
+  const restorePickerScroll = () => {
+    const savedScroll = scrollBeforeFilePicker.current;
+    scrollBeforeFilePicker.current = null;
+    if (!savedScroll) return;
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: savedScroll.document, behavior: 'auto' });
+      settingsScrollRef.current?.scrollTo({ top: savedScroll.container, behavior: 'auto' });
+    });
+  };
+
+  const handleLogoFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    restorePickerScroll();
+    if (file) void uploadLogo(file);
+  };
+
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-7">
+    <div ref={settingsScrollRef} className="scroll-thin min-h-0 h-full overscroll-contain overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-7">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#101C34]">Pengaturan Aplikasi</h2><p className="mt-0.5 text-[11.5px] text-slate-400">Sesuaikan informasi outlet, struk, dan warna tampilan</p></div>
         <button type="submit" form="settings-form" disabled={saving} className="btn-primary flex items-center gap-2 px-4 py-2.5 text-[12px] disabled:opacity-60"><Save size={15} /> {saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
@@ -183,7 +203,18 @@ export default function Pengaturan() {
                 {isPro && canManageLogo ? (
                   <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11.5px] font-semibold text-slate-700 transition hover:border-violet-300 ${uploadingLogo ? 'opacity-60' : ''}`}>
                     <Upload size={14} /> {uploadingLogo ? 'Mengunggah…' : form.receipt_logo_url ? 'Ganti Logo' : 'Unggah Logo'}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={uploadingLogo} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadLogo(file); }} />
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      tabIndex={-1}
+                      className="fixed left-0 top-0 h-px w-px opacity-0"
+                      disabled={uploadingLogo}
+                      onClick={() => {
+                        scrollBeforeFilePicker.current = { document: window.scrollY, container: settingsScrollRef.current?.scrollTop ?? 0 };
+                        window.addEventListener('focus', restorePickerScroll, { once: true });
+                      }}
+                      onChange={handleLogoFileChange}
+                    />
                   </label>
                 ) : !isPro ? (
                   <div className="min-w-0 flex-1 rounded-xl border border-dashed border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-snug text-amber-800">

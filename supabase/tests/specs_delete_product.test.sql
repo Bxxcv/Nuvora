@@ -55,7 +55,6 @@ reset role;
 select 1 / (case when exists (
   select 1 from public.products p where p.id = :sold_id and p.archived_at is not null and p.image = ''
 ) then 1 else 0 end) as assert_sold_row_archived;
-set role authenticated;
 select 1 / (case when exists (
   select 1 from public.transactions t
   where t.tenant_id = :'del_tenant' and t.invoice = 'TRX-DEL-001'
@@ -63,6 +62,7 @@ select 1 / (case when exists (
 ) then 1 else 0 end) as assert_transaction_intact;
 
 -- Dipakai resep: arsip, resep tetap ada.
+set role authenticated;
 select public.product_delete(:recipe_id) as recipe_result \gset
 select 1 / (case when (:'recipe_result'::jsonb ->> 'action') = 'archive' then 1 else 0 end) as assert_recipe_archived;
 reset role;

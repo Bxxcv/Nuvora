@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, PackagePlus, Wallet } from 'lucide-react';
 import { usePos } from '../contexts/PosContext';
 import { supabase } from '../lib/api';
@@ -18,6 +18,8 @@ type FinanceRow = {
 };
 type ExpenseRecord = { id: number; date: string; createdAt: string; title: string; amount: number; source: 'laci' | 'pemilik'; created_by: string | null };
 type PurchaseRecord = { id: number; date: string; createdAt: string; product_name: string; qty: number; unit_cost: number; amount: number; source: 'laci' | 'pemilik'; created_by: string | null };
+type Shift = { id: string; opening_cash: number; status: 'open' | 'closed' };
+type ShiftCurrent = { shift: Shift | null; components?: { expected_cash: number }; is_pro?: boolean };
 
 const categories: { value: ExpenseCategory; label: string }[] = [
   { value: 'gaji_lembur', label: 'Gaji / Lembur' },
@@ -27,7 +29,7 @@ const categories: { value: ExpenseCategory; label: string }[] = [
 ];
 
 export default function KeuanganPos() {
-  const { profile, access, products, connection, showError, showToast } = usePos();
+  const { profile, access, products, connection, showError, showToast, refresh } = usePos();
   const isPro = isProPlan(access?.tenant?.plan);
   const today = todayISO();
   const [canRecord, setCanRecord] = useState(false);
@@ -47,6 +49,33 @@ export default function KeuanganPos() {
   const [qty, setQty] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [supplier, setSupplier] = useState('');
+  const [shift, setShift] = useState<Shift | null>(null);
+  const [shiftLoading, setShiftLoading] = useState(false);
+  const [openingCash, setOpeningCash] = useState('');
+  const [countedCash, setCountedCash] = useState('');
+  const [varianceReason, setVarianceReason] = useState('');
+  const [expectedCashAfterCount, setExpectedCashAfterCount] = useState<number | null>(null);
+  const [shiftSaving, setShiftSaving] = useState(false);
+  const openShiftKey = useRef<string | null>(null);
+  const closeShiftKey = useRef<string | null>(null);
+
+  const loadShift = useCallback(async () => {
+    if (!profile || !isPro) return null;
+    setShiftLoading(true);
+    try {
+      const deviceId = await getOrCreateDevice();
+      const { data, error } = await supabase.rpc('shift_current', { p_device_id: deviceId });
+      if (error) throw error;
+      const current = data as ShiftCurrent;
+      setShift(current.shift);
+      return current;
+    } catch (error) {
+      showError('Gagal memeriksa shift kas', error);
+      return null;
+    } finally {
+      setShiftLoading(false);
+    }
+  }, [isPro, profile, showError]);
 
   useEffect(() => {
     let active = true;
@@ -151,12 +180,104 @@ export default function KeuanganPos() {
     return () => window.clearTimeout(timer);
   }, [loadToday]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadShift(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadShift]);
+
   const totalToday = useMemo(() => rows.reduce((total, row) => total + row.amount, 0), [rows]);
+
+  const openShift = async () => {
+    if (shiftSaving) return;
+    const rawOpeningCash = digitsOnly(openingCash);
+    if (!/^[0-9]{1,14}$/.test(rawOpeningCash)) {
+      setPageError('Isi modal awal uang di laci dengan angka 0 atau lebih. Perbaiki nominal lalu buka shift. (VAL-01)');
+      return;
+    }
+    if (connection !== 'online') {
+      setPageError('Shift belum dapat dibuka karena perangkat offline. Sambungkan internet lalu coba lagi. (SYNC-01)');
+      return;
+    }
+    setShiftSaving(true);
+    setPageError('');
+    try {
+      const deviceId = await getOrCreateDevice();
+      const { error } = await supabase.rpc('shift_open', {
+        p_device_id: deviceId,
+        p_opening_cash: Number(rawOpeningCash),
+        p_opened_offline: false,
+        p_idempotency_key: openShiftKey.current ?? (openShiftKey.current = makeIdempotencyKey()),
+      });
+      if (error) throw error;
+      openShiftKey.current = null;
+      setOpeningCash('');
+      await loadShift();
+      showToast({ type: 'success', title: 'Shift dibuka', message: 'Uang di laci siap dicatat untuk perangkat ini.' });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('BELUM_CHECKIN')) {
+        setPageError('Shift gagal dibuka karena karyawan belum check-in hari ini. Buka absensi lalu coba lagi. (SYS-00)');
+      } else {
+        await loadShift();
+        showError('Gagal membuka shift kas', error);
+      }
+    } finally {
+      setShiftSaving(false);
+    }
+  };
+
+  const closeShift = async () => {
+    if (!shift || shiftSaving) return;
+    const rawCountedCash = digitsOnly(countedCash);
+    if (!/^[0-9]{1,14}$/.test(rawCountedCash)) {
+      setPageError('Isi hitungan uang di laci dengan angka 0 atau lebih sebelum menutup shift. (VAL-01)');
+      return;
+    }
+    if (connection !== 'online') {
+      setPageError('Shift belum dapat ditutup karena perangkat offline. Sambungkan internet lalu coba lagi. (SYNC-01)');
+      return;
+    }
+    setShiftSaving(true);
+    setPageError('');
+    try {
+      const current = await loadShift();
+      if (!current?.shift) throw new Error('SHIFT_TIDAK_TERBUKA');
+      const expected = Number(current.components?.expected_cash);
+      setExpectedCashAfterCount(expected);
+      if (Number(rawCountedCash) !== expected && !varianceReason.trim()) {
+        setPageError(`Hitungan uang di laci berbeda dari uang seharusnya (${rupiah(expected)}). Isi alasan selisih lalu konfirmasi tutup shift. (VAL-01)`);
+        return;
+      }
+      const { error } = await supabase.rpc('shift_close', {
+        p_shift_id: current.shift.id,
+        p_counted_cash: Number(rawCountedCash),
+        p_variance_reason: varianceReason.trim(),
+        p_handed_over_cash: null,
+        p_deposited_cash: null,
+        p_idempotency_key: closeShiftKey.current ?? (closeShiftKey.current = makeIdempotencyKey()),
+      });
+      if (error) throw error;
+      closeShiftKey.current = null;
+      setCountedCash('');
+      setVarianceReason('');
+      setExpectedCashAfterCount(null);
+      await loadShift();
+      showToast({ type: 'success', title: 'Shift ditutup', message: 'Hitungan uang di laci berhasil dicatat.' });
+    } catch (error) {
+      await loadShift();
+      showError('Gagal menutup shift kas', error);
+    } finally {
+      setShiftSaving(false);
+    }
+  };
 
   const submit = async () => {
     if (saving || !canRecord || !isPro) return;
     if (connection !== 'online') {
       setPageError('Pencatatan keuangan memerlukan koneksi server; data belum tersimpan. Sambungkan internet lalu coba lagi. (SYNC-01)');
+      return;
+    }
+    if (source === 'laci' && !shift) {
+      setPageError('Pembelian/pengeluaran dari uang di laci memerlukan shift terbuka. Buka shift lalu coba lagi. (SYS-00)');
       return;
     }
     const rawAmount = digitsOnly(amount);
@@ -186,6 +307,7 @@ export default function KeuanganPos() {
             note: note.trim(),
             money_source: source,
             device_id: deviceId,
+            shift_id: source === 'laci' ? shift?.id : null,
           }
         : {
             purchase_date: today,
@@ -196,6 +318,7 @@ export default function KeuanganPos() {
             note: note.trim(),
             money_source: source,
             device_id: deviceId,
+            shift_id: source === 'laci' ? shift?.id : null,
           };
       const { error } = await supabase.rpc(
         tab === 'expense' ? 'panel_expense_create' : 'panel_purchase_create',
@@ -211,10 +334,11 @@ export default function KeuanganPos() {
       setUnitCost('');
       setSupplier('');
       showToast({ type: 'success', title: 'Catatan keuangan tersimpan', message: tab === 'expense' ? 'Pengeluaran berhasil dicatat.' : 'Pembelian berhasil dicatat dan stok diperbarui.' });
-      await loadToday();
+      await Promise.all([loadToday(), refresh(true), loadShift()]);
     } catch (error) {
       if (error instanceof Error && error.message.includes('SHIFT_TIDAK_TERBUKA')) {
-        setPageError('Tidak ada shift kas yang terbuka untuk perangkat ini. Buka shift kas atau pilih sumber uang Pemilik. (SYS-00)');
+        setShift(null);
+        setPageError(`${tab === 'expense' ? 'Pengeluaran' : 'Pembelian'} dari uang di laci gagal karena shift perangkat ini tidak terbuka. Tekan Buka shift lalu coba lagi. (SYS-00)`);
       } else {
         showError(tab === 'expense' ? 'Gagal mencatat pengeluaran' : 'Gagal mencatat pembelian', error);
       }
@@ -256,6 +380,47 @@ export default function KeuanganPos() {
           <h1 className="text-xl font-extrabold text-slate-900">Pengeluaran & Pembelian</h1>
           <p className="mt-1 text-xs text-slate-500">Catatan hari ini · {today}</p>
         </div>
+
+        <section className="card space-y-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-800">Shift uang di laci</h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {shiftLoading ? 'Memeriksa shift perangkat…' : shift ? `Shift aktif · modal ${rupiah(shift.opening_cash)}` : 'Belum ada shift terbuka di perangkat ini.'}
+              </p>
+            </div>
+            {shift && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Terbuka</span>}
+          </div>
+          {shift ? (
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-600">Hitung uang di laci
+                <input inputMode="numeric" value={formatRibuan(countedCash)} onChange={(event) => {
+                  setCountedCash(digitsOnly(event.target.value).slice(0, 14));
+                  setExpectedCashAfterCount(null);
+                  setVarianceReason('');
+                }} placeholder="Isi hitungan sebelum melihat angka seharusnya" className="input mt-1.5" />
+              </label>
+              {expectedCashAfterCount != null && <p className="rounded-lg bg-blue-50 p-2.5 text-xs font-semibold text-blue-800">Uang seharusnya {rupiah(expectedCashAfterCount)}.</p>}
+              {expectedCashAfterCount != null && countedCash !== '' && Number(digitsOnly(countedCash)) !== expectedCashAfterCount && (
+                <label className="block text-xs font-semibold text-slate-600">Alasan selisih wajib
+                  <input value={varianceReason} onChange={(event) => setVarianceReason(event.target.value)} maxLength={240} placeholder="Contoh: uang dipakai membeli kebutuhan toko" className="input mt-1.5" />
+                </label>
+              )}
+              <button type="button" onClick={() => void closeShift()} disabled={shiftSaving || shiftLoading || !countedCash} className="w-full rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
+                {shiftSaving ? 'Memproses…' : expectedCashAfterCount != null ? 'Konfirmasi tutup shift' : 'Periksa hitungan & tutup shift'}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-600">Modal awal
+                <input inputMode="numeric" value={formatRibuan(openingCash)} onChange={(event) => setOpeningCash(digitsOnly(event.target.value).slice(0, 14))} placeholder="Rp 0" className="input mt-1.5" />
+              </label>
+              <button type="button" onClick={() => void openShift()} disabled={shiftSaving || shiftLoading} className="btn-primary w-full disabled:opacity-50">
+                {shiftSaving ? 'Membuka…' : 'Buka shift'}
+              </button>
+            </div>
+          )}
+        </section>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="card p-3">
@@ -335,6 +500,14 @@ export default function KeuanganPos() {
               ))}
             </div>
           </div>
+          {source === 'laci' && !shift && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Tanpa shift, pembelian/pengeluaran dari uang di laci tidak bisa dicatat.
+              <button type="button" onClick={() => { setTab('purchase'); setPageError(''); document.querySelector('section.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="ml-1 font-bold underline">
+                Buka shift
+              </button>
+            </div>
+          )}
           <button type="button" onClick={() => void submit()} disabled={saving} className="btn-primary mt-4 w-full disabled:opacity-60">
             {saving ? 'Menyimpan…' : tab === 'expense' ? 'Simpan Pengeluaran' : 'Simpan Pembelian'}
           </button>
