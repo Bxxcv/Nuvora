@@ -1,6 +1,6 @@
 # Bahan baku, pembelian, HPP (Pro)
 
-Sekarang: `purchases` hanya produk jadi (qty bulat), `expenses` untuk biaya. Belum ada bahan/resep: tabel baru.
+Sekarang: `purchases` hanya produk jadi (qty bulat), `expenses` untuk biaya. Produk tanpa resep memakai harga beli rata-rata sebagai HPP; harga modal hanya dapat dilihat dan diubah pemilik melalui server.
 
 ## Data
 Bahan (nama, satuan dasar g/ml/pcs, stok, harga rata-rata, batas menipis); resep satu per produk; pembelian bahan (jumlah, satuan beli, total, pemasok, sumber uang); mutasi stok (sebab, pelaku). Simpan dalam satuan dasar (2 kg = 2000 g). Produk tanpa resep tetap pakai stok produk.
@@ -10,6 +10,7 @@ Bahan (nama, satuan dasar g/ml/pcs, stok, harga rata-rata, batas menipis); resep
 2. Kasir `purchase_access` catat pembelian di POS.
 3. Penjualan sah memotong bahan di server; QRIS menunggu belum.
 4. HPP disimpan di item transaksi saat itu; harga beli baru tidak mengubah laporan lama.
+5. Untuk produk tanpa resep, modal rata-rata baru = (nilai stok lama + total beli) / (stok lama + jumlah beli). Jika stok lama <= 0 atau modal belum pernah diisi, pakai harga beli baru. Penjualan sukses menyalin modal per unit dan total HPP ke item transaksi; data transaksi lama tidak ditulis ulang.
 5. Stok opname: hitung (boleh di kertas) saat tidak jualan, masukkan; tampil stok sistem, fisik, selisih, alasan.
 
 ## Hitung

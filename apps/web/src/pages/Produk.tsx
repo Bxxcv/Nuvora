@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, Edit3, ImagePlus, PackagePlus, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
@@ -9,8 +9,8 @@ import type { Product } from '../lib/types';
 import Modal from '../components/Modal';
 import ProductImage from '../components/ProductImage';
 
-type Form = { name: string; sku: string; category: string; price: string; discountType: 'percent' | 'nominal'; discount: string; stock: string; image: string; unit: string };
-const emptyForm: Form = { name: '', sku: '', category: '', price: '', discountType: 'percent', discount: '0', stock: '', image: '', unit: 'pcs' };
+type Form = { name: string; sku: string; category: string; price: string; purchaseCost: string; discountType: 'percent' | 'nominal'; discount: string; stock: string; image: string; unit: string };
+const emptyForm: Form = { name: '', sku: '', category: '', price: '', purchaseCost: '', discountType: 'percent', discount: '0', stock: '', image: '', unit: 'pcs' };
 const MAX_PRICE = 999_999_999_999;
 const MAX_STOCK = 1_000_000_000;
 const PRODUK_LIMIT_GRATIS = 1000;
@@ -36,6 +36,10 @@ export default function Produk() {
   const [form, setForm] = useState<Form>(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [productCosts, setProductCosts] = useState<Record<number, number>>({});
+  const [costsLoaded, setCostsLoaded] = useState(false);
+  const [costsLoadFailed, setCostsLoadFailed] = useState(false);
+  const [purchaseCostDirty, setPurchaseCostDirty] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deletePreview, setDeletePreview] = useState<DeletePreview | null>(null);
   const [checkingDeleteId, setCheckingDeleteId] = useState<number | null>(null);
@@ -53,6 +57,27 @@ export default function Produk() {
 
   const isOwner = profile?.role === 'owner';
   const priceLocked = profile?.role === 'employee' && !!editing;
+
+  useEffect(() => {
+    let active = true;
+    if (!isOwner) {
+      return () => { active = false; };
+    }
+    void supabase.rpc('product_cost_list').then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        showError('Gagal memuat harga beli (modal)', error);
+        setProductCosts({});
+        setCostsLoadFailed(true);
+      } else {
+        const result = data as { can_manage?: boolean; costs?: { product_id: number; avg_cost: number }[] } | null;
+        setProductCosts(Object.fromEntries((result?.costs ?? []).map((row) => [Number(row.product_id), Number(row.avg_cost)])));
+        setCostsLoadFailed(false);
+      }
+      setCostsLoaded(true);
+    });
+    return () => { active = false; };
+  }, [isOwner, showError]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -73,6 +98,7 @@ export default function Produk() {
       return;
     }
     setEditing(null);
+    setPurchaseCostDirty(false);
     setUploadedPath(null);
     setForm({ ...emptyForm, category: categories[0]?.name || '' });
     setErrors({});
@@ -83,13 +109,19 @@ export default function Produk() {
   };
 
   const openEdit = (p: Product) => {
+    if (isOwner && (!costsLoaded || costsLoadFailed)) {
+      showError('Gagal memuat harga beli (modal)', new Error('Harga beli belum berhasil dimuat. Muat ulang halaman sebelum mengubah produk.'));
+      return;
+    }
     setEditing(p);
+    setPurchaseCostDirty(false);
     setUploadedPath(null);
     setForm({
       name: p.name,
       sku: p.sku,
       category: p.category,
       price: String(p.price),
+      purchaseCost: isOwner && productCosts[p.id] != null ? String(Math.round(productCosts[p.id])) : '',
       discountType: p.discount_type === 'nominal' ? 'nominal' : 'percent',
       discount: p.discount_type === 'nominal' ? String(p.discount_nominal || 0) : String(p.discount_percent || 0),
       stock: String(p.stock),
@@ -114,6 +146,7 @@ export default function Produk() {
     const e: Record<string, string> = {};
     const name = form.name.trim();
     const price = Number(form.price);
+    const purchaseCost = form.purchaseCost === '' ? null : Number(form.purchaseCost);
     const discountRaw = form.discount.trim();
     const discount = form.discountType === 'nominal'
       ? parseRibuan(discountRaw)
@@ -125,6 +158,10 @@ export default function Produk() {
     if (!form.category || !categories.some((c) => c.name === form.category)) e.category = 'Pilih kategori yang tersedia atau tambah kategori baru.';
     if (!form.price || !Number.isFinite(price) || price <= 0) e.price = 'Harga jual harus lebih dari 0. Isi angka harga lalu simpan.';
     else if (price > MAX_PRICE) e.price = 'Harga jual terlalu besar. Turunkan angka harga lalu simpan.';
+    if (isOwner && form.purchaseCost !== '') {
+      if (!Number.isInteger(purchaseCost) || purchaseCost == null || purchaseCost <= 0) e.purchaseCost = 'Harga beli harus bilangan bulat rupiah lebih dari 0. Kosongkan jika modal belum diisi.';
+      else if (purchaseCost > MAX_PRICE) e.purchaseCost = 'Harga beli terlalu besar. Turunkan angka modal lalu simpan.';
+    }
     if (form.discountType === 'nominal') {
       if (discountRaw !== '' && !/^\d+$/.test(discountRaw)) e.discount = 'Diskon nominal hanya boleh angka bulat. Perbaiki angka diskon lalu simpan.';
       else if (!Number.isFinite(discount) || discount < 0) e.discount = 'Diskon nominal tidak boleh negatif. Isi 0 atau angka positif lalu simpan.';
@@ -142,6 +179,10 @@ export default function Produk() {
 
   const handleSubmit = async () => {
     if (!validate() || saving || uploading) return;
+    if (isOwner && (!costsLoaded || costsLoadFailed)) {
+      setErrors((current) => ({ ...current, purchaseCost: 'Harga beli belum berhasil dimuat. Muat ulang halaman sebelum menyimpan agar modal tidak berubah.' }));
+      return;
+    }
     if (!profile) {
       showError('Gagal menyimpan produk', new Error('TENANT_TIDAK_DITEMUKAN'));
       return;
@@ -165,10 +206,24 @@ export default function Produk() {
         unit: form.unit.trim() || 'pcs',
       };
       const payload = basePayload;
-      const { error: saveError } = editing
-        ? await supabase.from('products').update(payload).eq('id', editing.id)
-        : await supabase.from('products').insert({ ...payload, tenant_id: profile.tenant_id });
-      if (saveError) throw saveError;
+      const savedProduct = editing
+        ? await supabase.from('products').update(payload).eq('id', editing.id).select('id').single()
+        : await supabase.from('products').insert({ ...payload, tenant_id: profile.tenant_id }).select('id').single();
+      if (savedProduct.error) throw savedProduct.error;
+      if (isOwner && (purchaseCostDirty || (!editing && form.purchaseCost !== ''))) {
+        const { error: costError } = await supabase.rpc('product_cost_set', {
+          p_product_id: Number(savedProduct.data.id),
+          p_avg_cost: form.purchaseCost === '' ? null : Number(form.purchaseCost),
+        });
+        if (costError) throw costError;
+        const productId = Number(savedProduct.data.id);
+        setProductCosts((current) => {
+          const next = { ...current };
+          if (form.purchaseCost === '') delete next[productId];
+          else next[productId] = Number(form.purchaseCost);
+          return next;
+        });
+      }
       setUploadedPath(null);
       await refresh(true);
       setOpen(false);
@@ -534,7 +589,7 @@ export default function Produk() {
               {errors.sku && <p id="product-sku-error" role="alert" className="form-error">{errors.sku}</p>}
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={`grid grid-cols-1 gap-3 ${isOwner ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <div>
               <label className="form-label" htmlFor="product-price">Harga Jual (Rupiah) <span className="text-rose-500">*</span></label>
               <div className="relative">
@@ -559,6 +614,33 @@ export default function Produk() {
               {errors.price && <p id="product-price-error" role="alert" className="form-error">{errors.price}</p>}
               {priceLocked && <p id="product-price-help" className="mt-1 text-[10.5px] text-slate-400">Harga dan diskon hanya dapat diubah oleh pemilik.</p>}
             </div>
+            {isOwner && (
+              <div>
+                <label className="form-label" htmlFor="product-purchase-cost">Harga beli (modal)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                  <input
+                    id="product-purchase-cost"
+                    name="purchase_cost"
+                    type="text"
+                    inputMode="numeric"
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    value={formatRibuan(form.purchaseCost)}
+                    onChange={(e) => { setPurchaseCostDirty(true); set('purchaseCost', digitsOnly(e.target.value).replace(/^0+(?=\d)/, '')); }}
+                    placeholder="Belum diisi"
+                    aria-invalid={Boolean(errors.purchaseCost)}
+                    aria-describedby={errors.purchaseCost ? 'product-purchase-cost-error' : 'product-purchase-cost-help'}
+                    className={`input input-prefix font-mono-num ${errors.purchaseCost ? 'border-rose-300' : ''}`}
+                  />
+                </div>
+                {errors.purchaseCost
+                  ? <p id="product-purchase-cost-error" role="alert" className="form-error">{errors.purchaseCost}</p>
+                  : form.purchaseCost !== '' && Number(form.price) < Number(form.purchaseCost)
+                    ? <p id="product-purchase-cost-help" className="mt-1 text-[10.5px] font-semibold text-amber-700">Harga jual di bawah modal.</p>
+                    : <p id="product-purchase-cost-help" className="mt-1 text-[10.5px] text-slate-400">Kosong = modal belum diisi.</p>}
+              </div>
+            )}
             <div>
               <label className="form-label" htmlFor="product-discount">Diskon Produk</label>
               <div className="flex items-stretch gap-1.5">

@@ -31,13 +31,14 @@ interface ProductForm {
   sku: string;
   categoryId: string;
   price: string;
+  purchaseCost: string;
   unit: string;
   stock: string;
   discountType: 'percent' | 'nominal';
   discount: string;
 }
 
-const emptyForm: ProductForm = { name: '', sku: '', categoryId: '', price: '', unit: 'pcs', stock: '0', discountType: 'percent', discount: '0' };
+const emptyForm: ProductForm = { name: '', sku: '', categoryId: '', price: '', purchaseCost: '', unit: 'pcs', stock: '0', discountType: 'percent', discount: '0' };
 
 export default function ProdukPage() {
   const { tenant } = useAuth();
@@ -53,8 +54,12 @@ export default function ProdukPage() {
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [canManageCost, setCanManageCost] = useState(false);
+  const [productCosts, setProductCosts] = useState<Record<number, number>>({});
+  const [purchaseCostDirty, setPurchaseCostDirty] = useState(false);
 
   const updateForm = (patch: Partial<ProductForm>) => {
+    if ('purchaseCost' in patch) setPurchaseCostDirty(true);
     setForm((current) => ({ ...current, ...patch }));
     setFormError(null);
   };
@@ -66,11 +71,12 @@ export default function ProdukPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [prodRes, catRes] = await Promise.all([
+    const [prodRes, catRes, costRes] = await Promise.all([
       supabase.from('products').select('id,name,sku,price,stock,unit,category_id,discount_type,discount_percent,discount_nominal').is('archived_at', null).order('name'),
       supabase.from('categories').select('id,name').order('name'),
+      supabase.rpc('product_cost_list'),
     ]);
-    if (prodRes.error || catRes.error) {
+    if (prodRes.error || catRes.error || costRes.error) {
       setError({
         code: 'SYNC-03',
         title: 'Gagal Memuat Katalog',
@@ -81,6 +87,9 @@ export default function ProdukPage() {
       setError(null);
       setProducts((prodRes.data || []) as Product[]);
       setCategories((catRes.data || []) as Category[]);
+      const costResult = costRes.data as { can_manage?: boolean; costs?: { product_id: number; avg_cost: number }[] } | null;
+      setCanManageCost(Boolean(costResult?.can_manage));
+      setProductCosts(Object.fromEntries((costResult?.costs ?? []).map((row) => [Number(row.product_id), Number(row.avg_cost)])));
     }
     setLoading(false);
   }, []);
@@ -98,6 +107,7 @@ export default function ProdukPage() {
 
   const openAdd = () => {
     setEditing(null);
+    setPurchaseCostDirty(false);
     setForm(emptyForm);
     setFormError(null);
     setModalOpen(true);
@@ -105,11 +115,13 @@ export default function ProdukPage() {
 
   const openEdit = (product: Product) => {
     setEditing(product);
+    setPurchaseCostDirty(false);
     setForm({
       name: product.name,
       sku: product.sku || '',
       categoryId: product.category_id ? String(product.category_id) : '',
       price: String(product.price),
+      purchaseCost: canManageCost && productCosts[product.id] != null ? String(Math.round(productCosts[product.id])) : '',
       unit: product.unit || 'pcs',
       stock: String(product.stock),
       discountType: product.discount_type === 'nominal' ? 'nominal' : 'percent',
@@ -132,6 +144,11 @@ export default function ProdukPage() {
     if (name.length > 80) return setFormError('Nama produk maksimal 80 karakter. Pendekkan nama lalu simpan kembali.');
     if (form.sku.trim().length > 40) return setFormError('SKU maksimal 40 karakter. Pendekkan kode lalu simpan kembali.');
     if (!Number.isFinite(price) || !Number.isInteger(price) || price <= 0) return setFormError('Harga jual harus bilangan bulat rupiah lebih dari 0. Perbaiki harga lalu simpan kembali.');
+    const purchaseCost = form.purchaseCost === '' ? null : Number(form.purchaseCost);
+    if (canManageCost && form.purchaseCost !== '' &&
+      (!Number.isInteger(purchaseCost) || purchaseCost == null || purchaseCost <= 0 || purchaseCost > 999999999999)) {
+      return setFormError('Harga beli harus bilangan bulat rupiah lebih dari 0. Kosongkan jika modal belum diisi.');
+    }
     if (form.unit.trim().length > 20) return setFormError('Satuan maksimal 20 karakter. Pendekkan satuan lalu simpan kembali.');
     if (!editing && (form.stock === '' || !Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0)) return setFormError('Stok awal harus bilangan bulat 0 atau lebih. Perbaiki jumlah stok lalu simpan kembali.');
     if (isNominal) {
@@ -154,13 +171,25 @@ export default function ProdukPage() {
       discount_nominal: isNominal ? discountNominal : 0,
     };
     const res = editing
-      ? await supabase.from('products').update(payload).eq('id', editing.id)
-      : await supabase.from('products').insert({ ...payload, stock: Number(form.stock) || 0, tenant_id: tenant?.id });
-    setSaving(false);
+      ? await supabase.from('products').update(payload).eq('id', editing.id).select('id').single()
+      : await supabase.from('products').insert({ ...payload, stock: Number(form.stock) || 0, tenant_id: tenant?.id }).select('id').single();
     if (res.error) {
+      setSaving(false);
       setFormError(res.error.message);
       return;
     }
+    if (canManageCost && (purchaseCostDirty || (!editing && form.purchaseCost !== ''))) {
+      const { error: costError } = await supabase.rpc('product_cost_set', {
+        p_product_id: Number(res.data.id),
+        p_avg_cost: form.purchaseCost === '' ? null : Number(form.purchaseCost),
+      });
+      if (costError) {
+        setSaving(false);
+        setFormError('Produk tersimpan, tetapi harga beli gagal disimpan. Periksa izin dan koneksi lalu simpan modal kembali.');
+        return;
+      }
+    }
+    setSaving(false);
     setModalOpen(false);
     setSuccess({ title: editing ? 'Produk Diperbarui' : 'Produk Ditambahkan', message: `${name} berhasil disimpan ke katalog.` });
     await load();
@@ -351,11 +380,20 @@ export default function ProdukPage() {
                   </select>
                 </label>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className={`grid grid-cols-2 gap-3 ${canManageCost ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
                 <label className="col-span-1 block text-xs font-semibold uppercase tracking-wide text-[#526082]">
-                  Harga
+                  Harga jual
                   <input name="price" type="text" inputMode="numeric" enterKeyHint="next" autoComplete="off" maxLength={20} value={formatRibuan(form.price)} onChange={(e) => updateForm({ price: digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') })} placeholder="0" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
                 </label>
+                {canManageCost && (
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
+                    Harga beli (modal)
+                    <input name="purchase_cost" type="text" inputMode="numeric" enterKeyHint="next" autoComplete="off" maxLength={15} value={formatRibuan(form.purchaseCost)} onChange={(e) => updateForm({ purchaseCost: digitsOnly(e.target.value).replace(/^0+(?=\d)/, '') })} placeholder="Belum diisi" aria-describedby="panel-product-cost-help" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />
+                    <span id="panel-product-cost-help" className={`mt-1 block text-[10px] normal-case ${form.purchaseCost !== '' && Number(form.price) < Number(form.purchaseCost) ? 'font-semibold text-amber-700' : 'text-slate-400'}`}>
+                      {form.purchaseCost === '' ? 'Kosong = modal belum diisi.' : Number(form.price) < Number(form.purchaseCost) ? 'Harga jual di bawah modal.' : ' '}
+                    </span>
+                  </label>
+                )}
                 <label className="block text-xs font-semibold uppercase tracking-wide text-[#526082]">
                   Satuan
                   <input name="unit" type="text" autoComplete="off" autoCapitalize="none" enterKeyHint="next" maxLength={20} value={form.unit} onChange={(e) => updateForm({ unit: e.target.value })} placeholder="pcs" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-[#0B1536] focus:border-[#013EFB] focus:bg-white focus:outline-none" />

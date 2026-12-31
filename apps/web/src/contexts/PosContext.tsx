@@ -779,7 +779,7 @@ export function PosProvider({ children }: { children: ReactNode }) {
       const [catRes, prodRes, txRes, custRes, setRes, heldRes] = await Promise.all([
         supabase.from('categories').select('id,name,color,icon').order('name'),
         supabase.from('products').select('id,name,sku,price,discount_type,discount_percent,discount_nominal,stock,image,unit,category_id').is('archived_at', null).order('name'),
-        supabase.from('transactions').select('*').order('created_at', { ascending: false }),
+        supabase.rpc('pos_transaction_list'),
         supabase.from('customers').select('id,name,phone,email,points,total_spent,tier,joined_at').order('name'),
         supabase.from('settings').select('*').limit(1).maybeSingle(),
         supabase.from('held_orders').select('*').eq('status', 'ditahan').order('created_at', { ascending: false }),
@@ -817,7 +817,8 @@ export function PosProvider({ children }: { children: ReactNode }) {
       setProducts(mappedProducts);
       void saveCatalog(mappedProducts);
 
-      setTransactions(((txRes.data ?? []) as DbTransactionRow[]).map(mapTransaction));
+      const transactionRows = (txRes.data as { transactions?: DbTransactionRow[] } | null)?.transactions ?? [];
+      setTransactions(transactionRows.map(mapTransaction));
       setHeldOrders(((heldRes.data ?? []) as DbTransactionRow[]).map(mapHeldOrder));
       setCustomers(((custRes.data ?? []) as DbCustomerRow[]).map((c) => ({
         id: Number(c.id),
